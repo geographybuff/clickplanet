@@ -272,6 +272,23 @@ func TestASinkFramesAKindPaidIntoAFullStackAsNoneKept(t *testing.T) {
 	assert.Zero(t, gained[0].GetAmount())
 }
 
+func TestCapacityPushesTheNewHandWithoutAChargeReward(t *testing.T) {
+	stream := &recorder{}
+	require.NoError(t, listen_for_events_handler.NewSink(stream).Send(listen_for_events_usecase.Event{
+		Granted: &charges.Gain{
+			Before: charges.Held{SpreadClicks: 4, ShieldStorageLevel: 1},
+			After:  charges.Held{SpreadClicks: 4, ShieldStorageLevel: 1, SpreadStorageLevel: 2},
+		},
+	}))
+	granted := stream.sent[0].GetChargesGranted()
+	assert.Empty(t, granted.GetGained())
+	assert.Equal(t, uint32(4), granted.GetCharges().GetSpreadClicksLeft())
+	assert.ElementsMatch(t, []*planetv1.StorageLevel{
+		{Kind: planetv1.BonusKind_BONUS_KIND_SHIELDS, Level: 1},
+		{Kind: planetv1.BonusKind_BONUS_KIND_SPREAD_CLICKS, Level: 2},
+	}, granted.GetCharges().GetStorageLevels())
+}
+
 func TestASinkFramesAKnockOutAsOneEventWithItsTilesAndVersion(t *testing.T) {
 	stream := &recorder{}
 

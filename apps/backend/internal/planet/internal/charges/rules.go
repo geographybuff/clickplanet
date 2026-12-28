@@ -22,7 +22,7 @@ type Rules struct {
 	Trap    TrapRules
 }
 
-// Size is how many of the kind a hand holds at most.
+// Size is the common stack limit before any extra space owned by a holder.
 func (r Rules) Size(kind Kind) int {
 	switch kind {
 	case KindRefill:
@@ -104,16 +104,22 @@ const (
 func (r Rules) Validate() error {
 	return errors.Join(
 		rules.Positive("refill.held", r.Refill.Held),
+		r.Refill.Storage.validate("refill.storage", r.Refill.Held),
 		rules.Positive("bomb.held", r.Bomb.Held),
+		r.Bomb.Storage.validate("bomb.storage", r.Bomb.Held),
 		rules.Positive("virus.held", r.Virus.Held),
+		r.Virus.Storage.validate("virus.storage", r.Virus.Held),
 		rules.Positive("spread.clicks", r.Spread.Clicks),
+		r.Spread.Storage.validate("spread.storage", r.Spread.Clicks),
 		rules.Positive("spread.rings", r.Spread.Rings),
 		rules.AtMost("spread.rings", r.Spread.Rings, "the widest spread", MostSpreadRings),
 		rules.Positive("bomb.rings", r.Bomb.Rings), rules.Finite("bomb.rings", r.Bomb.Rings),
 		r.Bomb.Tsunami.validate(),
 		rules.Positive("enclose.maxTiles", r.Enclose.MaxTiles),
 		rules.Positive("enclose.held", r.Enclose.Held),
+		r.Enclose.Storage.validate("enclose.storage", r.Enclose.Held),
 		rules.Positive("shield.held", r.Shield.Held),
+		r.Shield.Storage.validate("shield.storage", r.Shield.Held),
 		rules.Positive("shield.perTile", r.Shield.PerTile),
 		rules.AtMost("shield.perTile", r.Shield.PerTile, "what a tile keeps", mostShieldsOnATile),
 		r.Enclose.validate(),
@@ -123,6 +129,7 @@ func (r Rules) Validate() error {
 		rules.AtLeast("virus.every", r.Virus.Every, "a second", quickestVirus),
 		rules.AtMost("virus.every", r.Virus.Every, "ten minutes", slowestVirus),
 		rules.Positive("mine.held", r.Mine.Held),
+		r.Mine.Storage.validate("mine.storage", r.Mine.Held),
 		rules.Positive("mine.rings", r.Mine.Rings),
 		rules.AtMost("mine.rings", r.Mine.Rings, "the widest blast", MostMineRings),
 		rules.Positive("rally.held", r.Rally.Held),
@@ -133,17 +140,20 @@ func (r Rules) Validate() error {
 		rules.AtLeast("rally.cost", r.Rally.Cost, "a tenth of a click", cheapestRallyClick),
 		rules.AtMost("rally.cost", r.Rally.Cost, "a whole click", 1),
 		rules.Positive("trap.held", r.Trap.Held),
+		r.Trap.Storage.validate("trap.storage", r.Trap.Held),
 		rules.AtLeast("trap.clicks", r.Trap.Clicks, "one click", 1),
 	)
 }
 
 // RefillRules: a hand holds Held refills at most.
 type RefillRules struct {
-	Off  bool
-	Held int
+	Storage StorageRules
+	Off     bool
+	Held    int
 }
 
 type SpreadRules struct {
+	Storage   StorageRules
 	Clicks    int
 	Rings     int
 	Unlimited bool
@@ -159,6 +169,7 @@ func (r SpreadRules) validate() error {
 
 // BombRules: a hand holds Held bombs at most. Off, a bomb held is not dropped, and a grant keeps none.
 type BombRules struct {
+	Storage StorageRules
 	Rings   float64
 	Off     bool
 	Held    int
@@ -192,6 +203,7 @@ func (r TsunamiRules) validate() error {
 // EncloseRules: Off, a click with enclose on closes nothing and spends nothing, and a grant keeps none. The enclosures
 // held are kept.
 type EncloseRules struct {
+	Storage   StorageRules
 	MaxTiles  int
 	Held      int
 	Unlimited bool
@@ -208,6 +220,7 @@ func (r EncloseRules) validate() error {
 // VirusRules: a hand holds Held viruses at most. A virus makes Infections at most, a tile taken or a shield struck each,
 // its first included, one spread every Every.
 type VirusRules struct {
+	Storage    StorageRules
 	Off        bool
 	Infections int
 	Every      time.Duration
@@ -216,17 +229,19 @@ type VirusRules struct {
 
 // MineRules: a hand holds Held mines at most, and a mine's blast takes Rings rings of tiles around its own.
 type MineRules struct {
-	Off   bool
-	Held  int
-	Rings int
+	Storage StorageRules
+	Off     bool
+	Held    int
+	Rings   int
 }
 
 // TrapRules: a hand holds Held traps at most, and a trap sprung takes Clicks from the bank of the player whose take
 // sprang it, to nobody, down to minus one bank.
 type TrapRules struct {
-	Off    bool
-	Held   int
-	Clicks int
+	Storage StorageRules
+	Off     bool
+	Held    int
+	Clicks  int
 }
 
 // RallyRules: a hand holds Held rallies at most. A rally's ring is Rings tile spacings wide and lasts Lasts, and a click
@@ -240,6 +255,7 @@ type RallyRules struct {
 }
 
 type ShieldRules struct {
+	Storage StorageRules
 	Off     bool
 	Held    int
 	PerTile int

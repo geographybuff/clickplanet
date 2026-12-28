@@ -11,7 +11,7 @@ import {Field, jsonOf, numbersTyped, put, sameNumber, shownOf, Switch, typedOf, 
 export type Kept = {name: string, rules?: {toJson: () => JsonValue}}
 
 // A group of the form: its switches first, then a field per value.
-export type Group = {title: string, switches: Switch[], fields: Field[]}
+export type Group = {title: string, hint?: string, switches: Switch[], fields: Field[]}
 
 // What the form knows of a module: the switch that freezes a set, for a module whose sets can freeze, the groups of its
 // values, and a set made from a name and its protojson.
@@ -33,7 +33,7 @@ export function draftOf<S extends Kept>(book: Book<S>, set: Kept): Draft {
     const json = (set.rules?.toJson() ?? {}) as JsonObject
     return {
         name: set.name,
-        values: Object.fromEntries(fieldsOf(book).map(field => [field.path, typedOf(valueAt(json, field.path))])),
+        values: Object.fromEntries(fieldsOf(book).map(field => [field.path, typedOf(valueAt(json, field.path), field)])),
         switches: Object.fromEntries(switchesOf(book).map(({path}) => {
             const on = valueAt(json, path)
             return [path, typeof on === "boolean" ? on : undefined]

@@ -53,7 +53,9 @@ import {
     ArenaFinishSource,
     MoveStatus,
 } from "./backend.ts";
-import {ALL_OFF, BonusReward, BonusRules, Charges, NO_CHARGES, Switches} from "../domain/bonus.ts";
+import {
+    ALL_OFF, BonusReward, BonusRules, canUpgradeStorage, CHARGE_FIELDS, chargeOff, Charges, heldLimit, NO_CHARGES, StorageKind, Switches,
+} from "../domain/bonus.ts";
 import type {Board} from "@clickplanet/globe/domain/board.ts";
 import {BoardScale, scaledLength, scaleOf} from "@clickplanet/globe/domain/boardScale.ts";
 import type {BoardChanges} from "./boards.ts";
@@ -83,12 +85,11 @@ const TOLL_STEPS = [
 
 const BONUS_EVERY_MS = 20_000
 const BONUS_OFFER_TTL_MS = 15_000
-// A hand holds one refill and one virus, as on the server; two bombs, so the fake shows a stack of them too.
 const REFILLS = 1
-const BOMBS = 2
+const BOMBS = 1
 const VIRUSES = 1
-const SPREAD_CLICKS = 8
-const SPREAD_PER_BOX = 4
+const SPREAD_CLICKS = 16
+const SPREAD_PAIRS_PER_BOX = 4
 const ENCLOSURES = 3
 const ENCLOSURES_PER_BOX = 3
 const MINES = 3
@@ -102,20 +103,8 @@ const RALLIES = 3
 const RALLY_RADIUS = 18 * 0.004
 const RALLY_LASTS_MS = 180_000
 const RALLY_COST = 0.5
-const SHIELDS = 30
+const SHIELDS = 60
 
-// Where a hand holds each kind, and how many it holds at most.
-const HANDS: Record<BonusReward["kind"], [keyof Charges, number]> = {
-    refill: ["refills", REFILLS],
-    bomb: ["bombs", BOMBS],
-    spreadClicks: ["spreadClicksLeft", SPREAD_CLICKS],
-    encloseClicks: ["enclosures", ENCLOSURES],
-    shields: ["shields", SHIELDS],
-    virus: ["viruses", VIRUSES],
-    mine: ["mines", MINES],
-    rally: ["rallies", RALLIES],
-    trap: ["traps", TRAPS],
-}
 const SHIELDS_MIN_PER_BOX = 5
 const SHIELDS_PER_BOX = 20
 const TILE_SHIELDS = 10
@@ -177,10 +166,24 @@ const VIRUS_EVERY_MS = 4_000
 const VIRUS_INFECTIONS = 32
 const LINKED_MULTIPLIER = 2
 
+function limits(base: number, ...rates: number[]): number[] {
+    return rates.map(bps => base + Math.floor(base * bps / 10_000))
+}
+
 const rulesOf = ({bombRadius, rallyRadius, waveReach}: Lengths): BonusRules => ({
     blastRadius: bombRadius,
     enclosureMaxTiles: ENCLOSE_MAX_TILES,
     spreadClicks: SPREAD_CLICKS,
+    storageLimits: {
+        spreadClicks: limits(SPREAD_CLICKS, 1250, 2500, 3750),
+        shields: limits(SHIELDS, 500, 1000, 1500),
+        encloseClicks: limits(ENCLOSURES, 3334, 6667, 10000),
+        trap: limits(TRAPS, 3334, 6667, 10000),
+        mine: limits(MINES, 3334, 6667, 10000),
+        refill: limits(REFILLS, 10000, 10000, 10000),
+        bomb: limits(BOMBS, 10000, 10000, 10000),
+        virus: limits(VIRUSES, 10000, 10000, 10000),
+    },
     enclosures: ENCLOSURES,
     shields: SHIELDS,
     tileShields: TILE_SHIELDS,
@@ -508,56 +511,8 @@ export class FakeBackend implements TileClicker, OwnershipsGetter, UpdatesListen
     }
 
     private grant(kind: BonusReward["kind"]): ClaimedBonus {
-        const held = this.charges
-        switch (kind) {
-            case "refill": {
-                const refills = Math.min(held.refills + 1, REFILLS)
-                this.hold({...held, refills})
-                return {reward: rewardOfKind(this.lengths, kind, refills - held.refills), charges: this.charges}
-            }
-            case "bomb": {
-                const bombs = Math.min(held.bombs + 1, BOMBS)
-                this.hold({...held, bombs})
-                return {reward: rewardOfKind(this.lengths, kind, bombs - held.bombs), charges: this.charges}
-            }
-            case "encloseClicks": {
-                const enclosures = Math.min(held.enclosures + drawUpTo(ENCLOSURES_PER_BOX), ENCLOSURES)
-                this.hold({...held, enclosures})
-                return {reward: rewardOfKind(this.lengths, kind, enclosures - held.enclosures), charges: this.charges}
-            }
-            case "spreadClicks": {
-                const spreadClicksLeft = this.rules.spreadOff
-                    ? held.spreadClicksLeft
-                    : Math.min(held.spreadClicksLeft + drawUpTo(SPREAD_PER_BOX), SPREAD_CLICKS)
-                this.hold({...held, spreadClicksLeft})
-                return {reward: rewardOfKind(this.lengths, kind, spreadClicksLeft - held.spreadClicksLeft), charges: this.charges}
-            }
-            case "shields": {
-                const shields = Math.min(held.shields + drawBetween(SHIELDS_MIN_PER_BOX, SHIELDS_PER_BOX), SHIELDS)
-                this.hold({...held, shields})
-                return {reward: rewardOfKind(this.lengths, kind, shields - held.shields), charges: this.charges}
-            }
-            case "virus": {
-                const viruses = Math.min(held.viruses + 1, VIRUSES)
-                this.hold({...held, viruses})
-                return {reward: rewardOfKind(this.lengths, kind, viruses - held.viruses), charges: this.charges}
-            }
-            case "mine": {
-                const mines = Math.min(held.mines + drawUpTo(MINES_PER_BOX), MINES)
-                this.hold({...held, mines})
-                return {reward: rewardOfKind(this.lengths, kind, mines - held.mines), charges: this.charges}
-            }
-            case "rally": {
-                const rallies = this.rules.ralliesOff ? held.rallies : Math.min(held.rallies + 1, RALLIES)
-                this.hold({...held, rallies})
-                return {reward: rewardOfKind(this.lengths, kind, rallies - held.rallies), charges: this.charges}
-            }
-            case "trap": {
-                const traps = Math.min(held.traps + drawUpTo(TRAPS_PER_BOX), TRAPS)
-                this.hold({...held, traps})
-                return {reward: rewardOfKind(this.lengths, kind, traps - held.traps), charges: this.charges}
-            }
-        }
+        const kept = this.grantCharges(kind, rewardAmount(kind))
+        return {reward: rewardOfKind(this.lengths, kind, kept), charges: this.charges}
     }
 
     public async useRefill(): Promise<void> {
@@ -583,9 +538,17 @@ export class FakeBackend implements TileClicker, OwnershipsGetter, UpdatesListen
         this.bonusCallbacks.forEach(handlers => handlers.onSpread({countryId, tile, spread}))
     }
 
+    public expandCapacity(kind: StorageKind, level: number): boolean {
+        if (!canUpgradeStorage(this.charges, this.rules, kind, level)) return false
+        this.hold({...this.charges, storageLevels: {...this.charges.storageLevels, [kind]: level}})
+        return true
+    }
+
     // quantity charges of a kind, as a purchase's grant: capped at the hand's size. Answers how many were kept.
     public grantCharges(kind: BonusReward["kind"], quantity: number): number {
-        const [field, size] = HANDS[kind]
+        if (chargeOff(kind, this.rules)) return 0
+        const field = CHARGE_FIELDS[kind]
+        const size = heldLimit(this.charges, this.rules, kind)
         const held = this.charges[field]
         const kept = Math.max(0, Math.min(held + quantity, size) - held)
         this.hold({...this.charges, [field]: held + kept})
@@ -1631,6 +1594,17 @@ export class FakeBackend implements TileClicker, OwnershipsGetter, UpdatesListen
             }
             callback({range, version: this.version(), bindings, shields, knockedOut: [], infected, seats: new Map()})
         }
+    }
+}
+
+function rewardAmount(kind: BonusReward["kind"]): number {
+    switch (kind) {
+        case "spreadClicks": return 2 * drawUpTo(SPREAD_PAIRS_PER_BOX)
+        case "shields": return drawBetween(SHIELDS_MIN_PER_BOX, SHIELDS_PER_BOX)
+        case "encloseClicks": return drawUpTo(ENCLOSURES_PER_BOX)
+        case "mine": return drawUpTo(MINES_PER_BOX)
+        case "trap": return drawUpTo(TRAPS_PER_BOX)
+        default: return 1
     }
 }
 

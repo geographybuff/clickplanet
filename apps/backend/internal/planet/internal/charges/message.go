@@ -13,22 +13,29 @@ var Part = cprules.PartOf[*planetv1.Rules, Rules]{Key: "charges", Read: func(m *
 	return RulesOf(m.GetCharges())
 }}
 
+func storageOf(m *planetv1.StorageRules) StorageRules {
+	return StorageRules{int(m.GetLevelOneBps()), int(m.GetLevelTwoBps()), int(m.GetLevelThreeBps())}
+}
+
 func RulesOf(m *planetv1.ChargeRules) Rules {
 	return Rules{
 		Refill: RefillRules{
-			Off:  m.GetRefill().GetOff(),
-			Held: int(m.GetRefill().GetHeld()),
+			Storage: storageOf(m.GetRefill().GetStorage()),
+			Off:     m.GetRefill().GetOff(),
+			Held:    int(m.GetRefill().GetHeld()),
 		},
 		Spread: SpreadRules{
+			Storage:   storageOf(m.GetSpread().GetStorage()),
 			Clicks:    int(m.GetSpread().GetClicks()),
 			Rings:     int(m.GetSpread().GetRings()),
 			Unlimited: m.GetSpread().GetUnlimited(),
 			Off:       m.GetSpread().GetOff(),
 		},
 		Bomb: BombRules{
-			Rings: m.GetBomb().GetRings(),
-			Off:   m.GetBomb().GetOff(),
-			Held:  int(m.GetBomb().GetHeld()),
+			Storage: storageOf(m.GetBomb().GetStorage()),
+			Rings:   m.GetBomb().GetRings(),
+			Off:     m.GetBomb().GetOff(),
+			Held:    int(m.GetBomb().GetHeld()),
 			Tsunami: TsunamiRules{
 				Rings: m.GetBomb().GetTsunami().GetRings(),
 				Depth: int(m.GetBomb().GetTsunami().GetDepth()),
@@ -37,26 +44,30 @@ func RulesOf(m *planetv1.ChargeRules) Rules {
 			},
 		},
 		Enclose: EncloseRules{
+			Storage:   storageOf(m.GetEnclose().GetStorage()),
 			MaxTiles:  int(m.GetEnclose().GetMaxTiles()),
 			Held:      int(m.GetEnclose().GetHeld()),
 			Unlimited: m.GetEnclose().GetUnlimited(),
 			Off:       m.GetEnclose().GetOff(),
 		},
 		Shield: ShieldRules{
+			Storage: storageOf(m.GetShield().GetStorage()),
 			Off:     m.GetShield().GetOff(),
 			Held:    int(m.GetShield().GetHeld()),
 			PerTile: int(m.GetShield().GetPerTile()),
 		},
 		Virus: VirusRules{
+			Storage:    storageOf(m.GetVirus().GetStorage()),
 			Off:        m.GetVirus().GetOff(),
 			Infections: int(m.GetVirus().GetInfections()),
 			Every:      m.GetVirus().GetEvery().AsDuration(),
 			Held:       int(m.GetVirus().GetHeld()),
 		},
 		Mine: MineRules{
-			Off:   m.GetMine().GetOff(),
-			Held:  int(m.GetMine().GetHeld()),
-			Rings: int(m.GetMine().GetRings()),
+			Storage: storageOf(m.GetMine().GetStorage()),
+			Off:     m.GetMine().GetOff(),
+			Held:    int(m.GetMine().GetHeld()),
+			Rings:   int(m.GetMine().GetRings()),
 		},
 		Rally: RallyRules{
 			Held:  int(m.GetRally().GetHeld()),
@@ -66,9 +77,10 @@ func RulesOf(m *planetv1.ChargeRules) Rules {
 			Off:   m.GetRally().GetOff(),
 		},
 		Trap: TrapRules{
-			Off:    m.GetTrap().GetOff(),
-			Held:   int(m.GetTrap().GetHeld()),
-			Clicks: int(m.GetTrap().GetClicks()),
+			Storage: storageOf(m.GetTrap().GetStorage()),
+			Off:     m.GetTrap().GetOff(),
+			Held:    int(m.GetTrap().GetHeld()),
+			Clicks:  int(m.GetTrap().GetClicks()),
 		},
 	}
 }

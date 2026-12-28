@@ -4416,6 +4416,13 @@ export class ChargesHeld extends Message<ChargesHeld> {
    */
   traps = 0;
 
+  /**
+   * One entry per upgraded kind. Omitted kinds use their base limit.
+   *
+   * @generated from field: repeated planet.v1.StorageLevel storage_levels = 15;
+   */
+  storageLevels: StorageLevel[] = [];
+
   constructor(data?: PartialMessage<ChargesHeld>) {
     super();
     proto3.util.initPartial(data, this);
@@ -4433,6 +4440,7 @@ export class ChargesHeld extends Message<ChargesHeld> {
     { no: 7, name: "mines", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 8, name: "rallies", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 12, name: "traps", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 15, name: "storage_levels", kind: "message", T: StorageLevel, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ChargesHeld {
@@ -4449,6 +4457,51 @@ export class ChargesHeld extends Message<ChargesHeld> {
 
   static equals(a: ChargesHeld | PlainMessage<ChargesHeld> | undefined, b: ChargesHeld | PlainMessage<ChargesHeld> | undefined): boolean {
     return proto3.util.equals(ChargesHeld, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.StorageLevel
+ */
+export class StorageLevel extends Message<StorageLevel> {
+  /**
+   * @generated from field: planet.v1.BonusKind kind = 1;
+   */
+  kind = BonusKind.UNSPECIFIED;
+
+  /**
+   * Permanent level, from 1 to 3. GetChargeRules supplies the live limits.
+   *
+   * @generated from field: uint32 level = 2;
+   */
+  level = 0;
+
+  constructor(data?: PartialMessage<StorageLevel>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.StorageLevel";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "kind", kind: "enum", T: proto3.getEnumType(BonusKind) },
+    { no: 2, name: "level", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StorageLevel {
+    return new StorageLevel().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StorageLevel {
+    return new StorageLevel().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StorageLevel {
+    return new StorageLevel().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StorageLevel | PlainMessage<StorageLevel> | undefined, b: StorageLevel | PlainMessage<StorageLevel> | undefined): boolean {
+    return proto3.util.equals(StorageLevel, a, b);
   }
 }
 
@@ -4795,6 +4848,13 @@ export class GetChargeRulesResponse extends Message<GetChargeRulesResponse> {
    */
   trapsOff = false;
 
+  /**
+   * One entry per upgradeable kind under the active rules.
+   *
+   * @generated from field: repeated planet.v1.StorageLimits storage_limits = 43;
+   */
+  storageLimits: StorageLimits[] = [];
+
   constructor(data?: PartialMessage<GetChargeRulesResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -4840,6 +4900,7 @@ export class GetChargeRulesResponse extends Message<GetChargeRulesResponse> {
     { no: 38, name: "viruses_off", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 39, name: "mines_off", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
     { no: 40, name: "traps_off", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 43, name: "storage_limits", kind: "message", T: StorageLimits, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetChargeRulesResponse {
@@ -4856,6 +4917,51 @@ export class GetChargeRulesResponse extends Message<GetChargeRulesResponse> {
 
   static equals(a: GetChargeRulesResponse | PlainMessage<GetChargeRulesResponse> | undefined, b: GetChargeRulesResponse | PlainMessage<GetChargeRulesResponse> | undefined): boolean {
     return proto3.util.equals(GetChargeRulesResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.StorageLimits
+ */
+export class StorageLimits extends Message<StorageLimits> {
+  /**
+   * @generated from field: planet.v1.BonusKind kind = 1;
+   */
+  kind = BonusKind.UNSPECIFIED;
+
+  /**
+   * Total capacities at levels 1, 2 and 3. An unchanged limit means the level has no effect.
+   *
+   * @generated from field: repeated uint32 limits = 2;
+   */
+  limits: number[] = [];
+
+  constructor(data?: PartialMessage<StorageLimits>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.StorageLimits";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "kind", kind: "enum", T: proto3.getEnumType(BonusKind) },
+    { no: 2, name: "limits", kind: "scalar", T: 13 /* ScalarType.UINT32 */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StorageLimits {
+    return new StorageLimits().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): StorageLimits {
+    return new StorageLimits().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): StorageLimits {
+    return new StorageLimits().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: StorageLimits | PlainMessage<StorageLimits> | undefined, b: StorageLimits | PlainMessage<StorageLimits> | undefined): boolean {
+    return proto3.util.equals(StorageLimits, a, b);
   }
 }
 

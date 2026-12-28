@@ -65,8 +65,10 @@ func keep(ctx context.Context, tx cppg.Querier, holder charges.Holder, held char
 	}
 
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO charges (account, refills, bombs, enclosures, spread_clicks, shields, viruses, mines, rallies, traps)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		INSERT INTO charges (account, refills, bombs, enclosures, spread_clicks, shields, viruses, mines, rallies, traps,
+			shield_storage_level, spread_storage_level, enclose_storage_level, refill_storage_level,
+			virus_storage_level, trap_storage_level, bomb_storage_level, mine_storage_level)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 		ON CONFLICT (account) DO UPDATE SET
 			refills = EXCLUDED.refills,
 			bombs = EXCLUDED.bombs,
@@ -76,9 +78,19 @@ func keep(ctx context.Context, tx cppg.Querier, holder charges.Holder, held char
 			viruses = EXCLUDED.viruses,
 			mines = EXCLUDED.mines,
 			rallies = EXCLUDED.rallies,
-			traps = EXCLUDED.traps
+			traps = EXCLUDED.traps,
+			shield_storage_level = EXCLUDED.shield_storage_level,
+			spread_storage_level = EXCLUDED.spread_storage_level,
+			enclose_storage_level = EXCLUDED.enclose_storage_level,
+			refill_storage_level = EXCLUDED.refill_storage_level,
+			virus_storage_level = EXCLUDED.virus_storage_level,
+			trap_storage_level = EXCLUDED.trap_storage_level,
+			bomb_storage_level = EXCLUDED.bomb_storage_level,
+			mine_storage_level = EXCLUDED.mine_storage_level
 	`, string(holder), held.Refills, held.Bombs, held.Enclosures, held.SpreadClicks, held.Shields, held.Viruses,
-		held.Mines, held.Rallies, held.Traps); err != nil {
+		held.Mines, held.Rallies, held.Traps, held.ShieldStorageLevel, held.SpreadStorageLevel,
+		held.EncloseStorageLevel, held.RefillStorageLevel, held.VirusStorageLevel, held.TrapStorageLevel,
+		held.BombStorageLevel, held.MineStorageLevel); err != nil {
 		return fmt.Errorf("failed to write the hand: %w", err)
 	}
 	return nil
@@ -87,11 +99,15 @@ func keep(ctx context.Context, tx cppg.Querier, holder charges.Holder, held char
 func heldBy(ctx context.Context, db cppg.Querier, holder charges.Holder) (charges.Held, error) {
 	var held charges.Held
 	err := db.QueryRowContext(ctx,
-		`SELECT refills, bombs, enclosures, spread_clicks, shields, viruses, mines, rallies, traps FROM charges
-		WHERE account = $1`,
+		`SELECT refills, bombs, enclosures, spread_clicks, shields, viruses, mines, rallies, traps,
+			shield_storage_level, spread_storage_level, enclose_storage_level, refill_storage_level,
+			virus_storage_level, trap_storage_level, bomb_storage_level, mine_storage_level
+		FROM charges WHERE account = $1`,
 		string(holder)).
 		Scan(&held.Refills, &held.Bombs, &held.Enclosures, &held.SpreadClicks, &held.Shields, &held.Viruses, &held.Mines,
-			&held.Rallies, &held.Traps)
+			&held.Rallies, &held.Traps, &held.ShieldStorageLevel, &held.SpreadStorageLevel,
+			&held.EncloseStorageLevel, &held.RefillStorageLevel, &held.VirusStorageLevel, &held.TrapStorageLevel,
+			&held.BombStorageLevel, &held.MineStorageLevel)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return charges.Held{}, nil

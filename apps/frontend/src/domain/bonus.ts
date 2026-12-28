@@ -38,8 +38,9 @@ export type BonusReward =
     traps: number
 }
 
-// Every kind is a count, up to what a hand holds of it (BonusRules).
+// Storage levels belong to the account. The active rules give each level its limit.
 export type Charges = {
+    storageLevels?: Partial<Record<StorageKind, number>>
     refills: number
     bombs: number
     enclosures: number
@@ -56,6 +57,51 @@ export const NO_CHARGES: Charges = {
 }
 
 export type ChargeKind = BonusReward["kind"]
+
+export type StorageKind = Exclude<ChargeKind, "rally">
+
+export const CHARGE_FIELDS = {
+    refill: "refills",
+    bomb: "bombs",
+    spreadClicks: "spreadClicksLeft",
+    encloseClicks: "enclosures",
+    shields: "shields",
+    virus: "viruses",
+    mine: "mines",
+    rally: "rallies",
+    trap: "traps",
+} as const satisfies Record<ChargeKind, keyof Charges>
+
+export function storageLevel(charges: Charges, kind: StorageKind): number {
+    return charges.storageLevels?.[kind] ?? 0
+}
+
+export function storageLimits(rules: BonusRules, kind: StorageKind): readonly number[] {
+    return rules.storageLimits[kind] ?? []
+}
+
+// Planet sends the total for each purchased level in order. Level zero always uses the base.
+export function storageLimit(rules: BonusRules, kind: StorageKind, level: number): number {
+    const base = kind === "spreadClicks" ? rules.spreadClicks : rules[CHARGE_FIELDS[kind]]
+    return storageLimits(rules, kind)[level - 1] ?? base
+}
+
+export function heldLimit(charges: Charges, rules: BonusRules, kind: ChargeKind): number {
+    if (kind === "rally") return rules.rallies
+    return storageLimit(rules, kind, storageUnavailable(kind, rules) ? 0 : storageLevel(charges, kind))
+}
+
+export function storageUnavailable(kind: StorageKind, rules: BonusRules): boolean {
+    return chargeOff(kind, rules)
+        || (kind === "spreadClicks" && rules.spreadUnlimited)
+        || (kind === "encloseClicks" && rules.enclosuresUnlimited)
+}
+
+export function canUpgradeStorage(charges: Charges, rules: BonusRules | undefined, kind: StorageKind, level: number): boolean {
+    if (!rules || storageUnavailable(kind, rules)) return false
+    const current = storageLevel(charges, kind)
+    return level === current + 1 && storageLimit(rules, kind, level) > storageLimit(rules, kind, current)
+}
 
 export const CHARGE_KINDS: readonly ChargeKind[] = [
     "refill", "bomb", "spreadClicks", "encloseClicks", "shields", "virus", "mine", "rally", "trap",
@@ -204,6 +250,7 @@ export function slotOf(notice: BonusNotice): ChargeKind {
 export type BonusRules = {
     blastRadius: number
     enclosureMaxTiles: number
+    storageLimits: Partial<Record<StorageKind, readonly number[]>>
     spreadClicks: number
     enclosures: number
     shields: number
