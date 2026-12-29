@@ -52,6 +52,10 @@ func (u *UseCase) Execute(ctx context.Context) (narration.Bench, error) {
 
 	choice := choose_clips_usecase.Edit(ctx, u.editor, found, u.round.Stories, nil, found.Until, posts.LabSlot{})
 	bench := narration.Bench{At: found.Until, Editorial: choice.Editorial}
+	for i := range choice.Skipped {
+		skipped := &choice.Skipped[i]
+		bench.Skipped = append(bench.Skipped, skipped.Story.Names()+": "+skipped.Why)
+	}
 	for i := range choice.Chosen {
 		chosen := &choice.Chosen[i]
 		phases, err := narration.PhasesOf(found, chosen.Story)
@@ -70,6 +74,8 @@ func (u *UseCase) Execute(ctx context.Context) (narration.Bench, error) {
 				entry := narration.Entry{Story: len(bench.Stories), Tone: tone.Name, Model: model, Script: script, Spend: spend}
 				if err != nil {
 					entry.Failed = err.Error()
+				} else if _, err := script.Checked(len(request.Phases)); err != nil {
+					entry.ValidationWarning = err.Error()
 				}
 				bench.Entries = append(bench.Entries, entry)
 			}
