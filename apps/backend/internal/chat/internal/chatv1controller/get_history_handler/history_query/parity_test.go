@@ -132,6 +132,9 @@ func (s *testSuite) TestAMessageReadsBackAsSendMessageAnsweredIt() {
 	for _, in := range []send_message_usecase.In{
 		{Account: ada, Room: messages.World, CountryID: "fr", Text: "  hello\tplanet  ", UserAgent: "test"},
 		{Account: bob, Room: messages.World, CountryID: "de", Text: "hi", UserAgent: "test"},
+		{Account: ada, Room: messages.World, CountryID: "fr", Text: "[Polish eagle celebrates!]", EmotePack: "emotes.pl"},
+		{Account: ada, Room: messages.World, CountryID: "fr", Text: "[The Void celebrates!]", EmotePack: "emotes.void"},
+		{Account: bob, Room: messages.World, CountryID: "de", Text: "[Polish eagle celebrates!]"},
 	} {
 		sent, err := send.Execute(s.T().Context(), in)
 		s.Require().NoError(err)
@@ -140,9 +143,11 @@ func (s *testSuite) TestAMessageReadsBackAsSendMessageAnsweredIt() {
 		clock.Advance(time.Second)
 	}
 
-	history := s.history(ada).GetMessages()
-	s.Require().Len(history, len(answers))
-	for _, message := range history {
+	history, err := history_query.NewPostgresQuery(s.db, cptime.NewFixedClock(now), len(answers), historyRetention).
+		History(s.T().Context(), ada, messages.World)
+	s.Require().NoError(err)
+	s.Require().Len(history.GetMessages(), len(answers))
+	for _, message := range history.GetMessages() {
 		s.True(proto.Equal(answers[message.GetId()], message), "SendMessage answered %v, the history reads %v",
 			answers[message.GetId()], message)
 	}

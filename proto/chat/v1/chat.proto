@@ -69,6 +69,8 @@ message ChatMessage {
   string author_account_id = 14;
   // An operator removed it: it keeps its place, with no body and no reactions.
   bool removed = 15;
+  // Whether the sender used an owned emote. Absent for older messages.
+  optional bool emote = 17;
 }
 
 // A GIF from KLIPY, at the address KLIPY gave for it.

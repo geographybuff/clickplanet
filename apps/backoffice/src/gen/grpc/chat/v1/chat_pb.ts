@@ -264,6 +264,13 @@ export class ChatMessage extends Message<ChatMessage> {
    */
   removed = false;
 
+  /**
+   * Whether the sender used an owned emote. Absent for older messages.
+   *
+   * @generated from field: optional bool emote = 17;
+   */
+  emote?: boolean;
+
   constructor(data?: PartialMessage<ChatMessage>) {
     super();
     proto3.util.initPartial(data, this);
@@ -282,6 +289,7 @@ export class ChatMessage extends Message<ChatMessage> {
     { no: 13, name: "reply_to", kind: "message", T: Quote },
     { no: 14, name: "author_account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 15, name: "removed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 17, name: "emote", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ChatMessage {

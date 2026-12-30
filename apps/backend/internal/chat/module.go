@@ -337,6 +337,7 @@ func build(ctx context.Context, config Config, props cpbootstrap.Props) error {
 
 	writers := change_writer_usecase.New(db, roomStore, updates)
 	internalService := chatv1controller.InternalService{
+		SendMessageHandler:      chatService.SendMessageHandler,
 		PostAnnouncementHandler: post_announcement_handler.New(announce),
 		OpenRoomHandler:         open_room_handler.New(open_room_usecase.New(roomStore)),
 		AllowWriterHandler:      allow_writer_handler.New(writers),
@@ -345,7 +346,8 @@ func build(ctx context.Context, config Config, props cpbootstrap.Props) error {
 	}
 	if err := props.InternalRPC.Mount(func(options ...connect.HandlerOption) (string, http.Handler) {
 		return chatv1connect.NewInternalServiceHandler(internalService, options...)
-	}); err != nil {
+	}, chatv1controller.NewEmoteSenderInterceptor(), chatv1controller.NewBlocklistInterceptor(blocklist),
+		chatv1controller.NewRateLimitInterceptor(messageLimiter)); err != nil {
 		return fmt.Errorf("failed to mount chat.v1.InternalService: %w", err)
 	}
 

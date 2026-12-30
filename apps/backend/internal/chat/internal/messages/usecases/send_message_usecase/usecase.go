@@ -45,6 +45,7 @@ type In struct {
 	Room      messages.Room
 	CountryID string
 	Text      string
+	EmotePack string
 	Gif       messages.Gif
 	ReplyTo   messages.MessageID
 	UserAgent string
@@ -98,6 +99,11 @@ func (u *UseCase) Execute(ctx context.Context, in In) (messages.Message, error) 
 	if err := message.CheckSender(author); err != nil {
 		return messages.Message{}, fmt.Errorf("failed to accept the sender: %w", err)
 	}
+	emote := in.EmotePack != ""
+	if emote && (author.Guest() || message.EmotePack() != in.EmotePack) {
+		return messages.Message{}, messages.ErrInvalidMessage
+	}
+	message = message.MarkEmote(emote)
 
 	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
 	defer cancel()

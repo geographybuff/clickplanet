@@ -60,6 +60,36 @@ func (s *testSuite) SetupTest() {
 	)
 }
 
+func (s *testSuite) TestAnEmoteMustMatchThePackAndComeFromAPlayer() {
+	in := validIn()
+	in.Account, in.EmotePack = ada, "emotes.pl"
+	in.Text = "[The Void celebrates!]"
+	_, err := s.send(in)
+	s.Require().ErrorIs(err, messages.ErrInvalidMessage)
+	in.Text = "[Polish eagle celebrates!]"
+	in.Account = guest
+	s.authors.guests = map[messages.AccountID]bool{guest: true}
+	_, err = s.send(in)
+	s.Require().ErrorIs(err, messages.ErrInvalidMessage)
+	s.Empty(s.kept())
+	s.Empty(s.published())
+
+	in.Account = ada
+	sent, err := s.send(in)
+	s.Require().NoError(err)
+	s.Require().NotNil(sent.Emote)
+	s.True(*sent.Emote)
+	s.Equal(sent, s.kept()[0].Message)
+	s.Equal(sent, s.published()[0])
+
+	in.EmotePack = ""
+	plain, err := s.send(in)
+	s.Require().NoError(err)
+	s.Require().NotNil(plain.Emote)
+	s.False(*plain.Emote)
+	s.Equal(sent.Text, plain.Text)
+}
+
 func (s *testSuite) send(in send_message_usecase.In) (messages.Snapshot, error) {
 	message, err := s.useCase.Execute(cpctx.AddIPToContext(context.Background(), "1.2.3.4"), in)
 	return message.TakeSnapshot(), err
@@ -100,8 +130,9 @@ func (s *testSuite) TestNominalCase() {
 	sent, err := s.send(validIn())
 	s.Require().NoError(err)
 
+	emote := false
 	draft := messages.Snapshot{
-		ID: firstID, SentAt: s.clock.Now(), Account: guest, Room: messages.World, Country: "fr", Text: "hello planet",
+		ID: firstID, SentAt: s.clock.Now(), Account: guest, Room: messages.World, Country: "fr", Text: "hello planet", Emote: &emote,
 	}
 	s.Equal(draft, sent, "the page names the sender by its account")
 	s.Equal([]messages.AccountID{guest}, s.authors.asked, "introduced, so a guest has its code before anyone reads it")
