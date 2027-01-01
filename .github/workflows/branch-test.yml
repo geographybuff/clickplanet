@@ -1,0 +1,37 @@
+name: branch-test
+on:
+  push:
+    branches: ['os-test/**']
+permissions:
+  contents: read
+jobs:
+  generate:
+    name: Rebuild the quiz bank
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+      - run: npm ci
+        working-directory: apps/frontend
+      - name: The unchanged generator rebuilds the bank of main byte for byte
+        run: |
+          git checkout HEAD^ -- apps/frontend/scripts apps/frontend/static/countries
+          (cd apps/frontend && npm run quiz:generate)
+          git diff --exit-code HEAD^ -- quiz && echo "same bytes"
+          git checkout HEAD -- apps/frontend/scripts apps/frontend/static/countries
+      - name: Rebuild with the change
+        run: |
+          (cd apps/frontend && npm run quiz:generate)
+          cd apps/backend && make quiz check-quiz check-flags
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bank
+          path: quiz/bank.json
