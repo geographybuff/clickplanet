@@ -2,6 +2,9 @@ syntax = "proto3";
 
 package planet.v1;
 
+import "google/protobuf/timestamp.proto";
+import "planet/v1/history.proto";
+
 service ClickService {
   rpc Click(ClickRequest) returns (ClickResponse);
 
@@ -16,9 +19,11 @@ service ClickService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  rpc ListenForEvents(ListenForEventsRequest) returns (stream PlanetEvent);
+  rpc GetHoldings(GetHoldingsRequest) returns (GetHoldingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
-  rpc ClaimBonus(ClaimBonusRequest) returns (ClaimBonusResponse);
+  rpc ListenForEvents(ListenForEventsRequest) returns (stream PlanetEvent);
 
   rpc DropBomb(DropBombRequest) returns (DropBombResponse);
 
@@ -27,15 +32,162 @@ service ClickService {
   // Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
   rpc GetCharges(GetChargesRequest) returns (GetChargesResponse);
 
-  rpc GetBonusRules(GetBonusRulesRequest) returns (GetBonusRulesResponse) {
+  // How much of each charge a hand holds and what each does, and the map's knobs the page shows.
+  rpc GetChargeRules(GetChargeRulesRequest) returns (GetChargeRulesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  rpc OpenQuiz(OpenQuizRequest) returns (OpenQuizResponse);
-
-  rpc AnswerQuiz(AnswerQuizRequest) returns (AnswerQuizResponse);
-
   rpc PlaceShield(PlaceShieldRequest) returns (PlaceShieldResponse);
+
+  // Infects a blank or enemy tile with no shield: it becomes the caller's flag's, and the virus spreads from it on its
+  // own.
+  rpc UseVirus(UseVirusRequest) returns (UseVirusResponse);
+
+  // Lays a mine on a tile of the caller's flag with no mine: a take by another flag sets it off.
+  rpc LayMine(LayMineRequest) returns (LayMineResponse);
+
+  // The mines of the flag the caller plays for: no other flag's. Not NO_SIDE_EFFECTS: the answer is about one caller
+  // now, and a cached one lies.
+  rpc GetMines(GetMinesRequest) returns (GetMinesResponse);
+
+  // Lays a trap on a tile of the caller's flag with no trap, a mine on it or not: a take by another flag springs it, and
+  // the taker loses clicks from its bank.
+  rpc LayTrap(LayTrapRequest) returns (LayTrapResponse);
+
+  // The traps of the flag the caller plays for: no other flag's. Not NO_SIDE_EFFECTS: the answer is about one caller
+  // now, and a cached one lies.
+  rpc GetTraps(GetTrapsRequest) returns (GetTrapsResponse);
+
+  // Calls a rally on a point of the globe, for the caller's flag: for a while, a click of that flag on a tile inside its
+  // ring costs less.
+  rpc CallRally(CallRallyRequest) returns (CallRallyResponse);
+
+  // Every rally still on, of every flag. Not NO_SIDE_EFFECTS: each says the time it has left, and a cached one lies.
+  rpc GetRallies(GetRalliesRequest) returns (GetRalliesResponse);
+
+  rpc GetFortresses(GetFortressesRequest) returns (GetFortressesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetTileHolder(GetTileHolderRequest) returns (GetTileHolderResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetLandmass(GetLandmassRequest) returns (GetLandmassResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetProvince(GetProvinceRequest) returns (GetProvinceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The world's map over the 24 hours up to the last :00 or :30 UTC, a frame every 30 minutes.
+  rpc GetRecentMapHistory(GetRecentMapHistoryRequest) returns (GetRecentMapHistoryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
+  rpc GetLossRecap(GetLossRecapRequest) returns (GetLossRecapResponse);
+
+  // Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
+  rpc GetAllegiance(GetAllegianceRequest) returns (GetAllegianceResponse);
+
+  // Pledges without moving any territory.
+  // Refused within the hour after a change, and while the rules in force lock the flags, as a click for another flag
+  // is.
+  rpc PledgeAllegiance(PledgeAllegianceRequest) returns (PledgeAllegianceResponse);
+
+  // Dismisses an acquisition prompt without changing the map, the move allowance or allegiance.
+  rpc KeepTiles(KeepTilesRequest) returns (KeepTilesResponse);
+
+  rpc GetHeldTiles(GetHeldTilesRequest) returns (GetHeldTilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message MoveOffer {
+  string country_id = 1;
+  uint32 tiles = 2;
+}
+
+enum MoveState {
+  MOVE_STATE_UNSPECIFIED = 0;
+  MOVE_STATE_AVAILABLE = 1;
+  MOVE_STATE_USED = 2;
+  MOVE_STATE_PAUSED = 3;
+  MOVE_STATE_EMPTY = 4;
+}
+
+message MoveStatus {
+  MoveState state = 1;
+  string season_id = 2;
+  // Zero when there is no scoring day.
+  int64 closes_at_unix_ms = 3;
+  int64 round_ends_at_unix_ms = 4;
+  int64 changeable_at_unix_ms = 5;
+  uint32 tiles = 6;
+  // No tile would change if this flag were picked.
+  string all_held_for = 7;
+  // Optional prompt for an acquired flag. Never required for a move.
+  MoveOffer offer = 8;
+}
+
+message KeepTilesRequest {
+  // The flag of the acquisition prompt.
+  string country_id = 1;
+}
+
+message KeepTilesResponse {}
+
+message GetAllegianceRequest {}
+
+message GetAllegianceResponse {
+  // Unset for an account that never acted for a flag.
+  Allegiance allegiance = 1;
+}
+
+message PledgeAllegianceRequest {
+  string country_id = 1;
+  // Temporary service in the current occupation. Mutually exclusive with country_id.
+  OccupationPledge occupation = 2;
+}
+
+message OccupationPledge {
+  MapVersion opening = 1;
+  bool supporting = 2;
+  // Set by the server, including the wait after returning to the flag.
+  int64 changeable_at_unix_ms = 3;
+}
+
+message PledgeAllegianceResponse {}
+
+// Also the detail of a click, a shield or a pledge refused for its flag: with no
+// country_id, the account plays for no flag yet and must pledge one.
+message Allegiance {
+  // The flag in play, including a temporary flag for the duration of a pledge.
+  string country_id = 1;
+
+  // When another flag may be played: 0 for a flag never changed.
+  int64 changeable_at_unix_ms = 2;
+
+  // The rules in force let no flag change, whatever changeable_at_unix_ms says.
+  bool locked = 3;
+
+  // The flag is closed, and no lock holds it: nobody may click for it, its land stays, and the account picks another
+  // flag at once, with no wait.
+  bool closed = 4;
+  // The original country and its claims are kept privately for the return.
+  OccupationPledge occupation = 5;
+  // Absent for normal play. Only the server chooses the rules of the held flag.
+  FlagPolicy policy = 6;
+}
+
+message FlagPolicy {
+  bool no_bonuses = 1;
+  bool no_missions = 2;
+  bool no_stakes = 3;
+  // Zero means the usual rate. The budget reports the resulting rate.
+  double refill_multiplier = 4;
 }
 
 message ClickBudget {
@@ -46,6 +198,7 @@ message ClickBudget {
   double refill_per_second = 3;
 
   reserved 4, 7;
+  reserved "cost", "next_cost";
 
   double slowdown = 8;
 
@@ -57,6 +210,16 @@ message ClickBudget {
   double linked_multiplier = 10;
 
   SharedWith shared_with = 11;
+
+  // The map takes no play: the rules in force freeze it. Set by GetBudget alone.
+  bool frozen = 12;
+
+  // A guest in its fast start: it refills at the signed-in pace until this is false again.
+  bool fast_start = 13;
+
+  // What the click answered took from the bank: 1, or charges.rally.cost inside a rally's ring of its flag. Set by
+  // Click alone.
+  double spent = 14;
 }
 
 enum SharedWith {
@@ -76,11 +239,61 @@ message ClickRequest {
   bool spread = 3;
 
   bool enclose = 4;
+
+  // Present only for an intentional strike. A stale target can never become a PvP claim.
+  OccupationTarget occupation_target = 5;
+  // Explicit intent to extend this occupation. Never falls back to a normal claim.
+  MapVersion advance_occupation = 6;
+}
+
+message OccupationTarget {
+  // Both values must match the occupation on the authoritative map when Click charges the strike.
+  MapVersion opening = 1;
+  // Generation of this cell, including zero.
+  uint32 born = 2;
 }
 
 message ClickResponse {
   ClickBudget budget = 1;
+  // Only for an intentional advance. No need to wait for the public stream to extend the new edge.
+  AdvanceFeedback advance = 2;
 }
+
+// The detail of the FailedPrecondition that Click, DropBomb, PlaceShield, UseRefill, UseVirus, LayMine, LayTrap and
+// CallRally answer while the rules in force freeze the map, or an arena's freeze holds it.
+message FrozenRefusal {}
+
+// The detail of the FailedPrecondition that Click answers while the reach plays, for a tile that touches none of the
+// flag's land and that no bridge from its land leads to.
+message ReachRefusal {}
+
+// The detail of the FailedPrecondition that DropBomb answers while the rules in force hold charges.bomb.off: the bomb
+// stays held.
+message BombRefusal {}
+
+// The detail of the FailedPrecondition that UseVirus answers for a tile of the caller's flag, or that holds a shield:
+// the virus stays held.
+message VirusRefusal {}
+
+// The detail of the FailedPrecondition that LayMine answers for a tile that is not the flag's, holds a mine already, or
+// is a capital while the knock-out plays: the mine stays held.
+message MineRefusal {}
+
+// The detail of the FailedPrecondition that LayTrap answers for a tile that is not the flag's, or holds a trap already:
+// the trap stays held.
+message TrapRefusal {}
+
+// The detail of the FailedPrecondition that CallRally answers while a rally the caller called is still on: the rally
+// stays held.
+message RallyRefusal {}
+
+// The detail of a PermissionDenied that Click, DropBomb, PlaceShield, UseVirus, LayMine, LayTrap and CallRally answer a
+// banned caller.
+message BanRefusal {
+  int64 banned_until_unix_ms = 1;
+}
+
+message LockedRefusal {}
 
 message GetBudgetRequest {
   string country_id = 1;
@@ -99,6 +312,9 @@ message MapDensityResponse {
 message GetMapRequest {
   uint32 start_tile_id = 1;
   uint32 end_tile_id = 2;
+
+  // The caller can read dense_shields in place of the list of shielded tiles.
+  bool accept_dense_shields = 3;
 }
 
 message GetMapResponse {
@@ -109,6 +325,98 @@ message GetMapResponse {
   bytes tiles = 3;
 
   repeated TileShields shields = 4;
+
+  MapVersion version = 5;
+
+  reserved 6;
+  reserved "arena";
+
+  // The flags the arena knocked out: each lost its capital to another flag.
+  repeated string knocked_out = 7;
+
+  // The tiles of the range a live virus infects.
+  repeated InfectedTile infected = 8;
+
+  // The board the map plays, by its name ("earth-1"): every tile id of the answer is a tile of that board.
+  string board = 9;
+
+  // The capitals the arena gave the flags with no ground of their own (England, a flag sold), each from the flag's pin.
+  repeated Seat seats = 10;
+
+  // Occupied cells in this range. The first range carries sea links. Ownership stays in tiles.
+  Occupation occupation = 11;
+
+  // One byte per tile in tiles, from start_tile_id. Zero means no shield.
+  // When empty, read shields instead. An empty list then means no shields in the range.
+  bytes dense_shields = 12;
+}
+
+message Seat {
+  string flag = 1;
+
+  uint32 tile_id = 2;
+}
+
+message InfectedTile {
+  uint32 tile_id = 1;
+
+  string virus_id = 2;
+}
+
+message MapVersion {
+  // The second the map started over: the server's start, a map reset, or an arena's open or close. seq starts again
+  // from zero each time.
+  uint32 epoch = 1;
+
+  uint64 seq = 2;
+}
+
+message GetHoldingsRequest {}
+
+message GetHoldingsResponse {
+  MapVersion version = 1;
+
+  repeated Holding countries = 2;
+
+  // Every landmass with a tile held, each whole: a flag it does not list holds none of it.
+  repeated LandmassHoldings landmasses = 3;
+
+  // Every province with a tile held, each whole, as the landmasses.
+  repeated ProvinceHoldings provinces = 4;
+}
+
+message Holding {
+  string country_id = 1;
+
+  uint32 tiles = 2;
+}
+
+message LandmassHoldings {
+  // An index into the borders blob's landmass table.
+  uint32 landmass_id = 1;
+
+  repeated Holding holdings = 2;
+}
+
+message ProvinceHoldings {
+  // An index into the board's provinces file.
+  uint32 province_id = 1;
+
+  repeated Holding holdings = 2;
+}
+
+// Totals, never differences, of what the writes since the last one changed: at most one a second.
+message HoldingsChanged {
+  MapVersion version = 1;
+
+  // A flag that holds no tile any more is listed with none.
+  repeated Holding countries = 2;
+
+  // Each whole, as in GetHoldingsResponse: a landmass nobody holds any more lists no flag.
+  repeated LandmassHoldings landmasses = 3;
+
+  // Each whole, as the landmasses: a province nobody holds any more lists no flag.
+  repeated ProvinceHoldings provinces = 4;
 }
 
 message TileShields {
@@ -117,16 +425,16 @@ message TileShields {
   uint32 shields = 2;
 }
 
+// Empty is every event, and stays so: the clip recorder sends it.
 message ListenForEventsRequest {}
 
 message PlanetEvent {
+  reserved 3, 4, 8, 9;
+  reserved "bonus_offered", "bonus_taken", "quiz_offered", "landmass_fortified";
+
   oneof event {
     TileUpdate tile_update = 1;
     Heartbeat heartbeat = 2;
-
-    BonusOffered bonus_offered = 3;
-
-    BonusTaken bonus_taken = 4;
 
     BombDropped bomb_dropped = 5;
 
@@ -134,20 +442,437 @@ message PlanetEvent {
 
     TilesSpread tiles_spread = 7;
 
-    QuizOffered quiz_offered = 8;
+    HoldingsChanged holdings_changed = 10;
+
+    RulesChanged rules_changed = 11;
+
+    // Only on a stream opened with the token of the account granted, a guest's too.
+    ChargesGranted charges_granted = 12;
+
+    KnockOut knock_out = 13;
+
+    VirusSpread virus_spread = 14;
+
+    // Only on a stream whose caller plays for the mine's flag: no other flag hears of it.
+    MineLaid mine_laid = 15;
+
+    MinesExploded mines_exploded = 16;
+
+    Rally rally_called = 17;
+
+    ProvinceFortified province_fortified = 18;
+
+    CutOff cut_off = 19;
+
+    // Only on a stream whose caller plays for the trap's flag: no other flag hears of it.
+    TrapLaid trap_laid = 20;
+
+    TrapSprung trap_sprung = 21;
+
+    // Only on the account’s streams. Read its seasonal move status again.
+    MoveOfferChanged move_offer_changed = 22;
+
+    // The arena that plays finished under its rules: no play is taken on it from now on.
+    ArenaFinished arena_finished = 23;
+
+    // Only on the streams of the account: the flag it plays for now, pledged on this page or another, or moved to.
+    AllegianceChanged allegiance_changed = 24;
+
+    TilesLocked tiles_locked = 25;
+
+    TilesUnlocked tiles_unlocked = 26;
+
+    TilesTransferred tiles_transferred = 27;
+
+    Occupation occupation = 28;
   }
 }
 
-message ChargesHeld {
-  bool refill = 4;
+// A temporary occupation leaves each claim intact underneath. The owner of this
+// layer supplies its appearance. Planet carries it through without interpreting it.
+message Occupation {
+  MapVersion version = 1;
+  MapVersion opening = 2;
+  reserved 3, 6, 13 to 16;
+  reserved "origin", "remaining_beats", "spore", "spore_in_beats", "counterattack_beats", "extra_spores";
+  uint32 area = 4;
+  uint32 anchors = 5;
+  bool paused = 7;
+  repeated OccupiedTile cells = 8;
+  repeated uint32 freed = 9;
+  repeated OccupationLink links = 10;
+  bool routes_changed = 11;
+  repeated uint32 disarmed = 12;
+  bytes appearance = 17;
+  string kind = 18;
+  // A nonzero cost permits players to pledge. Each advance spends this many ordinary clicks.
+  uint32 advance_cost = 19;
+  uint32 advances_left = 20;
+}
 
-  bool bomb = 1;
+message OccupiedTile {
+  reserved 4 to 8, 10, 11;
+  reserved "guard", "core", "source", "gestation", "dying", "energy_capacity", "contracting";
+  uint32 tile_id = 1;
+  uint32 born = 2;
+  uint32 hp = 3;
+  bool open = 9;
+  bytes appearance = 12;
+}
+
+message OccupationLink {
+  uint32 from_tile = 1;
+  uint32 to_tile = 2;
+  uint32 remaining = 3;
+}
+
+message TilesLocked {
+  string lock_id = 1;
+  repeated uint32 tile_ids = 2;
+  MapVersion version = 3;
+}
+
+message TilesUnlocked {
+  string lock_id = 1;
+  repeated uint32 tile_ids = 2;
+  MapVersion version = 3;
+}
+
+message TilesTransferred {
+  string transfer_id = 1;
+  repeated uint32 freed_tile_ids = 2;
+  MapVersion version = 3;
+}
+
+// Every play of the account is for this flag from now on, whatever flag a page asks: a page open on another follows it.
+// It carries the flag alone; the page reads GetAllegiance for when the flag may change again.
+message AllegianceChanged {
+  string country_id = 1;
+}
+
+// An arena whose game is over under the rules in force before its end (arena.ends_when): its map takes no play from
+// finished_at on, and planet keeps that it finished. It names no winner and no reason. Told once, to the other modules
+// through planet's outbox (events:planet.v1.ArenaFinished), and to every page's stream as it finishes.
+message ArenaFinished {
+  string arena_id = 1;
+
+  google.protobuf.Timestamp finished_at = 2;
+}
+
+// A notification only. Older servers included the acquisition prompt.
+message MoveOfferChanged {
+  MoveOffer offer = 1;
+}
+
+// A trap a player of the flag laid. The tile holds it only while it has not changed since version.
+message TrapLaid {
+  string country_id = 1;
+
+  uint32 tile_id = 2;
+
+  // The map's version as it was laid: no change, so streams count none.
+  MapVersion version = 3;
+}
+
+// A trap a take by another flag sprang, told after the take's own event: the taker kept the tile, and lost clicks from
+// its bank to nobody. The trap is gone.
+message TrapSprung {
+  uint32 tile_id = 1;
+
+  // The trap's flag.
+  string country_id = 2;
+
+  // What left the taker's bank: charges.trap.clicks, or less when the bank was near its floor, minus one bank.
+  double clicks = 3;
+
+  // Only on the streams of the taker's account: its bank is lower now, so the page reads it again.
+  bool yours = 4;
+}
+
+// A rally a player called for its flag: until it ends, a click of that flag on a tile inside the ring costs
+// charges.rally.cost. Every flag sees it.
+message Rally {
+  string rally_id = 1;
+
+  // Who called it.
+  string account_id = 2;
+
+  string country_id = 3;
+
+  // The ring's centre, a point of the globe, not a tile: the ring is what it covers.
+  GlobePoint point = 4;
+
+  // The ring's radius, in radians of arc on the unit globe: a tile whose centre is that close or closer is inside.
+  double radius = 5;
+
+  // How long it has left as it was told.
+  uint32 left_ms = 6;
+}
+
+// A mine a player of the flag laid. The tile holds it only while it has not changed since version.
+message MineLaid {
+  string country_id = 1;
+
+  uint32 tile_id = 2;
+
+  // The map's version as it was laid: no change, so streams count none.
+  MapVersion version = 3;
+}
+
+// The one event of the mines a take set off, every mine each blast reached going off too: each blast took or struck its
+// tiles for its mine's flag, in order. Its fortifies and knock-outs follow as their own events.
+message MinesExploded {
+  repeated MineBlast blasts = 1;
+
+  MapVersion version = 2;
+}
+
+message MineBlast {
+  // The tile the mine was on.
+  uint32 tile_id = 1;
+
+  // The mine's flag, whose each tile taken is now.
+  string country_id = 2;
+
+  repeated uint32 taken_tile_ids = 3;
+
+  // Each lost one shield and kept its flag: with the shields it kept.
+  repeated TileShields struck = 4;
+}
+
+// The one event of a virus's use or tick: every tile it took is the flag's now and infected, but those in struck.
+message VirusSpread {
+  string virus_id = 1;
+
+  // The flag the virus takes tiles for.
+  string country_id = 2;
+
+  // The flag of the tile it was used on, empty for a blank tile. It spreads into blank tiles and every other flag's
+  // land, not only this one's.
+  string victim_country_id = 3;
+
+  // Each is country_id's now, and infected.
+  repeated uint32 taken_tile_ids = 4;
+
+  // Each lost one shield and kept its flag: with the shields it kept.
+  repeated TileShields struck = 5;
+
+  // The virus spreads no more: every tile it infects is cured, and keeps its flag.
+  bool ended = 6;
+
+  MapVersion version = 7;
+
+  // The account that used the virus: only on the event of its use, whose one taken tile is the tile it was used on.
+  // Empty on every tick after.
+  string by_account_id = 8;
+}
+
+// The one event of a knock-out, after the take that felled the capital: every other tile of the flag went blank, with
+// no shield.
+message KnockOut {
+  // The flag out of the arena.
+  string country_id = 1;
+
+  // The flag whose take felled the capital, and holds it now.
+  string by_country_id = 2;
+
+  // The capital.
+  uint32 tile_id = 3;
+
+  repeated uint32 cleared_tile_ids = 4;
+
+  MapVersion version = 5;
+}
+
+// The one event of a cut-off, after the takes that cut a flag's land from its capital: every tile of the land cut off
+// went blank, with no shield.
+message CutOff {
+  // The flag whose land was cut off.
+  string country_id = 1;
+
+  // The flag whose take cut it.
+  string by_country_id = 2;
+
+  // The tile whose take cut it.
+  uint32 tile_id = 3;
+
+  repeated uint32 cleared_tile_ids = 4;
+
+  MapVersion version = 5;
+}
+
+// A grant from outside the player's own clicks, such as a box caught, a right answer or a level reached: what it added,
+// and all the hand holds after.
+message ChargesGranted {
+  ChargesHeld charges = 1;
+
+  // Each kind the grant paid, and how many of it the hand kept: 0 for a stack already full. A kind the rules turn off is
+  // not paid.
+  repeated ChargeGained gained = 2;
+}
+
+message ChargeGained {
+  BonusKind kind = 1;
+
+  uint32 amount = 2;
+}
+
+message GetHeldTilesRequest {
+  uint32 near_tile_id = 1;
+}
+
+message GetHeldTilesResponse {
+  string board = 1;
+  repeated uint32 tile_ids = 2;
+}
+
+message GetTileHolderRequest {
+  uint32 tile_id = 1;
+}
+
+message GetTileHolderResponse {
+  // Unset when the last change of the tile emptied it.
+  TileHolder holder = 1;
+}
+
+// The last take of the tile: a tile that shows another flag changed hands since.
+message TileHolder {
+  // Empty when the take names no account, as once its account is deleted.
+  string account_id = 1;
+  string country_id = 2;
+  int64 taken_at_unix_ms = 3;
+}
+
+// The budget's rate may have moved: read it again.
+message RulesChanged {}
+
+message GetLandmassRequest {
+  uint32 landmass_id = 1;
+}
+
+message GetLandmassResponse {
+  reserved 2;
+  reserved "last_fortification";
+
+  // Most tiles first. A tile no player's take holds is in none: an operator wrote it, or its account was deleted.
+  repeated LandmassHolder holders = 1;
+}
+
+// The tiles of the landmass one account's takes hold for one flag.
+message LandmassHolder {
+  string account_id = 1;
+  string country_id = 2;
+  uint32 tiles = 3;
+}
+
+message GetProvinceRequest {
+  // An index into the board's provinces file.
+  uint32 province_id = 1;
+}
+
+message GetProvinceResponse {
+  // The last fortify a player made of the province. Unset when none was kept: a flag can hold the lock with no fortify.
+  ProvinceFortification last_fortification = 1;
+}
+
+message ProvinceFortification {
+  // Empty once its account is deleted.
+  string account_id = 1;
+  string country_id = 2;
+  int64 fortified_at_unix_ms = 3;
+}
+
+message GetLossRecapRequest {
+  int64 since_unix_ms = 1;
+  string country_id = 2;
+}
+
+message GetLossRecapResponse {
+  LossRecap recap = 1;
+}
+
+message LossRecap {
+  uint32 tiles = 1;
+  repeated LossTaker takers = 2;
+  string board = 3;
+}
+
+message LossTaker {
+  string country_id = 1;
+  uint32 tiles = 2;
+  uint32 tile_id = 3;
+}
+
+message GetRecentMapHistoryRequest {}
+
+message GetRecentMapHistoryResponse {
+  MapHistory history = 1;
+}
+
+message GetFortressesRequest {}
+
+// Every province a flag fortified last, or holds whole with nobody having fortified it.
+message GetFortressesResponse {
+  repeated Fortress fortresses = 1;
+}
+
+message Fortress {
+  reserved 1;
+  reserved "landmass_id";
+
+  // An index into the board's provinces file.
+  uint32 province_id = 3;
+
+  // The flag that may not fortify the province next.
+  string country_id = 2;
+}
+
+// Every tile of the province gained one shield, up to GetChargeRules.tile_shields.
+message ProvinceFortified {
+  // An index into the board's provinces file.
+  uint32 province_id = 1;
+
+  string country_id = 2;
+
+  // The tile whose take made the province whole.
+  uint32 tile_id = 3;
+
+  MapVersion version = 4;
+}
+
+message ChargesHeld {
+  reserved 1, 4, 6;
+  reserved "refill", "bomb", "virus";
+
+  uint32 refills = 9;
+
+  uint32 bombs = 10;
 
   uint32 enclosures = 2;
+  reserved "enclose";
 
   uint32 spread_clicks_left = 3;
 
   uint32 shields = 5;
+
+  uint32 viruses = 11;
+
+  uint32 mines = 7;
+
+  uint32 rallies = 8;
+
+  uint32 traps = 12;
+
+  reserved 13, 14;
+  reserved "shield_storage_level", "spread_storage_level";
+  // One entry per upgraded kind. Omitted kinds use their base limit.
+  repeated StorageLevel storage_levels = 15;
+}
+
+message StorageLevel {
+  BonusKind kind = 1;
+  // Permanent level, from 1 to 3. GetChargeRules supplies the live limits.
+  uint32 level = 2;
 }
 
 message GetChargesRequest {}
@@ -156,9 +881,9 @@ message GetChargesResponse {
   ChargesHeld charges = 1;
 }
 
-message GetBonusRulesRequest {}
+message GetChargeRulesRequest {}
 
-message GetBonusRulesResponse {
+message GetChargeRulesResponse {
   double blast_radius = 1;
 
   uint32 enclosure_max_tiles = 2;
@@ -176,6 +901,105 @@ message GetBonusRulesResponse {
   uint32 shields = 7;
 
   uint32 tile_shields = 8;
+
+  reserved 9;
+  reserved "sign_in_refill";
+
+  // Enclose needs no charge and spends none.
+  bool enclosures_unlimited = 10;
+
+  // A take lands only next to the flag's land or at the far end of a bridge from it.
+  bool reach = 11;
+
+  // A capital taken by another flag knocks its flag out.
+  bool knock_out = 12;
+
+  // No shield goes on a capital.
+  bool capital_shields_fixed = 13;
+
+  // No bomb is dropped, and no hand takes one: the page hides the bomb.
+  bool bombs_off = 14;
+
+  reserved 15;
+  reserved "spread_rings";
+
+  // Spread needs no charge and spends none.
+  bool spread_unlimited = 16;
+
+  // No enclosure closes a shape, and none is offered: the page hides the enclose slot.
+  bool enclosures_off = 17;
+
+  // How many infections a virus makes at most, a tile taken or a shield struck each, its first included.
+  uint32 virus_infections = 18;
+
+  // How long a virus waits between two spreads.
+  uint32 virus_every_ms = 19;
+
+  // How many mines a hand holds at most.
+  uint32 mines = 20;
+
+  // How many rings of tiles around its own a mine's blast takes.
+  uint32 mine_rings = 21;
+
+  // How many rallies a hand holds at most.
+  uint32 rallies = 22;
+
+  // A rally's ring, in radians of arc on the unit globe: the page draws the aim at it.
+  double rally_radius = 23;
+
+  // How long a rally lasts.
+  uint32 rally_lasts_ms = 24;
+
+  // What a click inside a rally's ring of its flag takes from the bank.
+  double rally_cost = 25;
+
+  // How many refills a hand holds at most.
+  uint32 refills = 26;
+
+  // How many bombs a hand holds at most.
+  uint32 bombs = 27;
+
+  // How many viruses a hand holds at most.
+  uint32 viruses = 28;
+
+  // No click spreads, and no hand takes a spread click: the page hides the spread slot.
+  bool spread_off = 29;
+
+  // No rally is called, and no hand takes one: the page hides the rally slot.
+  bool rallies_off = 30;
+
+  // How many traps a hand holds at most.
+  uint32 traps = 31;
+
+  // How many clicks a trap takes from the bank of the player whose take sprang it.
+  uint32 trap_clicks = 32;
+
+  // A bomb at sea splashes: it raises no wave.
+  bool waves_off = 33;
+
+  // How far a wave's water fills the sea from the point, in radians of arc on the unit globe: the page draws the aim at
+  // it over the sea.
+  double wave_reach = 34;
+
+  // The tiles a wave's water goes inland in the first quarter of its reach; one less each quarter after.
+  uint32 wave_depth = 35;
+
+  // Hide these slots while grants and spending are disabled. Held charges are preserved.
+  bool refills_off = 36;
+  bool shields_off = 37;
+  bool viruses_off = 38;
+  bool mines_off = 39;
+  bool traps_off = 40;
+  reserved 41, 42;
+  reserved "shield_storage_limits", "spread_storage_limits";
+  // One entry per upgradeable kind under the active rules.
+  repeated StorageLimits storage_limits = 43;
+}
+
+message StorageLimits {
+  BonusKind kind = 1;
+  // Total capacities at levels 1, 2 and 3. An unchanged limit means the level has no effect.
+  repeated uint32 limits = 2;
 }
 
 message TollStep {
@@ -183,8 +1007,12 @@ message TollStep {
   double slowdown = 2;
 }
 
+// A kind of charge a hand holds: what a box, a quiz or a level reached grants.
 enum BonusKind {
   BONUS_KIND_UNSPECIFIED = 0;
+
+  reserved 1;
+  reserved "BONUS_KIND_TRIPLE_CLICKS";
 
   BONUS_KIND_REFILL = 5;
 
@@ -195,80 +1023,14 @@ enum BonusKind {
   BONUS_KIND_ENCLOSE_CLICKS = 4;
 
   BONUS_KIND_SHIELDS = 6;
-}
 
-message BonusOffered {
-  string token = 1;
+  BONUS_KIND_VIRUS = 7;
 
-  uint32 seed = 2;
+  BONUS_KIND_MINE = 8;
 
-  BonusKind kind = 3;
+  BONUS_KIND_RALLY = 9;
 
-  int64 expires_at_unix_ms = 5;
-}
-
-message BonusTaken {
-  string country_id = 1;
-
-  BonusKind kind = 2;
-
-  string quiz_subject_country_id = 3;
-}
-
-message ClaimBonusRequest {
-  string token = 1;
-
-  string country_id = 2;
-}
-
-message ClaimBonusResponse {
-  BonusKind kind = 2;
-
-  uint32 amount = 8;
-
-  ChargesHeld charges = 7;
-}
-
-message QuizOffered {
-  string token = 1;
-
-  int64 expires_at_unix_ms = 2;
-
-  reserved 3;
-}
-
-message OpenQuizRequest {
-  string token = 1;
-}
-
-message OpenQuizResponse {
-  string question = 1;
-
-  repeated string choices = 2;
-
-  int64 deadline_unix_ms = 3;
-
-  double answer_seconds = 4;
-}
-
-message AnswerQuizRequest {
-  string token = 1;
-
-  uint32 choice = 2;
-
-  string country_id = 3;
-}
-
-message AnswerQuizResponse {
-  bool correct = 1;
-
-  uint32 correct_choice = 2;
-
-  BonusKind kind = 3;
-
-  uint32 amount = 4;
-
-  ChargesHeld charges = 5;
+  BONUS_KIND_TRAP = 10;
 }
 
 message UseRefillRequest {
@@ -306,10 +1068,37 @@ message BombDropped {
 
   GlobePoint point = 5;
 
-  // Each lost one shield and kept its flag.
-  repeated uint32 struck_tile_ids = 6;
+  reserved 6;
+  reserved "struck_tile_ids";
+
+  MapVersion version = 7;
+
+  // Each kept its flag and lost one shield, or, to a wave, as many as its water struck: with the shields it kept.
+  repeated TileShields struck = 8;
+
+  // A bomb at sea that reached a coast: its water. Its cleared tiles and its struck come in the order it reached them.
+  Wave wave = 9;
+
+  // The account that dropped it. Empty for a drop that names no account.
+  string by_account_id = 10;
 }
 
+message Wave {
+  // In radians of arc on the unit globe, from the point.
+  double reach = 1;
+  // The tiles the water goes inland in the first quarter of the reach; one less each quarter after.
+  uint32 depth = 2;
+  // Every tile its water reached, a tile nobody held too, first reached first.
+  repeated WaveTile tiles = 3;
+}
+
+message WaveTile {
+  uint32 tile_id = 1;
+  // How long after the impact the water reached it.
+  uint32 after_ms = 2;
+}
+
+// The one event of an enclosure on the stream: no tile_update is sent for the tiles it fills.
 message TilesEnclosed {
   string country_id = 1;
 
@@ -317,9 +1106,16 @@ message TilesEnclosed {
 
   repeated uint32 wall_tile_ids = 3;
 
+  // Every tile inside, nearest the closing tile first: each is country_id's now, but those in struck.
   repeated uint32 filled_tile_ids = 4;
 
   bool yours = 5;
+
+  // Each lost one shield and kept its flag: with the shields it kept.
+  repeated TileShields struck = 6;
+  reserved "enclosures_left";
+
+  MapVersion version = 7;
 }
 
 message TilesSpread {
@@ -328,6 +1124,74 @@ message TilesSpread {
   uint32 tile_id = 2;
 
   repeated uint32 spread_tile_ids = 3;
+}
+
+message UseVirusRequest {
+  uint32 tile_id = 1;
+
+  string country_id = 2;
+
+  // A virus aimed at an occupied tile must never fall back to infecting a player's flag.
+  OccupationTarget occupation_target = 3;
+}
+
+message UseVirusResponse {}
+
+message LayMineRequest {
+  uint32 tile_id = 1;
+
+  string country_id = 2;
+}
+
+message LayMineResponse {}
+
+message GetMinesRequest {}
+
+message GetMinesResponse {
+  // The flag the caller plays for, whose mines these are: empty for no flag, and no mine.
+  string country_id = 1;
+
+  repeated uint32 tile_ids = 2;
+
+  // The map's version as they were read: a tile changed after it holds no mine.
+  MapVersion version = 3;
+}
+
+message LayTrapRequest {
+  uint32 tile_id = 1;
+
+  string country_id = 2;
+}
+
+message LayTrapResponse {}
+
+message GetTrapsRequest {}
+
+message GetTrapsResponse {
+  // The flag the caller plays for, whose traps these are: empty for no flag, and no trap.
+  string country_id = 1;
+
+  repeated uint32 tile_ids = 2;
+
+  // The map's version as they were read: a tile changed after it holds no trap.
+  MapVersion version = 3;
+}
+
+message CallRallyRequest {
+  // Where the ring goes: any point of the globe, the sea too. Its length does not matter.
+  GlobePoint point = 1;
+
+  string country_id = 2;
+}
+
+message CallRallyResponse {
+  Rally rally = 1;
+}
+
+message GetRalliesRequest {}
+
+message GetRalliesResponse {
+  repeated Rally rallies = 1;
 }
 
 message PlaceShieldRequest {
@@ -340,7 +1204,15 @@ message PlaceShieldResponse {
   ChargesHeld charges = 1;
 }
 
-message Heartbeat {}
+message Heartbeat {
+  // The last change this stream sent, or the map's when it opened.
+  MapVersion version = 1;
+
+  // On the heartbeat a stream opens with: the board the map plays, by its name ("earth-1"). Every tile id the stream
+  // sends after is a tile of that board: a change of board starts a new epoch and cuts every stream. Empty on the
+  // heartbeats after.
+  string board = 2;
+}
 
 message TileUpdate {
   uint32 tile_id = 1;
@@ -349,7 +1221,33 @@ message TileUpdate {
 
   // Only the tile a click named: never a spread's neighbour, an enclosure's inside or a moderator's write.
   bool clicked = 4;
+  reserved "boosted";
 
   // The tile's shields after the update: 0 on every change of owner.
   uint32 shields = 5;
+
+  MapVersion version = 6;
+
+  // The account whose click took the tile: only with clicked, and empty for a take that names no account. The page
+  // reads its name and the title it wears from player's GetNameplates and progression's GetBadges.
+  string by_account_id = 7;
+}
+
+// Also sent as an Aborted detail when the tile can no longer be taken.
+// A correction covers at most the target and its land neighbours, at the version of the decision.
+message AdvanceFeedback {
+  enum Result {
+    RESULT_UNSPECIFIED = 0;
+    RESULT_PLACED = 1;
+    RESULT_SHIELD = 2;
+    RESULT_DEFENCE = 3;
+    RESULT_WAIT = 4;
+    RESULT_CLEARED = 5;
+    RESULT_BLOCKED = 6;
+    RESULT_COVERED = 7;
+    RESULT_DETACHED = 8;
+    RESULT_LIMIT = 9;
+  }
+  Result result = 1;
+  Occupation patch = 2;
 }

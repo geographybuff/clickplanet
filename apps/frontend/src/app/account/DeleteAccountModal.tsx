@@ -1,6 +1,8 @@
 import Modal from "../components/Modal.tsx"
 import {Provider} from "../../backends/account.ts"
 import {providerList} from "./authMessages.ts"
+import {t} from "../../i18n/page.ts"
+import {rich} from "../../i18n/rich.tsx"
 import "./Account.css"
 
 export type DeleteAccountModalProps = {
@@ -11,34 +13,32 @@ export type DeleteAccountModalProps = {
 }
 
 export default function DeleteAccountModal(props: DeleteAccountModalProps) {
-    return <Modal title="Delete your account?"
+    return <Modal title={t("account.deleteTitle")}
                   stayOnBackdropClick={props.busy}
                   footer={<div className="account-confirm">
                       <button type="button"
-                              className="button"
+                              className="button button-secondary"
                               disabled={props.busy}
                               onClick={props.onClose}>
-                          Cancel
+                          {t("common.cancel")}
                       </button>
                       <button type="button"
                               className="button button-action"
                               disabled={props.busy}
                               onClick={props.onConfirm}>
-                          Delete
+                          {t("account.deleteConfirm")}
                       </button>
                   </div>}
                   onClose={props.onClose}>
         <div className="account-confirm-text">
-            <p>This deletes:</p>
-            <ul>
-                <li>your account,</li>
-                {props.linked.length > 0 && <li>its link to {providerList(props.linked)},</li>}
-                <li>your sign-in on all your devices.</li>
-            </ul>
-            <p>You cannot undo this. You can continue to play as a guest.</p>
-            <p>The tiles you took stay, with no account. Chat messages are not linked to your account. They
-                go away on the schedule in the <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy
-                    policy</a>.</p>
+            <p>{t("account.deleteSignedOut")}</p>
+            <p>{t("account.deleteChangedMind")}</p>
+            <p>{props.linked.length > 0
+                ? t("account.deleteForGoodWithLinks", {providers: providerList(props.linked)})
+                : t("account.deleteForGood")}</p>
+            <p>{rich("account.deleteWhatStays", {
+                privacy: (children) => <a href="/privacy" target="_blank" rel="noopener noreferrer">{children}</a>,
+            })}</p>
         </div>
     </Modal>
 }

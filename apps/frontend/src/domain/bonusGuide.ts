@@ -1,10 +1,7 @@
-import {ChargeKind} from "./bonus.ts"
-
-export const BONUS_GUIDE_STORAGE_KEY = "clickplanet-bonus-guide"
+import {CHARGE_KINDS, ChargeKind} from "./bonus.ts"
+import {keysOf, Marks} from "./guides.ts"
 
 export const LEARNING_USES = 3
-
-const KINDS: readonly ChargeKind[] = ["refill", "bomb", "spreadClicks", "encloseClicks", "shields"]
 
 export type BonusGuide = {
     won: readonly ChargeKind[]
@@ -12,6 +9,29 @@ export type BonusGuide = {
 }
 
 export const FRESH_GUIDE: BonusGuide = {won: [], uses: {}}
+
+// Before the account's marks are known: every charge learned, so nothing is called new to a player who knows it.
+export const LEARNED_GUIDE: BonusGuide = {
+    won: CHARGE_KINDS,
+    uses: Object.fromEntries(CHARGE_KINDS.map((kind) => [kind, LEARNING_USES])),
+}
+
+// A charge's uses are marked one by one, "bomb:1" to "bomb:3", so two browsers' uses add up to the most either saw.
+export function usedKeyOf(kind: ChargeKind, use: number): string {
+    return `${kind}:${use}`
+}
+
+export function bonusGuideOf(marks: Marks): BonusGuide {
+    const won = keysOf(marks, "bonusWon")
+    const used = keysOf(marks, "bonusUsed")
+    const uses: Partial<Record<ChargeKind, number>> = {}
+    for (const kind of CHARGE_KINDS) {
+        let count = 0
+        while (count < LEARNING_USES && used.has(usedKeyOf(kind, count + 1))) count++
+        if (count > 0) uses[kind] = count
+    }
+    return {won: CHARGE_KINDS.filter((kind) => won.has(kind)), uses}
+}
 
 export function parseBonusGuide(raw: string | null): BonusGuide {
     if (raw === null) return FRESH_GUIDE
@@ -26,7 +46,7 @@ export function parseBonusGuide(raw: string | null): BonusGuide {
 
     const {won, uses} = stored as {won?: unknown, uses?: unknown}
     return {
-        won: Array.isArray(won) ? KINDS.filter(kind => won.includes(kind)) : [],
+        won: Array.isArray(won) ? CHARGE_KINDS.filter(kind => won.includes(kind)) : [],
         uses: usesFrom(uses),
     }
 }
@@ -35,7 +55,7 @@ function usesFrom(raw: unknown): Partial<Record<ChargeKind, number>> {
     if (typeof raw !== "object" || raw === null) return {}
 
     const uses: Partial<Record<ChargeKind, number>> = {}
-    for (const kind of KINDS) {
+    for (const kind of CHARGE_KINDS) {
         const count = (raw as Record<string, unknown>)[kind]
         if (typeof count === "number" && Number.isInteger(count) && count > 0) uses[kind] = Math.min(count, LEARNING_USES)
     }
@@ -56,15 +76,4 @@ export function isLearning(guide: BonusGuide, kind: ChargeKind): boolean {
 
 export function isFirstWin(guide: BonusGuide, kind: ChargeKind): boolean {
     return !guide.won.includes(kind)
-}
-
-export function afterUse(guide: BonusGuide, kind: ChargeKind): BonusGuide {
-    const uses = usesOf(guide, kind)
-    if (uses >= LEARNING_USES) return guide
-    return {...guide, uses: {...guide.uses, [kind]: uses + 1}}
-}
-
-export function afterWin(guide: BonusGuide, kind: ChargeKind): BonusGuide {
-    if (guide.won.includes(kind)) return guide
-    return {...guide, won: [...guide.won, kind]}
 }

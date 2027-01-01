@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import {describe, expect, it} from "vitest"
 import * as THREE from "three"
-import {burstPoints} from "./blastMark.ts"
+import {burstPoints} from "@clickplanet/globe/blastMark.ts"
 import {createBonusPointer} from "./bonusPointer.ts"
-import {QUESTION_MARK} from "./questionMark.ts"
+import {QUESTION_MARK} from "@clickplanet/globe/questionMark.ts"
+import {WAVE_CREST} from "@clickplanet/globe/waveMark.ts"
 
 describe("the pointer's badge", () => {
     it("carries the box's drawn question mark, not a typed one", () => {
@@ -17,12 +18,32 @@ describe("the pointer's badge", () => {
         pointer.dispose()
     })
 
+    it("uses the rally bonus artwork for a rally off screen", () => {
+        const container = document.createElement("div")
+        const pointer = createBonusPointer(container, "rally")
+        expect(container.querySelector(".bonus-pointer-mark")?.getAttribute("src")).toContain("rally.svg")
+        pointer.dispose()
+    })
+
     it("carries a drawn burst for a blast, not an emoji", () => {
         const container = document.createElement("div")
         const pointer = createBonusPointer(container, "blast")
 
         const badge = container.querySelector(".bonus-pointer--blast .bonus-pointer-badge")!
         expect(badge.querySelectorAll("svg polygon")).toHaveLength(2)
+        expect(badge.textContent).toBe("")
+
+        pointer.dispose()
+    })
+})
+
+describe("the wave's badge", () => {
+    it("carries a drawn wave for a wave off screen", () => {
+        const container = document.createElement("div")
+        const pointer = createBonusPointer(container, "wave")
+
+        const badge = container.querySelector(".bonus-pointer--wave .bonus-pointer-badge")!
+        expect(badge.querySelector("svg path")?.getAttribute("d")).toBe(WAVE_CREST)
         expect(badge.textContent).toBe("")
 
         pointer.dispose()

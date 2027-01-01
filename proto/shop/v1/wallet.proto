@@ -1,0 +1,203 @@
+syntax = "proto3";
+
+package shop.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Shekels are account-bound, separate from earned Coins. A top-up never buys an item.
+service WalletService {
+  // Public. An empty, disabled catalog leaves the direct checkout flow in place.
+  rpc GetWalletCatalog(GetWalletCatalogRequest) returns (GetWalletCatalogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The remaining calls require a linked account.
+  rpc GetMyWallet(GetMyWalletRequest) returns (GetMyWalletResponse);
+  // Private. Empty when the buyer has no current repair offer.
+  rpc GetMyStreakRepair(GetMyStreakRepairRequest) returns (GetMyStreakRepairResponse);
+  // Return the same order for the same buyer, operation UUID and terms.
+  rpc CreateTopUp(CreateTopUpRequest) returns (WalletTopUp);
+  // Verify a pending payment with the provider. The redirect alone grants nothing.
+  rpc GetMyTopUp(GetMyTopUpRequest) returns (WalletTopUp);
+  // One explicit purchase. A flag duration is paid once, without renewal.
+  rpc SpendShekels(SpendShekelsRequest) returns (WalletSpend);
+  // Read a receipt even if the purchase response was lost.
+  rpc GetMySpend(GetMySpendRequest) returns (WalletSpend);
+}
+
+message GetWalletCatalogRequest {}
+
+message GetWalletCatalogResponse {
+  bool enabled = 1;
+  uint32 reference_unit_cents = 2;
+  repeated ShekelPack packs = 3;
+  repeated ShekelOffer offers = 4;
+  // Also identifies receipts when funding has stopped.
+  bool live_mode = 5;
+  // The balance is still available for purchases.
+  bool top_ups_paused = 6;
+  // While a sale runs, by the server's clock. Each pack's cents are then its sale price.
+  optional ShekelSale sale = 7;
+  // The fewest Shekels an exact shortfall buys now: a smaller charge would cost more in fees than it brings.
+  uint32 smallest_top_up = 8;
+}
+
+message ShekelPack {
+  uint32 quantity = 1;
+  // EUR cents, what the pack costs now.
+  uint32 cents = 2;
+  // Empty when the buyer's country has no card-free method: the pack is paid by card.
+  repeated WalletPaymentMethod methods = 3;
+  // Only while a sale runs: the price before the sale, in EUR cents.
+  optional uint32 list_cents = 4;
+}
+
+// A cut off the euro price of every pack, from one moment until another. Item prices in Shekels do not change.
+message ShekelSale {
+  ShekelSaleName name = 1;
+  // 30 is 30% off.
+  uint32 percent_off = 2;
+  // The sale's end, excluded: a top-up agreed from then on pays the list price.
+  google.protobuf.Timestamp ends_at = 3;
+}
+
+// A page must show a value it does not know as a plain sale.
+enum ShekelSaleName {
+  SHEKEL_SALE_NAME_UNSPECIFIED = 0;
+  SHEKEL_SALE_NAME_SALE = 1;
+  SHEKEL_SALE_NAME_BLACK_FRIDAY = 2;
+  SHEKEL_SALE_NAME_CHRISTMAS = 3;
+  SHEKEL_SALE_NAME_NEW_YEAR = 4;
+  SHEKEL_SALE_NAME_SEASON_START = 5;
+}
+
+// A page must treat a value it does not know as a method it cannot offer.
+enum WalletPaymentMethod {
+  WALLET_PAYMENT_METHOD_UNSPECIFIED = 0;
+  WALLET_PAYMENT_METHOD_CARD = 1;
+  WALLET_PAYMENT_METHOD_PAYSAFECARD = 2;
+  WALLET_PAYMENT_METHOD_PHONE_CREDIT = 3;
+  WALLET_PAYMENT_METHOD_EPIN = 4;
+}
+
+message ShekelOffer {
+  string sku = 1;
+  uint32 cost = 2;
+}
+
+message GetMyWalletRequest {}
+
+message GetMyStreakRepairRequest {}
+
+message GetMyStreakRepairResponse {
+  // The UTC date of this loss, YYYY-MM-DD. Use it for both checkout and spend.
+  string lost_on = 1;
+  uint32 days = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message GetMyWalletResponse {
+  // A reversal can leave the account in debt.
+  int64 balance = 1;
+  repeated WalletActivity activity = 2;
+  bool live_mode = 3;
+}
+
+message WalletActivity {
+  string id = 1;
+  string operation_id = 2;
+  string sku = 3;
+  int64 delta = 4;
+  uint32 cents = 5;
+  WalletState state = 6;
+  google.protobuf.Timestamp at = 7;
+  // The activity delta and cents are net of these cumulative adjustments.
+  uint32 refunded_cents = 8;
+  uint32 revoked_shekels = 9;
+  // A refunded spend has a zero net delta. Keep the actual amount returned to the buyer.
+  uint32 returned_shekels = 10;
+}
+
+enum WalletState {
+  WALLET_STATE_UNSPECIFIED = 0;
+  WALLET_STATE_PENDING = 1;
+  WALLET_STATE_PROCESSING = 2;
+  WALLET_STATE_PAID = 3;
+  WALLET_STATE_EXPIRED = 4;
+  WALLET_STATE_FAILED = 5;
+  WALLET_STATE_REVERSED = 6;
+  WALLET_STATE_DELIVERED = 7;
+  WALLET_STATE_REFUNDED = 8;
+}
+
+message CreateTopUpRequest {
+  uint32 quantity = 1;
+  uint32 expected_cents = 2;
+  // A fresh UUID per buyer decision, reused if the response is lost.
+  string operation_id = 3;
+  // Explicit acceptance of immediate supply.
+  bool starts_now = 4;
+  // Empty for a pack. Otherwise the server verifies the shortfall for this offer.
+  string sku = 5;
+  string source = 6;
+  // Echo the mode presented to the buyer. A test screen cannot start a real payment.
+  bool live_mode = 7;
+  WalletPaymentMethod method = 8;
+  string repair_day = 9;
+}
+
+message GetMyTopUpRequest {
+  string id = 1;
+}
+
+message WalletTopUp {
+  string id = 1;
+  string operation_id = 2;
+  uint32 quantity = 3;
+  uint32 cents = 4;
+  string sku = 5;
+  WalletState state = 6;
+  // Only for CreateTopUp when the session can be paid.
+  string url = 7;
+  int64 balance = 8;
+  // The original quote stays unchanged after a partial or full reversal.
+  uint32 refunded_cents = 9;
+  uint32 revoked_shekels = 10;
+  bool live_mode = 11;
+  WalletPaymentMethod method = 12;
+  string repair_day = 13;
+}
+
+message SpendShekelsRequest {
+  string sku = 1;
+  uint32 expected_shekels = 2;
+  string operation_id = 3;
+  bool starts_now = 4;
+  // Exactly one for flag time, absent for every other purchase.
+  oneof target {
+    string submission_id = 5;
+    string flag = 6;
+  }
+  // A test confirmation cannot spend a paid balance.
+  bool live_mode = 7;
+  // Required only for a streak repair.
+  string repair_day = 8;
+}
+
+message GetMySpendRequest {
+  string operation_id = 1;
+}
+
+message WalletSpend {
+  string id = 1;
+  string operation_id = 2;
+  string sku = 3;
+  uint32 cost = 4;
+  WalletState state = 5;
+  int64 balance = 6;
+  oneof target {
+    string submission_id = 7;
+    string flag = 8;
+  }
+  bool live_mode = 9;
+  string repair_day = 10;
+}

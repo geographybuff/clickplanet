@@ -1,76 +1,66 @@
 import {useId} from "react"
-import {PlayerLine, RosterEntry} from "../../backends/player.ts"
-import {Countries} from "../../domain/countries.ts"
+import {RosterEntry} from "../../backends/player.ts"
 import {rosterGroups} from "../../domain/roster.ts"
 import {authorStyle} from "../chat/authorStyle.ts"
 import AdminCrown from "../components/AdminCrown.tsx"
 import CountryFlag from "../components/CountryFlag.tsx"
-import StreakFlame from "../components/StreakFlame.tsx"
-import TitleBadge from "../titles/TitleBadge.tsx"
+import Streak from "../badges/Streak.tsx"
+import WornTitle from "../badges/WornTitle.tsx"
+import SocialName from "../cosmetics/social/SocialName.tsx"
 import {truncate} from "../truncate.ts"
+import {usePlayerCard} from "./playerCardStore.ts"
+import {rosterEntries, useRoster} from "./rosterStore.ts"
+import {t, translator} from "../../i18n/page.ts"
 import "./Players.css"
 import "./PlayerCard.css"
 
 const NAME_MAX_LENGTH = 16
 
-export type PlayersPanelProps = {
-    entries: readonly RosterEntry[]
-    onOpenPlayer?: (player: PlayerLine) => void
-}
-
-export default function PlayersPanel({entries, onOpenPlayer}: PlayersPanelProps) {
+export default function PlayersPanel() {
+    const entries = useRoster(rosterEntries)
     if (entries.length === 0) {
-        return <p className="players-empty">Nobody is playing right now.</p>
+        return <p className="players-empty">{t("player.nobodyPlaying")}</p>
     }
 
     const {players, guests} = rosterGroups(entries)
     return <div className="players-panel">
-        {players.length > 0 && <PlayersGroup title="Players" entries={players} onOpenPlayer={onOpenPlayer}/>}
-        {guests.length > 0 && <PlayersGroup title="Guests" entries={guests} onOpenPlayer={onOpenPlayer}/>}
+        {players.length > 0 && <PlayersGroup title={t("player.players")} entries={players}/>}
+        {guests.length > 0 && <PlayersGroup title={t("player.guests")} entries={guests}/>}
     </div>
 }
 
 type PlayersGroupProps = {
     title: string
     entries: RosterEntry[]
-    onOpenPlayer?: (player: PlayerLine) => void
 }
 
-function PlayersGroup({title, entries, onOpenPlayer}: PlayersGroupProps) {
+function PlayersGroup({title, entries}: PlayersGroupProps) {
     const titleId = useId()
+    const openPlayer = usePlayerCard((card) => card.open)
     return <section className="players-group" aria-labelledby={titleId}>
         <h3 className="menu-section-title players-group-title" id={titleId}>
             {title}
-            <span className="players-group-count">{entries.length}</span>
+            <span className="players-group-count">{translator().number(entries.length)}</span>
         </h3>
         <ul className="players-list">
-            {entries.map((entry) => <li key={entry.key}
-                                               className="players-entry"
-                                               style={authorStyle(entry)}>
+            {entries.map((entry) => <li key={entry.key} className="players-entry" style={authorStyle(entry)}>
                 <span className="players-entry-country"
                       role="img"
-                      aria-label={countryName(entry.countryCode)}
-                      title={countryName(entry.countryCode)}>
+                      aria-label={translator().country(entry.countryCode)}
+                      title={translator().country(entry.countryCode)}>
                     <CountryFlag code={entry.countryCode}/>
                 </span>
-                {onOpenPlayer
-                    ? <button type="button"
-                              className="players-entry-name player-name-button"
-                              title={entry.name}
-                              onClick={() => onOpenPlayer(entry)}>
-                        {truncate(entry.name, NAME_MAX_LENGTH)}
-                    </button>
-                    : <span className="players-entry-name" title={entry.name}>
-                        {truncate(entry.name, NAME_MAX_LENGTH)}
-                    </span>}
+                <button type="button"
+                        className="players-entry-name player-name-button"
+                        title={entry.name}
+                        onClick={() => openPlayer(entry)}>
+                    <SocialName accountId={entry.guest ? undefined : entry.accountId}
+                                name={truncate(entry.name, NAME_MAX_LENGTH)}/>
+                </button>
                 {entry.admin && <AdminCrown/>}
-                <TitleBadge title={entry.wornTitle} size={18}/>
-                <StreakFlame days={entry.streak}/>
+                <WornTitle accountId={entry.accountId} size={22}/>
+                <span className="players-entry-end"><Streak accountId={entry.accountId}/></span>
             </li>)}
         </ul>
     </section>
-}
-
-function countryName(code: string): string {
-    return Countries.get(code)?.name ?? code
 }

@@ -2,38 +2,696 @@ syntax = "proto3";
 
 package planet.v1;
 
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "planet/v1/events.proto";
+import "planet/v1/history.proto";
+import "planet/v1/ledger.proto";
+import "planet/v1/planet.proto";
+import "planet/v1/rules.proto";
+import "planet/v1/totals.proto";
+
 service InternalService {
-  rpc GetTakesByCountry(GetTakesByCountryRequest) returns (GetTakesByCountryResponse) {
+  // Read a consistent view of this world's defences and accepted impacts.
+  rpc ReadOccupation(ReadOccupationRequest) returns (ReadOccupationResponse);
+  // Atomically accept a batch against the view, or refuse it for replanning.
+  rpc ApplyOccupation(ApplyOccupationRequest) returns (ApplyOccupationResponse);
+
+  rpc GetMoveOffer(GetMoveOfferRequest) returns (GetMoveOfferResponse);
+  rpc MoveTiles(MoveTilesRequest) returns (MoveTilesResponse);
+
+  rpc LockTiles(LockTilesRequest) returns (LockTilesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc UnlockTiles(UnlockTilesRequest) returns (UnlockTilesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc TransferTiles(TransferTilesRequest) returns (TransferTilesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetProvinceHolders(GetProvinceHoldersRequest) returns (GetProvinceHoldersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetHeldTilesOf(GetHeldTilesOfRequest) returns (GetHeldTilesOfResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Plays the rule set of this name. Planet keeps the latest decision by decided_at, so a call made twice, or after a
+  // newer one, changes nothing. A name it keeps no set of plays default,
+  // which the answer says, and the choice is kept: a set of that name made later plays. FailedPrecondition for a set
+  // kept that cannot play: planet plays on the set it plays.
+  rpc PlayRuleSet(PlayRuleSetRequest) returns (PlayRuleSetResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Wipes the map: every tile goes blank, with no holder and no shield, and every fortify lock goes. The map starts a
+  // new epoch, so every client reads it again. Planet keeps each reset_id it applied, so a reset asked twice wipes
+  // once. decided_at is when the reset is due: a replay never reaches before it. The wipe goes on when the caller gives
+  // up. InvalidArgument for a reset with no id or no time.
+  rpc ResetMap(ResetMapRequest) returns (ResetMapResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // An arena is the blank map an arena battle is fought on, kept apart from the world's map, which plays again when it
+  // closes. Each call is idempotent by arena_id, and its swap of the map goes on when the caller gives up.
+  //
+  // Plays the arena's map, fresh, while the world's map stays as it is: a new epoch, so every client reads the map
+  // again. The map starts as rule_set's seed says. Every play is refused for rule_set's arena.freeze after it opens and
+  // before ends_at. An arena open already is left as it is. FailedPrecondition for an arena closed already, at or after
+  // ends_at, while another is open, or with a set planet cannot seed it with; InvalidArgument for a bad id.
+  rpc OpenArena(OpenArenaRequest) returns (OpenArenaResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Deletes the arena's map and plays the world's again, with a new epoch. An arena never opened closes with the map
+  // left as it is, and never opens. One closed already is left as it is. InvalidArgument for a bad id.
+  rpc CloseArena(CloseArenaRequest) returns (CloseArenaResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Moves the end of the arena open sooner, as its battle's end moved: kept, so a restart keeps it. Every play is
+  // refused from rule_set's arena.freeze before the new end, so an end within the freeze or past freezes the map at
+  // once. An arena that finished stays frozen. The same end again changes nothing. FailedPrecondition for a later end,
+  // or an arena that never opened or closed already; InvalidArgument for a bad id or no end.
+  rpc MoveArenaEnd(MoveArenaEndRequest) returns (MoveArenaEndResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // AdminService/GetLedger, for the clips module's cast and the vandal squad's patrols: who took which tile.
+  rpc GetLedger(GetLedgerRequest) returns (GetLedgerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Each account's takes before a position, from the postgres ledger, for progression's backfill of its takes by
+  // country: every take as TilesTaken tells it, a forgotten one too, by the flag that took it and the flag it took it
+  // from, and each event a revert forgot, as TakesForgotten tells it. An account with no before is read up to the
+  // ledger's end, which the answer names. An account with no take is left out. InvalidArgument for a bad id, or for more
+  // than 500 asked at once.
+  rpc GetAccountTakes(GetAccountTakesRequest) returns (GetAccountTakesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The UTC days each account asked took at least one tile on, from the postgres ledger: a take, or a spread or an
+  // enclose that took a tile, as TilesTaken tells them; a reverted take still counts. For progression's backfill of the
+  // days played. An account with no take is left out. InvalidArgument for a bad id, or for more than 500 asked at once.
+  rpc GetPlayDays(GetPlayDaysRequest) returns (GetPlayDaysResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The ledger's totals from since to until, for the gamemaster's season totals. A scan of the window: the caller
+  // keeps the answer. InvalidArgument unless since is before until.
+  rpc GetLedgerTotals(GetLedgerTotalsRequest) returns (GetLedgerTotalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The map every step from since to until, replayed from the ledger's first event, for the gamemaster's season replay.
+  // The takes a revert forgot are none of it. A read of the whole ledger: the caller keeps the answer, and asks again
+  // with kept_forgetting, which planet answers kept until a revert forgets more. InvalidArgument unless since is before
+  // until, and the step makes 5,000 frames at most.
+  rpc GetMapHistory(GetMapHistoryRequest) returns (GetMapHistoryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc StreamMapHistory(GetMapHistoryRequest) returns (stream GetMapHistoryResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
   rpc GetTerritories(GetTerritoriesRequest) returns (GetTerritoriesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  rpc GetCountrySizes(GetCountrySizesRequest) returns (GetCountrySizesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetAllegianceOf(GetAllegianceOfRequest) returns (GetAllegianceOfResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Whether a player may play for a flag now: one the game ships with, or one opened and not closed since.
+  rpc GetFlagPlayable(GetFlagPlayableRequest) returns (GetFlagPlayableResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc GetRuleSetNames(GetRuleSetNamesRequest) returns (GetRuleSetNamesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The values a set plays: default's, with the set's own written over them, for the promo module's cards. NotFound for
+  // a set postgres does not keep.
+  rpc GetRuleSet(GetRuleSetRequest) returns (GetRuleSetResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Grants charges to an account at once, and answers what fit its stack and all it holds after. Planet grants each
+  // grant_id once: a call made again keeps nothing more, and answers what the first call kept and the hand as it is.
+  // What does not fit is not granted.
+  // InvalidArgument for a bad id, an unknown kind or no amount.
+  rpc GrantCharges(InternalGrantChargesRequest) returns (InternalGrantChargesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Fills each stack named up to its base size, at once, in one grant. Planet keeps the grant_id for good and grants it
+  // once. A kind the rules turn off is kept none of. InvalidArgument for a bad id, an unknown kind or no kind.
+  rpc FillCharges(FillChargesRequest) returns (FillChargesResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Whether the map takes no play now: the rules in force freeze it, or an arena's freeze holds it.
+  rpc GetFreeze(GetFreezeRequest) returns (GetFreezeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Each tile asked, as the map holds it now: its flag, the account whose take holds it, where it is on the globe and
+  // the tiles it touches, for the vandal squad's look at what a player painted. InvalidArgument for a tile off the map,
+  // or for more than 20,000 asked at once.
+  rpc GetTiles(GetTilesRequest) returns (GetTilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Refuses the caller's clicks, bombs and shields until a time. Planet keeps the latest decision on each caller by
+  // decided_at, so a call made twice, or after a newer one, changes nothing. InvalidArgument for no caller or no time.
+  rpc RefuseCaller(RefuseCallerRequest) returns (RefuseCallerResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Ends the caller's refusal now, by the same rule.
+  rpc AdmitCaller(AdmitCallerRequest) returns (AdmitCallerResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Every take memory keeps (the ledger's retention) of an account, and of each account that took from one of its
+  // scopes, the takes a revert forgot too, for the antibot's evidence of a cheating report. A take is any act on a tile
+  // by a hand: a click that took or struck, a spread, an enclose, a bomb, a shield, a virus or a mine. A take with no
+  // account is left out. It reads memory alone, never postgres. InvalidArgument for a bad id.
+  rpc GetSharedScopeTakes(GetSharedScopeTakesRequest) returns (GetSharedScopeTakesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // A province's tiles and the tiles that touch it, on any board this app carries, each with where it is on the
+  // globe, and the board's spacing: the ground a minigame plays. NotFound for a board or a province it has not.
+  rpc GetProvinceGround(GetProvinceGroundRequest) returns (GetProvinceGroundResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
-message GetTakesByCountryRequest {
+message GetSharedScopeTakesRequest {
   string account_id = 1;
 }
 
-message GetTakesByCountryResponse {
-  repeated CountryTakes taken_for = 1;
-  repeated CountryTakes taken_from = 2;
+message GetSharedScopeTakesResponse {
+  // The window memory keeps: the ledger's retention back from until.
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+  // Oldest first.
+  repeated ScopeTake takes = 3;
 }
 
-message CountryTakes {
-  string country_id = 1;
-  uint64 tiles = 2;
+message ScopeTake {
+  string account_id = 1;
+  // To the second, as memory keeps it.
+  google.protobuf.Timestamp at = 2;
+  uint32 tile_id = 3;
+  // Empty for a bomb, which clears.
+  string country_id = 4;
+  // The address over IPv4, the /64 over IPv6.
+  string scope = 5;
+  // As /map/boards names it; empty for a board this process does not carry.
+  string board = 6;
 }
 
-message GetTerritoriesRequest {}
+message RefuseCallerRequest {
+  oneof caller {
+    string scope = 1;
+    string account_id = 2;
+  }
+  google.protobuf.Timestamp until = 3;
+  google.protobuf.Timestamp decided_at = 4;
+}
+
+message RefuseCallerResponse {}
+
+message AdmitCallerRequest {
+  oneof caller {
+    string scope = 1;
+    string account_id = 2;
+  }
+  google.protobuf.Timestamp decided_at = 3;
+}
+
+message AdmitCallerResponse {}
+
+message GetTilesRequest {
+  repeated uint32 tile_ids = 1;
+}
+
+// One per tile asked, in the order asked.
+message GetTilesResponse {
+  repeated MapTile tiles = 1;
+  // The board the map in play plays, as /map/boards names it: the ids asked are read as its tiles.
+  string board = 2;
+}
+
+message MapTile {
+  uint32 tile_id = 1;
+  // Empty for a tile nobody owns.
+  string country_id = 2;
+  // Empty when no player's take holds the tile: a bomb's clear, a revert or another operator's write.
+  string holder_account_id = 3;
+  GlobePoint point = 4;
+  // In the order the map keeps them; none for a one-tile island.
+  repeated uint32 neighbours = 5;
+}
+
+message GetMapHistoryRequest {
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+  google.protobuf.Duration step = 3;
+
+  reserved 4;
+  reserved "kept_forgetting";
+}
+
+message GetMapHistoryResponse {
+  MapHistory history = 1;
+
+  reserved 2, 3;
+  reserved "forgetting", "kept";
+}
+
+message GetLedgerTotalsRequest {
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+}
+
+message GetLedgerTotalsResponse {
+  LedgerTotals totals = 1;
+}
+
+message GetAccountTakesRequest {
+  repeated AccountBound accounts = 1;
+}
+
+message AccountBound {
+  string account_id = 1;
+  // Unset: the ledger's end.
+  optional uint64 before = 2;
+}
+
+message GetAccountTakesResponse {
+  // The position after the last event the read saw.
+  uint64 end = 1;
+  repeated AccountTakes accounts = 2;
+}
+
+message AccountTakes {
+  string account_id = 1;
+  repeated FlagTakes taken = 2;
+  repeated TakesForgotten forgotten = 3;
+}
+
+message GetPlayDaysRequest {
+  repeated string account_ids = 1;
+}
+
+message GetPlayDaysResponse {
+  repeated AccountPlayDays accounts = 1;
+}
+
+message AccountPlayDays {
+  string account_id = 1;
+  // Each UTC day once, as YYYY-MM-DD, oldest first.
+  repeated string days = 2;
+}
+
+message GetTerritoriesRequest {
+  // When set, include changes of flag by move or transfer since this instant, inclusive.
+  google.protobuf.Timestamp transfers_since = 1;
+}
 
 message GetTerritoriesResponse {
   uint32 tiles = 1;
   repeated Territory territories = 2;
+  // The board the map in play plays, as /map/boards names it: the tiles are counted on it.
+  string board = 3;
+  // The flags knocked out of the map in play, by flag: each lost its capital to another flag.
+  repeated KnockedOutFlag knocked_out = 4;
+  // Tiles received less tiles given away per flag on the world map.
+  map<string, sint64> net_transfers = 5;
+}
+
+message KnockedOutFlag {
+  string country_id = 1;
+  google.protobuf.Timestamp knocked_out_at = 2;
 }
 
 message Territory {
   string country_id = 1;
   uint32 tiles = 2;
+  // Where the tiles are: how many on each country's land.
+  repeated Ground grounds = 3;
+  // The shields on its tiles now, all added up.
+  uint32 shields = 4;
+}
+
+message Ground {
+  string country_id = 1;
+  uint32 tiles = 2;
+}
+
+message GetCountrySizesRequest {}
+
+// How many tiles of land each country has, all its landmasses together.
+message GetCountrySizesResponse {
+  repeated CountrySize country_sizes = 1;
+  // The board the sizes are counted on, as /map/boards names it: the board the map in play plays.
+  string board = 2;
+}
+
+message CountrySize {
+  string country_id = 1;
+  uint32 tiles = 2;
+}
+
+message GetAllegianceOfRequest {
+  string account_id = 1;
+  // Read just the temporary allegiance in memory, without a country lookup.
+  bool temporary_only = 2;
+}
+
+// Unset for an account that never pledged a flag.
+message GetAllegianceOfResponse {
+  Allegiance allegiance = 1;
+}
+
+message GetFlagPlayableRequest {
+  string country_id = 1;
+}
+
+message GetFlagPlayableResponse {
+  bool playable = 1;
+}
+
+
+message GetRuleSetNamesRequest {}
+
+// The name of every rule set postgres keeps.
+message GetRuleSetNamesResponse {
+  repeated string names = 1;
+}
+
+message GetRuleSetRequest {
+  string name = 1;
+}
+
+message GetRuleSetResponse {
+  // Every value, the set's own or default's.
+  Rules played = 1;
+}
+
+message PlayRuleSetRequest {
+  string rule_set = 1;
+  google.protobuf.Timestamp decided_at = 2;
+}
+
+// Planet plays the latest decision.
+message PlayRuleSetResponse {
+  // The set played: the one asked for, or "default" when the module keeps no set of that name.
+  string played = 1;
+}
+
+message ResetMapRequest {
+  string reset_id = 1;
+  google.protobuf.Timestamp decided_at = 2;
+}
+
+// The map is wiped, by this reset or the same one before.
+message ResetMapResponse {}
+
+message OpenArenaRequest {
+  string arena_id = 1;
+  google.protobuf.Timestamp ends_at = 2;
+  string rule_set = 3;
+}
+
+// The arena is open.
+message OpenArenaResponse {}
+
+message CloseArenaRequest {
+  string arena_id = 1;
+}
+
+// The arena is closed.
+message CloseArenaResponse {}
+
+message MoveArenaEndRequest {
+  string arena_id = 1;
+  google.protobuf.Timestamp ends_at = 2;
+}
+
+// The arena ends at ends_at.
+message MoveArenaEndResponse {}
+
+message InternalGrantChargesRequest {
+  string grant_id = 1;
+  string account_id = 2;
+  BonusKind kind = 3;
+  uint32 amount = 4;
+  // Planet keeps the grant_id for good, with the grant. Unset, it knows it ten minutes, in memory: for a grant whose
+  // call is never made again after that.
+  bool lasting = 5;
+  // With lasting, buy the next permanent storage level. Amount is the target level
+  // for the given kind. No charges are granted.
+  bool capacity = 6;
+}
+
+message InternalGrantChargesResponse {
+  // How many of the kind the stack kept: fewer than the amount when it is full; for a grant_id granted before, what the
+  // first call kept. For storage, the target level if granted, otherwise zero.
+  uint32 kept = 1;
+  ChargesHeld charges = 2;
+}
+
+message FillChargesRequest {
+  string grant_id = 1;
+  string account_id = 2;
+  repeated BonusKind kinds = 3;
+}
+
+message FillChargesResponse {}
+
+message GetFreezeRequest {}
+
+message GetFreezeResponse {
+  bool frozen = 1;
+}
+
+// Only the scheduler supplies the period. No day end while play is between scoring days.
+message MoveWindow {
+  string season_id = 1;
+  google.protobuf.Timestamp season_started_at = 2;
+  google.protobuf.Timestamp day_ends_at = 3;
+  google.protobuf.Timestamp round_ends_at = 4;
+  // Empty only for a world that has never been reset.
+  string reset_id = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+message GetMoveOfferRequest {
+  string account_id = 1;
+  MoveWindow window = 2;
+}
+
+message GetMoveOfferResponse {
+  MoveStatus status = 1;
+}
+
+message MoveTilesRequest {
+  string country_id = 1;
+  string account_id = 2;
+  string scope = 3;
+  MoveWindow window = 4;
+  string expected_season_id = 5;
+}
+
+message MoveTilesResponse {
+  uint32 tiles = 1;
+}
+
+message GetProvinceGroundRequest {
+  string board = 1;
+  uint32 province_id = 2;
+}
+
+message GetProvinceGroundResponse {
+  repeated GroundTile tiles = 1;
+  // The median arc between two touching tiles, in radians.
+  double spacing = 2;
+}
+
+message GroundTile {
+  uint32 tile_id = 1;
+  GlobePoint point = 2;
+  // In the province; else a tile that touches it.
+  bool inside = 3;
+}
+
+message LockTilesRequest {
+  string lock_id = 1;
+  string holder_account_id = 2;
+  string board = 3;
+  repeated uint32 tile_ids = 4;
+  string country_id = 5;
+}
+
+message LockTilesResponse {}
+
+message UnlockTilesRequest {
+  string lock_id = 1;
+}
+
+message UnlockTilesResponse {}
+
+message TransferTilesRequest {
+  string transfer_id = 1;
+  repeated string lock_ids = 2;
+  string board = 3;
+  repeated TileTransfer items = 4;
+}
+
+message TileTransfer {
+  uint32 tile_id = 1;
+  string to_account_id = 2;
+  string to_country_id = 3;
+}
+
+message TransferTilesResponse {
+  uint32 moved = 1;
+}
+
+message GetProvinceHoldersRequest {
+  uint32 province_id = 1;
+}
+
+message GetProvinceHoldersResponse {
+  string board = 1;
+  repeated LandmassHolder holders = 2;
+}
+
+message GetHeldTilesOfRequest {
+  string holder_account_id = 1;
+  uint32 near_tile_id = 2;
+  string country_id = 3;
+}
+
+message GetHeldTilesOfResponse {
+  string board = 1;
+  repeated uint32 tile_ids = 2;
+}
+
+// The low four bits describe each site. The remaining bits contain the
+// number of shields, shifted left four places. Never include player IDs.
+enum TerrainAttribute {
+  TERRAIN_ATTRIBUTE_UNSPECIFIED = 0;
+  TERRAIN_ATTRIBUTE_SETTLED = 1;
+  TERRAIN_ATTRIBUTE_BLOCKED = 2;
+  TERRAIN_ATTRIBUTE_MINE = 4;
+  TERRAIN_ATTRIBUTE_TRAP = 8;
+}
+
+// One consumer per active occupation. Losing a cursor requests a fresh terrain
+// snapshot. Tile indices and versions belong only to the epoch returned here.
+message ReadOccupationRequest {
+  uint32 epoch = 1;
+  string known_batch = 2;
+  uint64 cursor = 3;
+  bool terrain = 4;
+}
+
+message ReadOccupationResponse {
+  string board = 1;
+  MapVersion version = 2;
+  bool world = 3;
+  bool frozen = 4;
+  string batch = 5;
+  string revision = 6;
+  MapVersion opening = 7;
+  // The last committed private checkpoint, only when the caller's copy is stale.
+  bytes checkpoint = 8;
+  // Impacts since that checkpoint, in order. Paid includes ordinary clicks,
+  // excludes bonus damage, and is consumed only when advancing the clock.
+  repeated uint32 impacts = 9;
+  uint64 paid = 10;
+  uint64 cursor = 11;
+  // A full view includes the unused index zero. A delta names each changed
+  // index once and supplies its current value in the same position.
+  bool full = 12;
+  repeated uint32 changed = 13;
+  repeated uint32 terrain = 14;
+  uint32 trap_cost = 15;
+  bool recovering = 16;
+  bool active = 17;
+  // Bounded suffix of the pending paid clicks on an active board. Anonymous
+  // locations only. The paid counter remains authoritative for consumption.
+  repeated uint32 paid_tiles = 18;
+  // Subset of paid clicks spent directly striking the occupation. Bonus
+  // impacts and supporter placements never add to this counter.
+  uint64 paid_strikes = 19;
+}
+
+// An ordered journal entry is a tile id. The controller replays an advance
+// instead of a hit when this bit is set. No account data leaves the board.
+enum OccupationImpact {
+  OCCUPATION_IMPACT_UNSPECIFIED = 0;
+  OCCUPATION_IMPACT_ADVANCE = 1073741824;
+}
+
+message ApplyOccupationRequest {
+  uint32 epoch = 1;
+  string base = 2;
+  string batch = 3;
+  // Number of consecutive hits and advances incorporated in the checkpoint.
+  uint32 impacts = 4;
+  uint64 consume_paid = 5;
+  bytes checkpoint = 6;
+  Occupation patch = 7;
+  repeated CoverRule rules = 8;
+  repeated Approach approaches = 9;
+  // A manual order invalidates the operator's previous revision and must
+  // be durable before replying. No other write changes it except extinction.
+  string order_revision = 10;
+  bool allow_frozen = 11;
+  bool recovery = 12;
+  bool persist = 13;
+  bool protected = 14;
+  // Generation for player-grown cells, also bounds repeat growth on a cleared tile.
+  uint32 advance_generation = 15;
+  // Consume the same observed prefix as consume_paid, preserving later hits.
+  uint64 consume_paid_strikes = 16;
+}
+
+message CoverRule {
+  uint32 tile_id = 1;
+  // Direct damage requires at most this many occupied land neighbours.
+  uint32 max_neighbours = 2;
+  // A hit on an anchor invalidates any proposal that did not observe it.
+  bool anchor = 3;
+  // A sealed pocket can damage this site independently of the direct limit.
+  bool enclosable = 4;
+}
+
+message Approach {
+  uint32 tile_id = 1;
+  uint32 expected = 2;
+  uint32 reserve = 3;
+  uint32 cost = 4;
+  bool intercepted = 5;
+  // Only a founding wave may cover the layers already present at launch.
+  bool overlay = 6;
+}
+
+message ApplyOccupationResponse {
+  bool accepted = 1;
+  string revision = 2;
+  MapVersion opening = 3;
 }

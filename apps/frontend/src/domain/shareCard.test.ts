@@ -5,29 +5,72 @@ import {
     cardSize,
     cropToAspect,
     fitInBox,
+    linkPlacement,
+    shareAddress,
     shareFileName,
     shareLabel,
     sharedCountry,
+    sharedFlagCode,
     shareStats,
-    shareText,
     shareUrl,
-    statsLine,
     withoutSharedFlag,
 } from "./shareCard.ts"
+import {Race} from "../backends/standings.ts"
 import {Countries} from "./countries.ts"
 import {LeaderboardEntry} from "./leaderboard.ts"
+import {countryLines} from "./race.ts"
+import {recruiterNameOf, SOURCES} from "./landing.ts"
 
 const france = Countries.get("fr")!
 const japan = Countries.get("jp")!
 const entry = (code: string, tiles: number): LeaderboardEntry => ({country: Countries.get(code)!, tiles})
 
 describe("the share link", () => {
-    it("points at the country the player is holding, by the code the atlas uses", () => {
-        expect(shareUrl("fr")).toBe("https://clickplanet.lol/?f=fr")
+    it("is the recruit link's source first, then the flag the player is holding, by the atlas's code, and its username", () => {
+        expect(shareUrl({code: "pl", name: "kutza"})).toBe("https://clickplanet.lol/r?f=pl&r=kutza")
+        expect(shareUrl({code: "gb-sct", name: "Nessie"})).toBe("https://clickplanet.lol/r?f=gb-sct&r=Nessie")
     })
 
-    it("drops the scheme where it is drawn into the image for a person to read", () => {
-        expect(shareLabel("jp")).toBe("clickplanet.lol/?f=jp")
+    it("names the video's own source when a video shows it, for a viewer to type", () => {
+        expect(shareUrl({code: "pl", name: "kutza"}, SOURCES.recruitVideo)).toBe("https://clickplanet.lol/v?f=pl&r=kutza")
+        expect(shareLabel({code: "pl", name: "kutza"}, SOURCES.recruitVideo)).toBe("clickplanet.lol/v?f=pl&r=kutza")
+    })
+
+    it("is the flag alone for a guest, who has no username", () => {
+        expect(shareAddress("fr", undefined, undefined)).toEqual({code: "fr"})
+        expect(shareUrl(shareAddress("fr", undefined, undefined))).toBe("https://clickplanet.lol/r?f=fr")
+        expect(shareUrl(shareAddress("fr", "Ada", "Ada"))).toBe("https://clickplanet.lol/r?f=fr&r=Ada")
+    })
+
+    it("carries the name only once the clips let a video show that very name", () => {
+        expect(shareAddress("fr", "Ada", undefined)).toEqual({code: "fr"})
+        expect(shareAddress("fr", "Ada", "Ada Old")).toEqual({code: "fr"})
+        expect(shareAddress("fr", "Ada", "Ada")).toEqual({code: "fr", name: "Ada"})
+    })
+
+    it("writes each space of the name as a dash, keeps its case, and escapes what a link cannot carry", () => {
+        expect(shareUrl({code: "fr", name: "Ada Lovelace"})).toBe("https://clickplanet.lol/r?f=fr&r=Ada-Lovelace")
+        expect(shareUrl({code: "fr", name: "Émile Zola"})).toBe("https://clickplanet.lol/r?f=fr&r=%C3%89mile-Zola")
+        expect(shareUrl({code: "jp", name: "さくら"})).toBe("https://clickplanet.lol/r?f=jp&r=" + encodeURIComponent("さくら"))
+    })
+
+    it("drops the scheme and keeps the name's letters where a person reads it", () => {
+        expect(shareLabel({code: "jp"})).toBe("clickplanet.lol/r?f=jp")
+        expect(shareLabel({code: "fr", name: "Émile Zola"})).toBe("clickplanet.lol/r?f=fr&r=Émile-Zola")
+    })
+
+    it("is read back by the game as the flag and the name it was made of", () => {
+        const opened = new URL("https://clickplanet.lol/play?f=fr&s=rc&r=" + encodeURIComponent("Émile-Zola"))
+
+        expect(sharedCountry(opened)).toEqual(france)
+        expect(recruiterNameOf(opened)).toBe("Émile Zola")
+    })
+
+    it("shows a temporary flag's area on the card without recruiting for a permanent flag", () => {
+        expect(shareStats([], {code: "void"}, 321)).toEqual({country: {code: "void"}, rank: null, tiles: 321})
+        expect(shareUrl({code: "void", name: "Ada"})).toBe("https://clickplanet.lol/r?r=Ada")
+        expect(shareLabel({code: "void"})).toBe("clickplanet.lol/r")
+        expect(sharedFlagCode(new URL("https://clickplanet.lol/r?f=void"))).toBeUndefined()
     })
 
     it("names the file after the country, so a folder of them is readable", () => {
@@ -38,8 +81,8 @@ describe("the share link", () => {
 describe("opening a share link", () => {
     const page = (path: string) => new URL(path, "https://clickplanet.lol")
 
-    it("reads back the country the link was made for", () => {
-        expect(sharedCountry(new URL(shareUrl("jp")))).toEqual(japan)
+    it("reads back the country of an old link", () => {
+        expect(sharedCountry(page("/?f=jp&s=rc"))).toEqual(japan)
     })
 
     it("reads a code retyped in capitals or with spaces", () => {
@@ -52,35 +95,30 @@ describe("opening a share link", () => {
         }
     })
 
+    it("reads the code of a flag opened since the build, which only the list can say is open", () => {
+        expect(sharedCountry(page("/r?f=R-K3P9X2MA0B"))).toBeUndefined()
+        expect(sharedFlagCode(page("/r?f=R-K3P9X2MA0B"))).toBe("r-k3p9x2ma0b")
+        expect(sharedFlagCode(page("/r?f=%20"))).toBeUndefined()
+        expect(sharedFlagCode(page("/r"))).toBeUndefined()
+    })
+
     it("drops the flag from the address and keeps the rest of it", () => {
         expect(withoutSharedFlag(page("/play?f=fr&gfx=halo#top")).href).toBe("https://clickplanet.lol/play?gfx=halo#top")
         expect(withoutSharedFlag(page("/play?f=fr")).href).toBe("https://clickplanet.lol/play")
     })
 })
 
-describe("what the card says", () => {
-    it("gives the rank and the count the leaderboard is showing", () => {
-        expect(statsLine({country: france, rank: 3, tiles: 12345})).toBe("RANK #3 · 12,345 TILES")
+describe("where the picture's link goes", () => {
+    it("sits beside the wordmark when it fits there", () => {
+        expect(linkPlacement(40, 41, 92)).toEqual({beside: true, scale: 1})
     })
 
-    it("says a single tile as one, not as one tiles", () => {
-        expect(statsLine({country: france, rank: 40, tiles: 1})).toBe("RANK #40 · 1 TILE")
+    it("takes a line of its own under the masthead when it does not, at its size", () => {
+        expect(linkPlacement(60, 41, 92)).toEqual({beside: false, scale: 1})
     })
 
-    it("says so plainly when the country holds nothing, rather than showing a rank it has not got", () => {
-        expect(statsLine({country: france, rank: null, tiles: 0})).toBe("NO TILES YET")
-    })
-})
-
-describe("the text that rides with the image", () => {
-    it("carries the standing and the link", () => {
-        expect(shareText({country: france, rank: 2, tiles: 9001}))
-            .toBe("France is #2 on ClickPlanet with 9,001 tiles. Come and take them. https://clickplanet.lol/?f=fr")
-    })
-
-    it("invites rather than reports when there is no rank to quote", () => {
-        expect(shareText({country: japan, rank: null, tiles: 0}))
-            .toBe("Japan holds nothing on ClickPlanet yet. Come and claim it. https://clickplanet.lol/?f=jp")
+    it("shrinks only when even that line is too short for it", () => {
+        expect(linkPlacement(115, 41, 92)).toEqual({beside: false, scale: 0.8})
     })
 })
 
@@ -88,6 +126,15 @@ describe("reading the player's standing off the board", () => {
     it("takes the rank from the row's place and the count from the row", () => {
         expect(shareStats([entry("jp", 500), entry("fr", 250)], france))
             .toEqual({country: france, rank: 2, tiles: 250})
+    })
+
+    it("ranks by the order of the board it is given, the season's as well", () => {
+        const race: Race = {scores: [{rank: 1, countryCode: "fr", points: 43, roundsWon: 1}, {rank: 2, countryCode: "it", points: 30, roundsWon: 0}]}
+        const season = countryLines([entry("jp", 500), entry("fr", 250)], race, "points")
+
+        expect(shareStats(season, france)).toEqual({country: france, rank: 1, tiles: 250})
+        expect(shareStats(season, japan)).toEqual({country: japan, rank: 3, tiles: 500})
+        expect(shareStats(season, Countries.get("it")!)).toEqual({country: Countries.get("it")!, rank: 2, tiles: 0})
     })
 
     it("reports no rank for a country that is not on the board at all", () => {

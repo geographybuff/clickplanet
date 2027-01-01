@@ -1,10 +1,14 @@
 package listen_for_events_handler
 
 import (
+	"errors"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	planetv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/bonuses"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/listen_for_events_usecase"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/claim_bonus_handler"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/chargesheld"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/planetmessage"
 )
 
@@ -22,68 +26,79 @@ type Sink struct {
 
 var _ listen_for_events_usecase.Sink = Sink{}
 
+var errEmptyEvent = errors.New("an event with nothing to send")
+
 func (s Sink) Send(event listen_for_events_usecase.Event) error {
 	switch {
 	case event.Heartbeat:
-		return s.stream.Send(heartbeatEvent())
-	case event.Offer != nil:
-		return s.stream.Send(bonusOfferedEvent(event.Offer))
-	case event.Quiz != nil:
-		return s.stream.Send(quizOfferedEvent(event.Quiz))
-	case event.Taken != nil:
-		return s.stream.Send(bonusTakenEvent(event.Taken))
+		return s.stream.Send(heartbeatEvent(event.Version, event.Board))
+	case event.RulesChanged:
+		return s.stream.Send(&planetv1.PlanetEvent{
+			Event: &planetv1.PlanetEvent_RulesChanged{RulesChanged: &planetv1.RulesChanged{}},
+		})
+	case event.Occupation != nil:
+		return s.stream.Send(&planetv1.PlanetEvent{Event: &planetv1.PlanetEvent_Occupation{Occupation: planetmessage.Occupation(event.Occupation, event.Version)}})
+	case event.Update != nil:
+		return s.stream.Send(planetmessage.TileUpdate(*event.Update, event.Version))
 	case event.Blast != nil:
-		return s.stream.Send(planetmessage.BombDropped(event.Blast))
-	case event.Enclosed != nil:
-		enclosed := event.Enclosed
-		return s.stream.Send(planetmessage.TilesEnclosed(
-			enclosed.CountryID, enclosed.ClosingTile, enclosed.Wall, enclosed.Filled, enclosed.Yours))
+		return s.stream.Send(planetmessage.BombDropped(event.Blast, event.Version))
+	case event.Fortification != nil:
+		return s.stream.Send(planetmessage.ProvinceFortified(event.Fortification, event.Version))
+	case event.KnockOut != nil:
+		return s.stream.Send(planetmessage.KnockOut(event.KnockOut, event.Version))
+	case event.CutOff != nil:
+		return s.stream.Send(planetmessage.CutOff(event.CutOff, event.Version))
+	case event.Tally != nil:
+		return s.stream.Send(planetmessage.HoldingsChanged(event.Tally, event.Version))
+	case event.Locking != nil:
+		return s.stream.Send(planetmessage.TilesLocked(event.Locking, event.Version))
+	case event.Unlocking != nil:
+		return s.stream.Send(planetmessage.TilesUnlocked(event.Unlocking, event.Version))
+	case event.Transferred != nil:
+		return s.stream.Send(planetmessage.TilesTransferred(event.Transferred, event.Version))
+	case event.Infection != nil:
+		return s.stream.Send(planetmessage.VirusSpread(event.Infection, event.Version))
+	case event.Explosion != nil:
+		return s.stream.Send(planetmessage.MinesExploded(event.Explosion, event.Version))
+	case event.Rally != nil:
+		return s.stream.Send(planetmessage.RallyCalled(event.Rally.Rally, event.Rally.Left))
+	case event.MineLaid != nil:
+		return s.stream.Send(planetmessage.MineLaid(event.MineLaid.Flag, event.MineLaid.Tile, event.MineLaid.Version))
+	case event.TrapLaid != nil:
+		return s.stream.Send(planetmessage.TrapLaid(event.TrapLaid.Flag, event.TrapLaid.Tile, event.TrapLaid.Version))
+	case event.Sprung != nil:
+		return s.stream.Send(planetmessage.TrapSprung(event.Sprung.Tile, event.Sprung.Flag, event.Sprung.Clicks,
+			event.Sprung.Yours))
+	case event.Enclosure != nil:
+		return s.stream.Send(planetmessage.TilesEnclosed(event.Enclosure, event.Version, event.Yours))
 	case event.Spread != nil:
 		return s.stream.Send(planetmessage.TilesSpread(event.Spread.CountryID, event.Spread.Tile, event.Spread.Neighbours))
+	case event.Granted != nil:
+		return s.stream.Send(&planetv1.PlanetEvent{
+			Event: &planetv1.PlanetEvent_ChargesGranted{ChargesGranted: &planetv1.ChargesGranted{
+				Charges: chargesheld.Encode(event.Granted.After),
+				Gained:  chargesheld.Gained(*event.Granted),
+			}},
+		})
+	case event.MoveOfferChanged:
+		return s.stream.Send(&planetv1.PlanetEvent{Event: &planetv1.PlanetEvent_MoveOfferChanged{MoveOfferChanged: &planetv1.MoveOfferChanged{}}})
+	case event.Pledged != nil:
+		return s.stream.Send(&planetv1.PlanetEvent{Event: &planetv1.PlanetEvent_AllegianceChanged{
+			AllegianceChanged: &planetv1.AllegianceChanged{CountryId: event.Pledged.Flag},
+		}})
+	case event.Finished != nil:
+		return s.stream.Send(&planetv1.PlanetEvent{Event: &planetv1.PlanetEvent_ArenaFinished{ArenaFinished: &planetv1.ArenaFinished{
+			ArenaId: event.Finished.Arena, FinishedAt: timestamppb.New(event.Finished.At),
+		}}})
 	default:
-		return s.stream.Send(planetmessage.TileUpdate(event.Update))
+		return errEmptyEvent
 	}
 }
 
-func bonusOfferedEvent(offer *bonuses.Offer) *planetv1.PlanetEvent {
+func heartbeatEvent(version clicks.MapVersion, board clicks.BoardName) *planetv1.PlanetEvent {
 	return &planetv1.PlanetEvent{
-		Event: &planetv1.PlanetEvent_BonusOffered{
-			BonusOffered: &planetv1.BonusOffered{
-				Token:           offer.Token,
-				Seed:            offer.Seed,
-				Kind:            claim_bonus_handler.EncodeKind(offer.Kind),
-				ExpiresAtUnixMs: offer.ExpiresAt.UnixMilli(),
-			},
-		},
-	}
-}
-
-// Token and expiry only: anything about the question here can give its answer away.
-func quizOfferedEvent(offer *bonuses.QuizOffer) *planetv1.PlanetEvent {
-	return &planetv1.PlanetEvent{
-		Event: &planetv1.PlanetEvent_QuizOffered{
-			QuizOffered: &planetv1.QuizOffered{
-				Token:           offer.Token,
-				ExpiresAtUnixMs: offer.ExpiresAt.UnixMilli(),
-			},
-		},
-	}
-}
-
-func bonusTakenEvent(taken *bonuses.Taken) *planetv1.PlanetEvent {
-	return &planetv1.PlanetEvent{
-		Event: &planetv1.PlanetEvent_BonusTaken{
-			BonusTaken: &planetv1.BonusTaken{
-				CountryId:            taken.CountryID,
-				Kind:                 claim_bonus_handler.EncodeKind(taken.Kind),
-				QuizSubjectCountryId: taken.QuizSubject,
-			},
-		},
-	}
-}
-
-func heartbeatEvent() *planetv1.PlanetEvent {
-	return &planetv1.PlanetEvent{
-		Event: &planetv1.PlanetEvent_Heartbeat{Heartbeat: &planetv1.Heartbeat{}},
+		Event: &planetv1.PlanetEvent_Heartbeat{Heartbeat: &planetv1.Heartbeat{
+			Version: planetmessage.Version(version), Board: string(board),
+		}},
 	}
 }

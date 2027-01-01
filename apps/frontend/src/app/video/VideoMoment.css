@@ -1,0 +1,32 @@
+/* Smaller than a title's medal: the moment has two lines under it. */
+.moment-frame.video-moment {
+    --medal: min(200px, 22vh, 48vw);
+}
+
+.video-moment-flag {
+    font-size: calc(var(--medal) * 0.6);
+    line-height: 1;
+}
+
+.video-moment-flag .country-flag {
+    display: block;
+    margin: 0;
+}
+
+.video-moment-flag .country-flag-sprite {
+    box-shadow: 0 0 0 var(--outline) var(--ink), 0 calc(var(--outline) + var(--rise-m)) 0 var(--ink);
+}
+
+.video-moment-line {
+    text-wrap: balance;
+}
+
+/* The phrase's own space stands after the flag. */
+.video-moment-line .country-flag {
+    margin-inline-end: 0;
+}
+
+.video-moment-why {
+    max-width: 30em;
+    text-wrap: pretty;
+}

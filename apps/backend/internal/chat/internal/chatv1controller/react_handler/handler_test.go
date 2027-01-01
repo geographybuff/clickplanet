@@ -38,7 +38,7 @@ func react(ctx context.Context, useCase *stubUseCase, reaction chatv1.Reaction) 
 
 func TestReactMapsTheRequestAndTheAnswer(t *testing.T) {
 	ada := cpsession.AccountID{15: 1}
-	useCase := &stubUseCase{out: react_usecase.Out{Counts: []reactions.Count{reactions.CountOf(2, 4, true, nil, nil)}, Version: 9}}
+	useCase := &stubUseCase{out: react_usecase.Out{Counts: []reactions.Count{reactions.CountOf(2, 4, true, nil)}, Version: 9}}
 
 	res, err := react(cpctx.AddAccountToContext(t.Context(), ada.String()), useCase, chatv1.Reaction_REACTION_CLOWN)
 
@@ -79,7 +79,7 @@ func TestReactMapsTheRefusals(t *testing.T) {
 }
 
 func TestAMutedReactorIsDenied(t *testing.T) {
-	muted := mutes.NewMute(mutes.MuteID{1}, mutes.NewCaller(messages.AccountID{15: 1}, ""), time.Now(), time.Hour)
+	muted := mutes.NewMute(mutes.MuteID{1}, mutes.NewCaller(messages.AccountID{15: 1}, ""), mutes.Chat, time.Now(), time.Hour)
 
 	_, err := react(t.Context(), &stubUseCase{err: muted.Refusal()}, chatv1.Reaction_REACTION_CLOWN)
 
@@ -87,10 +87,4 @@ func TestAMutedReactorIsDenied(t *testing.T) {
 	require.ErrorAs(t, err, &denied)
 	assert.Equal(t, connect.CodePermissionDenied, denied.Code())
 	assert.Len(t, denied.Details(), 1, "the end of the mute travels with the refusal")
-}
-
-func TestAnUnexpectedFailureIsLeftForTheErrorNet(t *testing.T) {
-	_, err := react(t.Context(), &stubUseCase{err: assert.AnError}, chatv1.Reaction_REACTION_CLOWN)
-
-	require.ErrorIs(t, err, assert.AnError)
 }

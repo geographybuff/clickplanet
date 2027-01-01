@@ -1,10 +1,9 @@
 httpServer:
   bindAddress: 0.0.0.0:8080
   startupTimeout: 1m
-  adminBindAddress: 127.0.0.1:8081
+  consoleBindAddress: 127.0.0.1:8081
+  adminBindAddress: 0.0.0.0:8083
   internalBindAddress: 127.0.0.1:8082
-gameMap:
-  maxIndex: 262119
 
 database:
   host: postgres
@@ -17,32 +16,34 @@ database:
   pool:
     maxOpenConns: 4
 
+redis:
+  address: redis:6379
+  password: env://REDIS_PASSWORD
+
 tilesStorage:
   flushInterval: 1s
 
 ledger:
   retention: 72h
 
-chargeStorage:
-  flushInterval: 1s
-
 ledgerStorage:
   flushInterval: 1s
   maxTakes: 4000000
 
-rateLimiter:
-  perSecond: 0.2
-  burst: 60
-  scopeMultiplier: 10
-  guestScopeMultiplier: 1
-  linkedMultiplier: 2
-  newAccountClicks: 10
+# The rows before a map reset, moved to R2 when the operator asks (ArchiveLedger). Same bucket and key as the support
+# files, under planet/ledger-archive/, which media.clickplanet.lol does not serve: the files name accounts.
+ledgerArchive:
+  enabled: true
+  bucket:
+    endpoint: https://76f6f3883c3a531ae90d1dc4b96bf810.r2.cloudflarestorage.com
+    region: auto
+    name: clickplanet-media
+    accessKeyId: 918067992c114dc8f4fcea4aa7ac7921
+    secretAccessKey: env://MEDIA_BUCKET_SECRET
 
-toll:
-  steps:
-    - {share: 0.10, slowdown: 1.5}
-    - {share: 0.20, slowdown: 2.5}
-    - {share: 0.30, slowdown: 4}
+heldTilesLimiter:
+  perSecond: 1
+  burst: 2
 
 vpnBlocklist:
   enabled: true
@@ -63,14 +64,11 @@ antiBot:
     pool:
       maxOpenConns: 2
 
-  shadowBan:
-    enforce: true
-    banDurations: [24h, 168h, 26280h]
-    reflagInterval: 5m
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
 
   jury:
-    minSuspects: 2
-    suspicionWindow: 10m
     trackWindow: 15m
     sweepInterval: 1m
 
@@ -79,174 +77,55 @@ antiBot:
     retention: 72h
 
   retaker:
-    enabled: true
-    detector:
-      reactionWindow: 5s
-      minReactions: 20
-      maxSpread: 300ms
-      maxMedian: 250ms
-      minTiles: 15
-      roamMedian: 600ms
-      certainTiles: 30
-      trackWindow: 15m
-      sweepInterval: 1m
+    trackWindow: 15m
+    sweepInterval: 1m
 
   sequencer:
-    enabled: true
-    detector:
-      minSteps: 40
-      minShare: 0.75
-      certainSteps: 200
-      certainShare: 0.95
-      trackWindow: 15m
-      sweepInterval: 1m
+    trackWindow: 15m
+    sweepInterval: 1m
 
   metronome:
-    enabled: true
-    detector:
-      maxGap: 7s
-      maxSpread: 400ms
-      minClicks: 120
-      certainFor: 30m
-      certainClicks: 900
-      shape:
-        maxGap: 10s
-        clicks: 500
-        certainClicks: 1000
-      stamina:
-        slice: 10m
-        clicks: 40
-        window: 6h
-        minBusy: 5h30m
-      trackWindow: 15m
-      sweepInterval: 1m
+    stamina:
+      slice: 10m
+    trackWindow: 15m
+    sweepInterval: 1m
 
   defender:
-    enabled: true
-    detector:
-      retakeWindow: 2m
-      minClicks: 40
-      minShare: 0.6
-      certainClicks: 200
-      trackWindow: 10m
-      sweepInterval: 1m
+    trackWindow: 10m
+    sweepInterval: 1m
 
   catcher:
-    enabled: true
-    detector:
-      minCatches: 5
-      maxMedian: 3s
-      certainMedian: 1500ms
-      trackWindow: 1h
-      sweepInterval: 1m
+    trackWindow: 1h
+    sweepInterval: 1m
 
   cohort:
-    enabled: true
-    detector:
-      startWindow: 5s
-      minClicks: 20
-      minFlagShare: 0.9
-      rateRatio: 1.5
-      lengthRatio: 1.2
-      quietAfter: 1m
-      minMembers: 2
-      v4Bits: 24
-      v6Bits: 44
-      certainCohorts: 3
-      certainMembers: 6
-      chainWindow: 30m
-      trackWindow: 30m
-      sweepInterval: 1m
+    v4Bits: 24
+    v6Bits: 44
+    trackWindow: 30m
+    sweepInterval: 1m
 
   scraper:
-    enabled: true
-    detector:
-      minMaps: 5
-      certainMaps: 15
-      trackWindow: 15m
-      sweepInterval: 1m
+    trackWindow: 15m
+    sweepInterval: 1m
 
   churner:
-    enabled: true
-    detector:
-      window: 1h
-      v6:
-        minAccounts: 4
-        certainAccounts: 6
-      v4:
-        minAccounts: 10
-        certainAccounts: 20
-      relay:
-        handoff: 90s
-        maxLife: 5m
-        minClicks: 20
-        minFlagShare: 0.9
-        v4Bits: 24
-        v6Bits: 32
-        minLinks: 3
-        certainLinks: 6
-      sweepInterval: 1m
+    relay:
+      v4Bits: 24
+      v6Bits: 32
+    sweepInterval: 1m
 
-bonus:
-  minInterval: 4m
-  maxInterval: 8m
+  hopper:
+    trackWindow: 15m
+    sweepInterval: 1m
 
-  missRetry: 2m
+  rotator:
+    slot: 5m
+    sweepInterval: 1m
 
-  kinds:
-    refill: 5
-    spread_clicks: 3
-    enclose_clicks: 2
-    bomb: 1
-    shields: 3
-
-  offerTTL: 15s
-
-  spread:
-    clicks: 8
-    maxPerBox: 4
-
-  bomb:
-    rings: 4
-
-  enclose:
-    maxTiles: 25
-    held: 3
-    maxPerBox: 3
-
-  shield:
-    held: 30
-    minPerBox: 5
-    maxPerBox: 20
-    perTile: 10
-
-  activeWithin: 2m
-
-  forgetAfter: 5m
-
-  maxChargesPerHour: 12
-
-  sweepInterval: 1s
-
-  quiz:
-    enabled: true
-
-    minInterval: 4m
-    maxInterval: 8m
-
-    missRetry: 2m
-
-    offerTTL: 25s
-
-    answerWindow: 8s
-
-    leaderBias: 1
-
-    maxChargesPerHour: 12
+# The game's rules are the rule set postgres keeps (planet.rule_sets), edited on the backoffice.
 
 auth:
   enabled: true
-  enforce: true
   secret: env://SESSION_SECRET
   ttl: 1h
   rateLimiter:
@@ -270,6 +149,9 @@ auth:
     schema: auth
     pool:
       maxOpenConns: 2
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
   signIn:
     enabled: true
     redirectUrl: https://clickplanet.lol/auth/callback
@@ -279,6 +161,18 @@ auth:
   discord:
     clientId: "1549822806420885616"
     clientSecret: env://DISCORD_CLIENT_SECRET
+    # Every Discord sign-in also joins the game's Discord server, which the alerts module keeps.
+    joinServer: true
+  # The origin comes from ADMIN_ORIGIN, through docker-compose.yaml.
+  # Claude, as a custom connector: it signs in here once, and the operator lets it in on the admin page's /connect.
+  # The issuer comes from API_DOMAIN, through docker-compose.yaml; Claude's callbacks are the default redirects.
+  connector:
+    enabled: true
+  admin:
+    redirectUrl: https://backoffice.clickplanet.lol/auth/callback
+    google:
+      clientId: 865499711308-b1uvtdjiikb9perlhb0t9plm44e2bgh4.apps.googleusercontent.com
+      clientSecret: env://ADMIN_GOOGLE_CLIENT_SECRET
   email:
     enabled: true
     delivery: cloudflare
@@ -289,6 +183,9 @@ auth:
       apiToken: env://CLOUDFLARE_EMAIL_TOKEN
   prune:
     idleFor: 2160h
+    interval: 1h
+  deletion:
+    grace: 720h
     interval: 1h
 
 chat:
@@ -302,13 +199,24 @@ chat:
     schema: chat
     pool:
       maxOpenConns: 2
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
   storage:
     historySize: 200
+    # How long a message is shown and keeps its sender's address. The message itself is never deleted.
     retention: 720h
   rateLimiter:
     perSecond: 0.33
     burst: 5
   blockedIPs: []
+
+# The game's lines in the chat: it hears the bombs, the podiums, the flags' missions and the rest, and asks the chat
+# to show each. See apps/backend/docs/announcements.md.
+announcements:
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
 
 player:
   database:
@@ -321,13 +229,14 @@ player:
     schema: player
     pool:
       maxOpenConns: 4
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
   tagSalt: env://CHAT_TAG_SALT
+  # The renames an operator made (ListRenames).
+  renameRetention: 2160h
 
-seasons:
-  list:
-    - number: 0
-      endsAt: 2026-10-31T23:00:00Z
-      finale: 2h
+progression:
   database:
     host: postgres
     password: env://POSTGRES_PASSWORD
@@ -335,6 +244,568 @@ seasons:
     user: clickplanet
     dbName: clickplanet
     sslMode: disable
-    schema: seasons
+    schema: progression
+    pool:
+      maxOpenConns: 4
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+
+# What each account was shown of the guides and notices, on every browser. A page reads it at load and marks it as
+# it shows each one; the loss recap's mark every 5 minutes a page is visible.
+guides:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: guides
     pool:
       maxOpenConns: 2
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+
+scoring:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: scoring
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+
+gamemaster:
+  dailyCutoff: 21h
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: gamemaster
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  # Each ended season's replay, built once. Same bucket and key as the support files, under gamemaster/season-replays/,
+  # which media.clickplanet.lol does not serve: the backend streams it.
+  replays:
+    enabled: true
+    bucket:
+      endpoint: https://76f6f3883c3a531ae90d1dc4b96bf810.r2.cloudflarestorage.com
+      region: auto
+      name: clickplanet-media
+      accessKeyId: 918067992c114dc8f4fcea4aa7ac7921
+      secretAccessKey: env://MEDIA_BUCKET_SECRET
+
+# The boxes each caller is offered. Their rules are the rule sets postgres keeps (boxes.rule_sets), edited on the
+# backoffice.
+boxes:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: boxes
+    # Its rule sets and each box caught, a few hundred an hour.
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  offers:
+    forgetAfter: 5m
+    sweepInterval: 1s
+
+# What a box, a right answer and a sign-in grant. Their rules are the rule sets postgres keeps (bonuses.rule_sets),
+# edited on the backoffice.
+bonuses:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: bonuses
+    # Its rule sets alone: each statement takes the one connection, and a save's transaction holds it alone.
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+
+# The quizzes. Their rules are the rule sets postgres keeps (quizzes.rule_sets), edited on the backoffice.
+quizzes:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: quizzes
+    # Its rule sets and each answer counted, about a thousand a day.
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  offers:
+    forgetAfter: 5m
+    sweepInterval: 1s
+
+# The coins each account earns by playing. What the game pays in them is the rule sets postgres keeps
+# (coins.rule_sets), edited on the backoffice.
+coins:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: coins
+    # Its rule sets and each mission done paid, a few thousand a day.
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+
+missions:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: missions
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+
+# Each flag's mission of the day, worth season points: it hears the gamemaster's days, and asks scoring the season's
+# table and planet the map.
+flagMissions:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: flagmissions
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+
+# The calls to the model that judges for the flags and the chat, and the record of each call
+# (apps/backend/docs/arbitration.md). The flags sent and the reports support tells (docs/moderation.md) are judged by
+# it. Without an OPENAI_API_KEY secret it sends nothing: every flag and every report waits for the operator.
+arbitration:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: arbitration
+    # A row per decision, a few dozen a day.
+    pool:
+      maxOpenConns: 1
+  provider: openai
+  openai:
+    apiKey: env://OPENAI_API_KEY
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  defaults: {model: gpt-6-luna, effort: medium, maxTokens: 4000, timeout: 1m, retries: 1, callsPerHour: 6}
+  tasks:
+    antibot.cheating_report: {model: gpt-6-luna, effort: medium, maxTokens: 1500, timeout: 1m, retries: 0, callsPerHour: 2}
+    flags.submission:
+      model: gpt-6-luna
+      effort: medium
+      maxTokens: 4000
+      timeout: 45s
+      retries: 1
+      callsPerHour: 0
+    chat.report:
+      model: gpt-6-luna
+      effort: medium
+      maxTokens: 4000
+      timeout: 1m
+      retries: 1
+      # A report flood cannot spend more: the rest is left open for the operator.
+      callsPerHour: 6
+
+# The catalog of flags: the ones the game ships with are in the code, the ones opened since in this schema. Each
+# flag opened or closed is told to planet, which keeps what it heard in its own schema, and to the pages on its stream.
+flags:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: flags
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  # The pictures of the flags opened since: uploaded private under flags/uploads/, drawn again under flags/pictures/,
+  # which media.clickplanet.lol serves (deploy/vps/README.md, "Sold flags' pictures"). Same bucket and key as the
+  # support files.
+  pictures:
+    enabled: true
+    publicBaseURL: https://media.clickplanet.lol
+    bucket:
+      endpoint: https://76f6f3883c3a531ae90d1dc4b96bf810.r2.cloudflarestorage.com
+      region: auto
+      name: clickplanet-media
+      accessKeyId: 918067992c114dc8f4fcea4aa7ac7921
+      secretAccessKey: env://MEDIA_BUCKET_SECRET
+
+# Shekel top-ups use standard Checkout. Retain the Managed Payments prices for existing direct orders.
+# Both Stripe secrets must be GitHub secrets. See deploy/vps/README.md, "The shop".
+shop:
+  wallet:
+    enabled: true
+    liveMode: true
+    localPayments: true
+    taxCode: txcd_10000000
+  cosmetics:
+    enabled: true
+    liveMode: true
+    offers:
+      - productID: nameplate.solar
+        priceID: price_1UlwJkLHEylmuTbawy3iW7aN
+        amount: 299
+        currency: eur
+        items:
+          - {itemID: nameplate.solar, slot: frame}
+      - productID: nameplate.aurora
+        priceID: price_1UlwJlLHEylmuTbaLY51q6xM
+        amount: 299
+        currency: eur
+        items:
+          - {itemID: nameplate.aurora, slot: frame}
+      - productID: nameplate.tidal
+        priceID: price_1UlwJmLHEylmuTbafw3Nebt3
+        amount: 299
+        currency: eur
+        items:
+          - {itemID: nameplate.tidal, slot: frame}
+      - productID: pack.pl
+        priceID: price_1UlysfLHEylmuTba5iEf291l
+        amount: 500
+        currency: eur
+        country: pl
+        items:
+          - {itemID: frame.pl, slot: frame}
+          - {itemID: emotes.pl, slot: emote_pack}
+          - {itemID: effect.pl, slot: effect}
+      - productID: pack.pw
+        priceID: price_1UlysgLHEylmuTba6tSVmdl8
+        amount: 500
+        currency: eur
+        country: pw
+        items:
+          - {itemID: frame.pw, slot: frame}
+          - {itemID: emotes.pw, slot: emote_pack}
+          - {itemID: effect.pw, slot: effect}
+      - productID: pack.void
+        walletOnly: true
+        amount: 500 # Reference amount for the cosmetic catalog. The wallet charges 125 Shekels.
+        currency: eur
+        items:
+          - {itemID: frame.void, slot: frame}
+          - {itemID: emotes.void, slot: emote_pack}
+          - {itemID: effect.void, slot: effect}
+      - productID: frame.orbit
+        priceID: price_1UlwJoLHEylmuTbaAYibJ0Cr
+        amount: 299
+        currency: eur
+        items:
+          - {itemID: frame.orbit, slot: frame}
+      - productID: emotes.rivals
+        priceID: price_1UlwJqLHEylmuTba8Fl6josf
+        amount: 199
+        currency: eur
+        items:
+          - {itemID: emotes.rivals, slot: emote_pack}
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: shop
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  stripe:
+    secretKey: env://STRIPE_SECRET_KEY
+    webhookSecret: env://STRIPE_WEBHOOK_SECRET
+    returnURL: https://clickplanet.lol/play
+    plans:
+      week: {priceId: price_1UfNUYLHEylmuTbaiJs2fSwB, amount: 400, currency: eur}
+      month: {priceId: price_1UfNUZLHEylmuTbaf3Z0QASO, amount: 1000, currency: eur}
+      year: {priceId: price_1UfNUaLHEylmuTba8MZfjsvG, amount: 6000, currency: eur}
+    # Black Friday 2026: half off every plan's first payment. The coupon is limited to the flags' products and redeemable
+    # until the sale's end; past it the plans sell at full price again, with no deploy.
+    sale:
+      coupon: BLACKFRIDAY2026
+      percentOff: 50
+      from: "2026-11-26T17:15:00Z"
+      until: "2026-11-30T22:59:00Z"
+
+support:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: support
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  retention: 2160h
+  rateLimiter:
+    perSecond: 0.0167
+    burst: 3
+  attachments:
+    enabled: true
+    maxPerNote: 10
+    maxBytes: 52428800
+    maxStoredBytes: 9663676416
+    bucket:
+      endpoint: https://76f6f3883c3a531ae90d1dc4b96bf810.r2.cloudflarestorage.com
+      region: auto
+      name: clickplanet-media
+      accessKeyId: 918067992c114dc8f4fcea4aa7ac7921
+      secretAccessKey: env://MEDIA_BUCKET_SECRET
+  email:
+    delivery: cloudflare
+    from: support@clickplanet.lol
+    fromName: ClickPlanet
+    cloudflare:
+      accountId: 76f6f3883c3a531ae90d1dc4b96bf810
+      apiToken: env://CLOUDFLARE_EMAIL_TOKEN
+  # The mailroom Worker's (apps/mailroom), which posts the players' replies to /mailroom/replies.
+  mailroom:
+    secret: env://MAILROOM_SECRET
+
+# Who each clip names: `clips fetch` makes a run's cast, `clips schedule` keeps who each post names.
+clips:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: clips
+    # One since the snapshots moved to publishing (2026-11-10), so the sum below max_connections did not grow.
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  # The videos the operator posts by hand: the backoffice's Videos page. Same bucket and key as the support files,
+  # under clips/videos/.
+  videos:
+    enabled: true
+    maxBytes: 524288000
+    bucket:
+      endpoint: https://76f6f3883c3a531ae90d1dc4b96bf810.r2.cloudflarestorage.com
+      region: auto
+      name: clickplanet-media
+      accessKeyId: 918067992c114dc8f4fcea4aa7ac7921
+      secretAccessKey: env://MEDIA_BUCKET_SECRET
+  # The judge of which names the game's posts may show (docs/clip-appearances.md). Empty, as long as no
+  # OPENAI_API_KEY secret is set: then it sends nothing, and no cast names anyone.
+  judge:
+    provider: openai
+    openai:
+      apiKey: env://OPENAI_API_KEY
+
+# The game's Discord server: a player's link, its flag's role, and the pings. A player joins it by signing in with
+# Discord (auth.discord.joinServer). See deploy/vps/README.md, "Discord pings".
+alerts:
+  enabled: true
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: alerts
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  # The bot of auth.discord's application.
+  discord:
+    botToken: env://DISCORD_BOT_TOKEN
+    guildId: "1310907949106860032"
+    alertsChannelId: "1566864909709607044"
+    battlesChannelId: "1566864959739011324"
+    # The staff's private channel, told of each flag that waits on a person (an appeal, or a paid flag the judge left
+    # unsure). The owner made it (the bot may not); empty, nobody is told.
+    staffChannelId: "1575835114892431450"
+  # The attack alerts sent to the browsers that subscribed, beside the Discord pings (docs/web-push.md). The VAPID key
+  # is the Actions secret PUSH_VAPID_PRIVATE_KEY (deploy/vps/README.md, "Web push"); a new key unsubscribes every
+  # browser. An env:// that names no secret refuses the boot.
+  push:
+    enabled: true
+    vapidPrivateKey: env://PUSH_VAPID_PRIVATE_KEY
+
+# The squad that flags the swastikas players paint on the map, at Warn in the log and in
+# vandalsquad.v1.AdminService/ListGraffiti. It reverts and bans nobody. See apps/backend/docs/vandalsquad.md.
+vandalSquad:
+  enabled: true
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: vandalsquad
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+
+# Short matches played in memory over a province, and their results. The practice (the testers' plane match) is on:
+# see apps/backend/docs/minigames.md.
+minigames:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: minigames
+    pool:
+      maxOpenConns: 2
+  practice:
+    enabled: true
+    board: earth-2
+    province: 173
+    startDelay: 5s
+
+clashes:
+  enabled: true
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: clashes
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+
+# A battle's teaser: each rule set's cards, over the backgrounds the operator uploads on the backoffice's Promo page.
+# Same bucket and key as the support files, under promo/backgrounds/; Cloudflare serves that prefix alone on
+# media.clickplanet.lol. See deploy/vps/README.md, "Battle teasers". And the marketing mails, which send themselves
+# from news@ every 10 minutes (apps/backend/docs/promo-mails.md).
+promo:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: promo
+    pool:
+      maxOpenConns: 2
+  # Player's facts of an account's departure.
+  redis:
+    address: redis:6379
+    password: env://REDIS_PASSWORD
+  backgrounds:
+    enabled: true
+    maxBytes: 2097152
+    publicBaseURL: https://media.clickplanet.lol
+    bucket:
+      endpoint: https://76f6f3883c3a531ae90d1dc4b96bf810.r2.cloudflarestorage.com
+      region: auto
+      name: clickplanet-media
+      accessKeyId: 918067992c114dc8f4fcea4aa7ac7921
+      secretAccessKey: env://MEDIA_BUCKET_SECRET
+  # From news@, so a mail marked as spam weighs less on the sign-in codes, with the codes' token. A reply goes to
+  # support@, whose stray mail the mailroom forwards to the operator; mail sent to news@ itself is routed to the
+  # mailroom too. Both set up in Cloudflare on 2026-12-01 (docs/emails.md).
+  emails:
+    delivery: cloudflare
+    from: news@clickplanet.lol
+    fromName: ClickPlanet
+    replyTo: support@clickplanet.lol
+    oneClickURL: https://api.clickplanet.lol/promo/unsubscribe
+    cloudflare:
+      accountId: 76f6f3883c3a531ae90d1dc4b96bf810
+      apiToken: env://CLOUDFLARE_EMAIL_TOKEN
+
+# The game's posts on its own TikTok and YouTube, through Zernio: how many each platform takes in a day, when each post
+# goes out, the posts already there, and a snapshot a day of their numbers, in the publishing schema
+# (apps/backend/docs/publishing.md). The repository's ZERNIO_API_KEY, rendered here by the deploy; empty while it is
+# not set, and then every call is refused.
+publishing:
+  zernio:
+    apiKey: env://ZERNIO_API_KEY
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: clickplanet
+    sslMode: disable
+    schema: publishing
+    # One: a snapshot a day, in one transaction, and the backoffice's reads of it.
+    pool:
+      maxOpenConns: 1
+
+# The connector's MCP endpoint, on the admin listener: every admin method is a tool. The url comes from API_DOMAIN,
+# through docker-compose.yaml.
+mcp:
+  enabled: true

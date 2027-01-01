@@ -3,11 +3,13 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { BanPlayerRequest, BanPlayerResponse, FindPlayersRequest, FindPlayersResponse, GetReplayRequest, GetReplayResponse, GrantChargesRequest, GrantChargesResponse, InspectPlayerRequest, InspectPlayerResponse, PaintRandomTilesRequest, PaintRandomTilesResponse, ReassignCountryRequest, ReassignCountryResponse, RevertPlayerRequest, RevertPlayerResponse, TopPlayersRequest, TopPlayersResponse, UnbanPlayerRequest, UnbanPlayerResponse } from "./admin_pb.js";
-import { MethodKind } from "@bufbuild/protobuf";
+import { ArchiveLedgerRequest, ArchiveLedgerResponse, FindPlayersRequest, FindPlayersResponse, GetReplayRequest, GetReplayResponse, GetRevertsRequest, GetRevertsResponse, GetRulesRequest, GetRulesResponse, GrantChargesRequest, GrantChargesResponse, ReleaseAllegianceRequest, ReleaseAllegianceResponse, RevertPlayerRequest, RevertPlayerResponse, SaveRuleSetRequest, SaveRuleSetResponse, SwitchBoardRequest, SwitchBoardResponse, TopPlayersRequest, TopPlayersResponse } from "./admin_pb.js";
+import { MethodIdempotency, MethodKind } from "@bufbuild/protobuf";
+import { GetLedgerRequest, GetLedgerResponse } from "./ledger_pb.js";
+import { GetTerritoriesRequest, GetTerritoriesResponse } from "./internal_pb.js";
 
 /**
- * Unauthenticated: serve only on the loopback admin listener, never the public router.
+ * No authentication of its own: served on the console listener, and on the admin listener behind its gate. Never the public router.
  *
  * @generated from service planet.v1.AdminService
  */
@@ -15,15 +17,11 @@ export const AdminService = {
   typeName: "planet.v1.AdminService",
   methods: {
     /**
-     * @generated from rpc planet.v1.AdminService.ReassignCountry
-     */
-    reassignCountry: {
-      name: "ReassignCountry",
-      I: ReassignCountryRequest,
-      O: ReassignCountryResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
+     * Who took tiles for a flag, on one country's ground or the whole map, within the ledger's last 72 hours: one row
+     * per account on a scope, latest take first, with any running ban. A scope is an address over IPv4 and its /64 over
+     * IPv6. The scope and the account_id are what RevertPlayer and antibot's BanPlayer, UnbanPlayer and InspectPlayer
+     * take.
+     *
      * @generated from rpc planet.v1.AdminService.FindPlayers
      */
     findPlayers: {
@@ -31,8 +29,12 @@ export const AdminService = {
       I: FindPlayersRequest,
       O: FindPlayersResponse,
       kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
     },
     /**
+     * Who takes the most tiles, every flag and the whole map, within the ledger's last 72 hours: most takes first, then
+     * most tiles held. Many takes and few tiles held is a player painting and being painted over, a bot's usual shape.
+     *
      * @generated from rpc planet.v1.AdminService.TopPlayers
      */
     topPlayers: {
@@ -40,26 +42,18 @@ export const AdminService = {
       I: TopPlayersRequest,
       O: TopPlayersResponse,
       kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
     },
     /**
-     * @generated from rpc planet.v1.AdminService.BanPlayer
-     */
-    banPlayer: {
-      name: "BanPlayer",
-      I: BanPlayerRequest,
-      O: BanPlayerResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc planet.v1.AdminService.UnbanPlayer
-     */
-    unbanPlayer: {
-      name: "UnbanPlayer",
-      I: UnbanPlayerRequest,
-      O: UnbanPlayerResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
+     * Asks a revert of one player, and answers at once with its revert_id: the server keeps the ask, then runs it in the
+     * background, one revert at a time, and only while the world's map plays. GetReverts says when it ends and what it
+     * gave back, a minute or more later: a revert reads the season's whole ledger. A revert gives each tile of the map in
+     * play back to what it would show had the caller never played, when it still shows what the caller's takes made of
+     * it: its owner, and the shields the caller struck on it. Then it forgets the caller's takes, so every history shows
+     * none of them. An account reaches every take since the last reset, from every scope and on every board (a take a
+     * switch of board carried over too); a scope reaches the ledger's last 72 hours, since older takes keep no address.
+     * Run again, it gives back nothing more.
+     *
      * @generated from rpc planet.v1.AdminService.RevertPlayer
      */
     revertPlayer: {
@@ -69,24 +63,22 @@ export const AdminService = {
       kind: MethodKind.Unary,
     },
     /**
-     * @generated from rpc planet.v1.AdminService.PaintRandomTiles
+     * The reverts asked of one player, the newest first, 20 at most: who asked, when, whether it was a dry run, where
+     * it stands, and what it counted and gave back. Read it again until the revert RevertPlayer answered ends.
+     *
+     * @generated from rpc planet.v1.AdminService.GetReverts
      */
-    paintRandomTiles: {
-      name: "PaintRandomTiles",
-      I: PaintRandomTilesRequest,
-      O: PaintRandomTilesResponse,
+    getReverts: {
+      name: "GetReverts",
+      I: GetRevertsRequest,
+      O: GetRevertsResponse,
       kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
     },
     /**
-     * @generated from rpc planet.v1.AdminService.InspectPlayer
-     */
-    inspectPlayer: {
-      name: "InspectPlayer",
-      I: InspectPlayerRequest,
-      O: InspectPlayerResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
+     * Gives one account bonus charges, as a caught box would, each kind up to what a hand holds of it under the rules in
+     * force, and none of a kind they turn off. before and after say what fit. The player sees them at once on the page.
+     *
      * @generated from rpc planet.v1.AdminService.GrantCharges
      */
     grantCharges: {
@@ -96,12 +88,117 @@ export const AdminService = {
       kind: MethodKind.Unary,
     },
     /**
+     * The world's map as it was at since, and every act on it until until, for the clip generator; the acts on an arena's
+     * map are left out. Megabytes for a day, so the connector does not offer it.
+     *
      * @generated from rpc planet.v1.AdminService.GetReplay
      */
     getReplay: {
       name: "GetReplay",
       I: GetReplayRequest,
       O: GetReplayResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * @generated from rpc planet.v1.AdminService.StreamReplay
+     */
+    streamReplay: {
+      name: "StreamReplay",
+      I: GetReplayRequest,
+      O: GetReplayResponse,
+      kind: MethodKind.ServerStreaming,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Lifts the account's hour of wait, so its next change of flag goes at once. A lock of the rules in force still holds.
+     *
+     * @generated from rpc planet.v1.AdminService.ReleaseAllegiance
+     */
+    releaseAllegiance: {
+      name: "ReleaseAllegiance",
+      I: ReleaseAllegianceRequest,
+      O: ReleaseAllegianceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Every change the live stream showed in a window of at most 72 hours, from postgres, and who made it, a page at a
+     * time.
+     *
+     * @generated from rpc planet.v1.AdminService.GetLedger
+     */
+    getLedger: {
+      name: "GetLedger",
+      I: GetLedgerRequest,
+      O: GetLedgerResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * InternalService/GetTerritories, for the admin page: the tiles each country holds now.
+     *
+     * @generated from rpc planet.v1.AdminService.GetTerritories
+     */
+    getTerritories: {
+      name: "GetTerritories",
+      I: GetTerritoriesRequest,
+      O: GetTerritoriesResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Every rule set postgres keeps, and the one the game plays now. SaveRuleSet changes one.
+     *
+     * @generated from rpc planet.v1.AdminService.GetRules
+     */
+    getRules: {
+      name: "GetRules",
+      I: GetRulesRequest,
+      O: GetRulesResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Makes a set, or replaces its values. A save of the set that plays now takes over at once.
+     *
+     * @generated from rpc planet.v1.AdminService.SaveRuleSet
+     */
+    saveRuleSet: {
+      name: "SaveRuleSet",
+      I: SaveRuleSetRequest,
+      O: SaveRuleSetResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Moves the world's map onto another board, its land carried over, once: each tile of the new board takes the flag
+     * and holder of the old tile it comes from, each old tile's shields are split across its new tiles, each mine moves
+     * to the new tile nearest it, live viruses end and fortify locks are settled again. Then every page reloads onto the
+     * new board. No take: nobody gains tiles, XP or a mission's progress. Refused while an arena is open, for a board
+     * this build does not carry or has no carry-over to, and for the board the map plays already. Run it with dry_run
+     * first: it answers the same counts and changes nothing.
+     *
+     * @generated from rpc planet.v1.AdminService.SwitchBoard
+     */
+    switchBoard: {
+      name: "SwitchBoard",
+      I: SwitchBoardRequest,
+      O: SwitchBoardResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Moves the ledger's rows before a map reset to R2, a gzipped file of JSON lines at a time, each file's rows then
+     * deleted from postgres. It answers at once: the server does it in the background, a file a few seconds, and goes on
+     * after a restart. No revert reaches a row before the last reset, so none of them changes again. Call it only once
+     * the gamemaster kept the replay and the totals of every season before that reset: neither is built again from
+     * rows that left. A history or totals asked from before the reset are refused from then on. Run it with dry_run
+     * first: it answers the same counts and changes nothing.
+     *
+     * @generated from rpc planet.v1.AdminService.ArchiveLedger
+     */
+    archiveLedger: {
+      name: "ArchiveLedger",
+      I: ArchiveLedgerRequest,
+      O: ArchiveLedgerResponse,
       kind: MethodKind.Unary,
     },
   }

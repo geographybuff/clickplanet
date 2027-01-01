@@ -1,187 +1,265 @@
 # The tile map's geometry
 
-`coordinates-<hash>.bin` says where every tile is and `borders-<hash>.bin` says whose ground it sits
-on. Both are shared by the two apps exactly as [`/proto`](../proto) is. Neither app may keep its own
-generator or its own copy of the numbers; each carries a **generated copy**, because each is built
-from its own directory as its Docker build context and so cannot read anything at the repo root at
-build time:
+A map's geometry is a **board**: a set of immutable files in `boards/<name>/` that every app reads its tiles from. See
+[Boards](../docs/boards.md) for how the game plays several.
 
-| app | copy | refreshed by |
-| --- | --- | --- |
-| frontend | `apps/frontend/static/<blob>`, fetched at runtime | `npm run map` |
-| backend | `apps/backend/generated/map/<blob>`, embedded | `make map` |
+| board | lattice | tiles | apart | plays |
+| --- | --- | --- | --- | --- |
+| `earth-1` | three's, `cols` 301 | 260,503 | 25.9 km | history only (the world before `earth-2`) |
+| `earth-2` | warped and rotated, `cols` 590 | 1,004,682 | 13.1 km | the world |
+| `siege-1` | warped and rotated, `cols` 97 | 27,259 | 79.4 km | Capital Siege's arena |
 
-All three copies of each blob are committed and byte-identical, so git stores the bytes once.
+A board's files: the manifest (`board-<hash>.json`, which names the others), the runs (which lattice points are
+tiles), the borders (whose ground each tile is on), the capitals, the bridges, the terrain, and for `earth-2` and
+`siege-1` the provinces. Formats are [below](#format).
 
-The files are **content-addressed** — the name carries the first 8 hex of its sha256 — which is what
-makes a stale copy visible by eye rather than by symptom.
+## How the apps share it
 
-## One question, one answer
+- **There is no coordinates file.** Every app rebuilds every tile's position from the lattice and the runs, to the bit,
+  and checks it against the manifest's `positionsHash` (see [Tile
+  positions](../apps/frontend/docs/tile-positions.md)). The 5.2 MB coordinates file it replaced slowed the globe's
+  first view by more than two seconds.
+- **No app keeps its own generator or its own numbers.** Each carries a committed, byte-identical copy of the boards
+  it reads, as each carries `/proto`, because each app builds from its own directory as its Docker build context and
+  cannot read the repo root:
 
-**A tile exists exactly where a country does.** `apps/frontend/scripts/map/ground.mjs` is the one
-oracle: `groundOf(lon, lat)` answers a country code or `SEA`, from Natural Earth 1:50m, and
-`npm run map:generate` writes both blobs from that one answer. So "is this sea or land" and "which
-country is this" cannot disagree, and **a tile in no country cannot be built**.
+  | app | copy | refreshed by |
+  | --- | --- | --- |
+  | frontend | `apps/frontend/static/boards/<name>/`, and every manifest in `src/app/viewer/boardsAsset.ts` | `npm run map` |
+  | backend | `apps/backend/generated/map/boards/<name>/`, embedded | `make map` |
+  | backoffice | `apps/backoffice/src/gen/map/<name>/`, the manifest, the runs and the capitals | `npm run map` |
 
-That used to be two questions asked of two datasets — a greyscale land mask decided which lattice
-vertices became tiles, and Natural Earth decided which country each tile was in. They disagreed
-about 6,000 of the 906,012 lattice vertices, all of them on coasts and islands, which is exactly
-where anyone looks: 2,093 tiles floating on open water with no border drawn round them, 3,729 islands
-drawn in the globe's texture with nothing to click, and the Antarctic ice shelves missing whole.
+- **A file's name carries the first 8 hex of its sha256**, so a stale copy shows by eye, not by symptom. The manifest
+  names the others, so its own hash changes whenever any of them does.
+- **The backend refuses a board whose positions do not hash to the manifest's, or whose file holds another tile
+  count**, and so refuses to boot on the board the map plays. Drift here silently moves every player's territory, so it
+  is worth a crash. Every board an app carries needs a row in planet's `boards` under the same hash, shipped by the
+  migration that ships the board.
+- **Tile id = position index + 1.** Positions are 0-indexed; wire ids are 1-based, and 0 is never a tile.
+- **The tests' board, `fixture-1`, is not in `/map`**: a coarse earth at `cols` 31 that `npm run map:fixture` writes
+  into each app's test data alone.
 
-Three things follow from having one oracle, and they are worth knowing before changing it:
+## One oracle
 
-- **The Natural Earth tag is pinned** (`NATURAL_EARTH_TAG` in `scripts/map/naturalEarth.mjs`,
-  `v5.1.2`). These files decide where every tile is, so two runs a year apart have to produce the
-  same map. Moving the pin renumbers every tile; see below.
-- **The ice shelves are ground, and they are Antarctica.**
-  `ne_50m_antarctic_ice_shelves_polys` is a file of its own and is inside no country polygon, so
-  before this Ross and Ronne were tileless holes in a continent the texture paints solid white.
-  They are 2,633 tiles, which is about a tenth of `aq`.
-- **The globe's texture follows, it does not decide.** A 4096×2048 photo blends a one-tile island
-  into open water, so it can never be an authority. `npm run earth` cuts it *from* the tile field
-  instead — see below — and `npm run map:audit` reports what is left but enforces nothing about it.
+**A tile exists exactly where a country does.** `groundOf(lon, lat)` in `apps/frontend/scripts/map/ground.mjs` answers
+a country code or `SEA` from Natural Earth 1:50m, and `npm run map:generate` writes the runs and the borders from that
+one answer. So "is this land" and "which country is this" cannot disagree, and a tile in no country cannot be built.
+Two datasets (a land mask and Natural Earth) used to answer the two questions, and disagreed on about 6,000 coastal
+points: tiles floating on open water with no border, and islands with nothing to click.
 
-```bash
-cd apps/frontend && npm run map:generate   # both blobs, from the oracle
-cd apps/frontend && npm run map:audit      # the three sources against each other
-```
+- **The Natural Earth tag is pinned** (`NATURAL_EARTH_TAG`, `v5.1.2`): two runs a year apart must give the same board.
+  Moving the pin renumbers every tile.
+- **The ice shelves are ground, and they are Antarctica.** Natural Earth keeps them in a file of their own, inside no
+  country, so they were holes in the continent.
+- **A cell that is mostly lake is water** (`mostlyLake`: more than half of 19 points over the cell). The cell, not the
+  point, because a lake is often narrower than a cell, and a point that falls in a reservoir would cut a cell of water
+  out of the land. `DRY` lists the lakes that stay land: salt pans that fill a few years a century, drained reservoirs,
+  the steppe's shallow salt lakes.
+- **Every country has at least one tile: its seat** (`scripts/map/seats.mjs`, one list per board). A country smaller
+  than a cell, or an island nation whose islands all fall between points, would have no ground: no tile to take and no
+  place for a first visit's camera to open on.
+  - A country on a continent takes its neighbour's point nearest it, on the coast or inland as the country is.
+  - An island country is **one** tile, on its capital's island. Never a tile per island: the Seychelles spread over
+    1,200 km.
+  - On a coarse lattice two islands can share a nearest point: `beside` names the seat that keeps it.
+  - The generator refuses a seat for a country with ground of its own, an island seat on a country's ground, and two
+    seats on one point.
+- **Every fault between the tiles and the oracle is zero, and `npm run map:audit` fails on any one.** They are not a
+  budget that creeps: the runs and the borders come from one call, so a fault is a broken generator. The audit also
+  fails on a flag the game ships with that has no ground.
+- **Two tiles are the same landmass when they touch on the lattice and carry the same country.** A distance threshold
+  was used first: the spacing varies about 25% across a face, so one radius reached past the neighbours and joined two
+  islands across a strait.
+- **About 250 tiles have no neighbour at all** (one-tile islands). Anything that reads adjacency must handle an empty
+  set of neighbours.
 
-**Every fault between the tile set and the oracle is zero, and the audit fails on any one of them.**
-They are not a budget that creeps: both blobs are cut from one `groundOf` call, so a tile on open sea
-or a tile in no country is not a map that drifted, it is a generator that broke.
+## Capitals and bridges
+
+The [arena](../apps/backend/docs/arenas.md#seeds), [reach](../apps/backend/docs/reach.md) and
+[Void](../apps/backend/docs/void.md#what-the-front-can-reach) use these files. Tiles are named by their wire id.
+
+- **Capitals are picked by rule, with no hand-kept list** (`scripts/map/capitals.mjs`, from Natural Earth's populated
+  places): the country's main capital (not the alternate one), else a territory's or a claimed capital, else its
+  biggest place; the country's own place before one of a land it absorbs. The capital is the country's tile nearest
+  the city.
+- **Bridges are of three kinds** (`scripts/map/bridges.mjs`), each landing on a coast tile, and on a capital only when
+  its land has no other coast:
+  - **Stepping stones, generated**: two pieces of land get a bridge between their nearest coast tiles when no third
+    piece is nearer to both. So every piece is joined, a strait is crossed where it is narrowest, and an island chain
+    island by island.
+  - **Sea lanes, placed by hand** (`LANES_BY_BOARD`), for the crossings the stones do not make (the oceans, the Tasman,
+    Gibraltar). Each end is a point snapped to the nearest coast tile within 150 km (as many spacings on a coarser
+    board), or the generator stops. The points are pinned:
+    moving one moves a bridge.
+  - **Second ways, generated after both**: while one bridge alone holds some land to the rest, the shortest other
+    crossing is added, normally landing at least 250 km from the first on one shore. This gives each island group
+    two ways in.
+- **Both ends must touch a common body of water.** Flooding adjacent water points identifies the lakes and ocean.
+  A coast tile can face several of them. When the separation rule picks a different lake, the generator keeps
+  the two land masses and replaces the crossing with the nearest local alternative, using a distinct landing
+  on each side that has room. Doing this after the search preserves unrelated island chains. A misplaced
+  hand-pinned lane fails generation. The archived `earth-1` board retains its original bridges for replays.
+  Only the listed crossings grant reach. Sharing the same ocean alone grants none.
+- **The audit fails** on a country with ground and no capital, a capital off its ground, bridges that differ from a
+  fresh run, and land no bridge reaches. The backend refuses to boot on a capital off its ground.
 
 ## Regenerating renumbers every tile
 
-A tile id is an index into the coordinates blob, so a regeneration moves every id after the first
-tile added or removed — including on a server that is already holding players' territory. **The ids
-are the only thing that moves.** A tile's position does not, so a tile that exists in both blobs can
-be followed from one to the next, and `npm run map:generate -- --remap <path.up.sql>` writes the
-postgres migration that does it:
+A tile id is a rank among the tiles in the board's walk, so adding or removing one tile moves every id after it. **Prefer a new board**: a new tile set ships as a new board with its own row in
+planet's `boards`, and the old board stays for history (see [Boards](../docs/boards.md)). A board regenerated in place
+needs the remap below.
 
-```bash
-cd apps/frontend
-npm run map:generate -- --remap ../backend/internal/planet/internal/migrations/<ts>_remap_tiles.up.sql
-```
+**Regenerating a board unchanged writes it byte for byte**, border lines and names included. That is the test of any
+change to the generator that should change nothing.
 
-It writes the `.down.sql` beside it. The mapping is **monotonic** — both blobs are the same lattice
-in the same generation order, filtered by what each calls land — so it run-length encodes to a few
-thousand rows instead of a quarter of a million. `apps/backend/internal/planet/internal/migrations
-/migrations_test.go` runs it against a real postgres, both ways.
+The checklist, which the generator prints (`<board>` is the board's name; none means `earth-1`):
 
-What the migration cannot give back: a take on a tile the new map does not have is deleted, because
-leaving it would let a revert write to an id that now means other ground.
+1. `cd apps/frontend && npm run map:generate -- <board>`: the runs, the borders and the capitals. In place, on a board
+   players hold, add `--remap ../backend/internal/planet/internal/migrations/<ts>_remap_tiles.up.sql` on the **first**
+   run (see below).
+2. `npm run bridges -- <board>` and `npm run terrain -- <board>`: both rewrite the manifest. A board written the first
+   time has neither until these run, and `npm run map` copies it nowhere until its manifest names every file.
+3. `npm run provinces -- <board>`, for a board with provinces: the provinces and their names.
+4. `npm run borderLines -- <board>` and `npm run landmassNames -- <board>`: the page's own files.
+5. `npm run map` (frontend), `cd apps/backend && make map`, `cd apps/backoffice && npm run map`. Commit every copy.
+6. `npm run map:audit -- <board>`: every fault must read zero.
+7. Run Claude Code's translate skill (`.claude/skills/translate`) for the landmass and province names.
 
-**The remap is computed against the blob currently in `/map`**, so run it with `--remap` on the
-first run. A second run over its own output would write an identity migration.
+### The remap
 
-**The rest of the checklist**, which the generator prints:
+`--remap <path.up.sql>` writes the postgres migration, and its `.down.sql`, that follows every tile across. **A tile's
+position does not move, only its id**, so a tile in both tile sets can be followed.
 
-```bash
-cd apps/backend && make map          # copy both blobs, then commit all three copies of each
-cd apps/frontend && npm run borderLines   # traced from both blobs, stale until it is run
-cd apps/frontend && npm run earth         # the globe's texture, cut from the new tile field
-cd apps/frontend && npm run map:audit     # every fault should read zero
-```
-
-`gameMap.maxIndex` follows the tile count, in `apps/backend/cmd/api/example.yaml` and
-`deploy/vps/backend.yaml`; the backend refuses to start on a blob that disagrees with it.
+- **The mapping is monotonic** (both sets are the same lattice in the same walk order), so it run-length encodes to a
+  few thousand rows. `migrations_test.go` runs it against a real postgres, both ways.
+- **A tile's row is copied whole**, not column by column, so every column goes with it, including ones a later
+  migration adds.
+- **A landmass id moves too**: it is a row of the borders file. The migration follows each old landmass to the new one
+  its tiles are on, for the landmass a fortify in the ledger names. A split landmass goes to the piece that holds most
+  of it. No lock moves: a lock is a province's, and the boot settles a new cut's provinces again.
+- **A take on a tile the new map does not have is deleted**: kept, a revert would write to an id that now means other
+  ground.
+- **The remap is computed against the board in `/map`**, so pass `--remap` on the first run. A second run over its own
+  output writes an identity migration.
 
 ## Format
 
-Little-endian, mirrored by [`coordinatesBinary.ts`](../apps/frontend/src/app/viewer/coordinatesBinary.ts)
-and [`coordinates.go`](../apps/backend/internal/planet/internal/clicks/embedded_geodesic_map/coordinates.go):
+Little-endian throughout. Every array of 4-byte values is aligned to 4 bytes: the browser's typed arrays throw on a
+misaligned view, and the globe then does not load at all.
+
+**The manifest**, `board-<hash>.json`, typed in [`board.ts`](../packages/globe/src/domain/board.ts):
+
+```json
+{
+  "name": "earth-1",
+  "body": "earth",
+  "lattice": {"cols": 301, "warp": null, "corners": null, "order": "three"},
+  "tiles": 260503,
+  "spacing": 0.004063093462255102,
+  "positionsHash": 1068665823,
+  "files": {"runs": "runs-<hash>.bin", "borders": "…", "capitals": "…", "bridges": "…"}
+}
+```
+
+- `lattice`: `cols` steps along each icosahedron edge. A warped board's `warp` is `{"a", "b", "c"}` and its `corners`
+  the 36 float64s of three's corners turned by the rotation; `order` is `three` or `canonical`, and every reader
+  refuses another.
+- `spacing`: the median arc between two touching tiles, in radians.
+- `positionsHash`: FNV-1a over the tiles' positions as float32 words, x, y, z per tile in tile order.
+
+**The runs**, `runs-<hash>.bin`: ranges of canonical ids, ascending.
 
 ```
-"CPCO" | uint32 version | uint32 tile count N | N*3 f32 positions | N*2 f32 uvs
+"CPRN" | uint32 version (1) | uint32 count | count × (uint64 first, uint64 last)
 ```
 
-The 12-byte header keeps the float sections 4-byte aligned so the browser can take zero-copy views.
-The uvs are dead weight — neither shader reads them any more — and dropping them would take ~2 MB
-off a 5 MB download, but it touches the encoder, both decoders, the generator and the tests.
-
-**Positions are 0-indexed by array position; wire tile ids are 1-based.** Tile id = array index + 1.
-That is what `clicks.Board` (`tile > 0 && tile <= maxIndex`), `inmemory_tile_storage`
-(slot 0 unused) and the frontend's GPU picking (`integerToColor(i + 1)`) all agree on.
-
-The borders blob, written by the same command and read by `borderField.ts` and `clicks.Borders`:
+**The borders**, `borders-<hash>.bin`:
 
 ```
 uint32 header length | JSON {"tiles": N, "codes": [...]} | N uint16 landmass | 0-2 pad | frames | totals
 ```
 
-Landmass 0 is no country; `codes[k]` is landmass `k`'s ISO code, so one country has many landmasses.
-Nothing reaches slot 0 now that every tile has a country, but the format keeps it.
+`codes[k]` is landmass `k`'s ISO code, so one country has many landmasses; landmass 0 is no country. **The header and
+the landmass table are both padded to 4 bytes**: an odd tile count left the next table on a 2-byte boundary, and the
+globe did not load. Every map until then had an even count, so it only appeared when one did not.
 
-**The header and the landmass table are both padded to 4 bytes.** The second pad is not decoration:
-an odd tile count leaves the table on a 2-byte boundary, and the browser's `new Float32Array(buffer,
-at, …)` then throws and the globe does not load at all. Every map until 262,119 tiles happened to
-have an even count, so it only appeared when one did not.
-
-**Two tiles are the same landmass when they touch on the lattice and carry the same country.** That
-was a distance threshold until it was the exact adjacency, and the threshold is the kind the
-backend's own geography notes warn against: the spacing varies about 25% between a face's middle and
-its corners, so one radius reaches past the neighbours in places and joined two islands across a
-strait into one landmass — a flag painted over the water between them.
-
-The frontend draws a black outline along the tile boundary between two countries, and keeps the
-geometry for it in a blob of its own — `apps/frontend/static/borderLines-<hash>.bin`, written by
-`npm run borderLines`. It is derived from both blobs here and from nothing else, so **regenerate it
-after these**; it stays out of `/map` because the backend has no use for it. See
-[`apps/frontend/CLAUDE.md`](../apps/frontend/CLAUDE.md), "The countries' outlines".
-
-## The grid is a regular honeycomb
-
-The tiles are the land vertices of `THREE.IcosahedronGeometry(1, 300)`, deduplicated by position.
-That makes them a geodesic sphere's vertices, so **every interior vertex has exactly 6 neighbours**
-and the 12 icosahedron corners have 5 — which is what lets the backend compute adjacency exactly
-rather than by searching. See [apps/backend/CLAUDE.md](../apps/backend/CLAUDE.md), "Map geography".
-
-| | |
-| --- | --- |
-| detail | 300, so `cols = 301` |
-| full sphere | `10 * 301² + 2` = 906,012 vertices |
-| land tiles | 262,119, which is `gameMap.maxIndex` |
-| landmasses | 658, across 205 countries |
-| spacing | ~25 km, ~563 km² per tile |
-
-`detail` is not recorded in the generator's output. It was recovered from this file and then
-checked: scaling each tile's barycentric coordinates within its icosahedron face by `cols` lands on
-integers with a worst error of 1e-5 — float32's own precision — at `cols = 301`, and gives errors
-around 0.49, i.e. noise, at every other `cols` in 280..330. The backend re-runs that check on every
-boot and refuses to start if it fails.
-
-## The texture follows too
-
-`npm run earth` is the third generator, and it is the frontend's alone — the backend has no texture,
-so nothing of it comes to `/map`. It reads the coordinates blob, rasterises each tile's cell onto an
-equirectangular image, and moves the satellite mosaic's coastline onto it:
+**The terrain**, `terrain-<hash>.bin`:
 
 ```
-out = photo + (cover - opinion) * (landColour - seaColour)
+"CPTR" | uint32 version (1) | uint32 points | runs to the end
 ```
 
-`cover` is the tile field at full resolution — a pixel is land when its nearest lattice vertex is a
-tile — so a one-tile island or lake is corrected all the way, and
-`opinion` is what the photo's own colour already says — so the correction is **zero wherever the two
-already agree**, which is most of the globe. The two colours are the photo's own local averages over
-the land and over the water, so nothing is repainted in a palette somebody chose. It took the land
-the photo draws as water from 8,599 lattice vertices to 2,053, and the water it draws as land to 13.
+One kind per lattice point in canonical order, as runs: a byte with the kind in the high four bits and the length less
+one in the low four; a run of 16 or more sets the low four to 15 and carries its length less 16 after it as a varint
+(seven bits a byte, low first). Kinds 0-7 are land, 8-10 the sea one to three steps from land, 11 the open sea. See
+[The terrain](../apps/frontend/docs/terrain.md).
 
-`static/earth/earth-source.jpg` is the mosaic, kept in the repo and **not deployed**;
-`static/earth/earth-<hash>.jpg` is what the globe loads.
+**The border lines**, the frontend's own file (see [The countries'
+outlines](../apps/frontend/docs/country-outlines.md)):
 
-## What is left
+```
+"CPBL" | uint32 version (3) | uint32 runs | uint32 corners
+       | runs × uint32 corners in the run | runs × 2 uint16 landmasses either side, the sea 0
+       | runs × 3 int16 first corner | for each corner after its run's first: 3 zigzag varints, x y z less the corner before
+```
 
-- **225 tiles have no neighbours at all** — single-tile islands. Anything reading adjacency has to
-  have an answer for an empty neighbour set. This is not a fault: an island a tile wide is an island
-  a tile wide, and there are more of them now because the small ones finally have tiles.
-- **2,053 land vertices are still drawn as water, and 13 water vertices as land.** What is left is
-  where the photo gives the correction nothing to work with — land and water the same colour under
-  cloud or on an ice shelf — and where the audit's own "does this pixel look blue" is stricter than
-  an eye is. `npm run map:audit` is where those numbers live.
+A corner is where the ground's cells meet, its unit direction × 32767 rounded. Zigzag is `(d << 1) ^ (d >> 31)`.
 
-The antimeridian fault this file used to record — "the row carries about a quarter of the tiles it
-should" — was measured at a 36-tile deficit and is gone: the audit reads 1.000 tiles per land vertex
-within a degree of the dateline, the same as everywhere else. Its cause was the old land mask, not
-the lattice; the uvs are the equirectangular projection of their own positions to within 0.001°.
+**The province lines**, the frontend's own file:
+
+```
+"CPPL" | uint32 version (1) | uint32 outline | uint32 provinces | uint32 the outline's pieces | uint32 spans
+       | uint32 lines' bytes | the lines, a "CPBL" version 3 blob whose sides are two provinces
+       | spans × 2 uint16 provinces either side | spans × varint pieces
+```
+
+`outline` and `provinces` are the 8 hex of the two files' names, as numbers: the file pairs with those two alone. A
+span is the pieces of the country lines in a row with the same two provinces on either side.
+
+### Provinces
+
+**`provinces-<hash>.bin`**, written by `npm run provinces -- <board>` for a board whose definition has a
+`provinceFloor`. How the provinces are cut and named: [Provinces](../docs/provinces.md).
+
+```
+"CPPV" | uint32 version (1) | uint32 tiles | uint32 provinces, none included | uint32 borders
+       | provinces × 5 float32 frame | provinces × uint32 tiles | provinces × uint16 landmass | tiles × uint16 province
+```
+
+Province 0 is none. `borders` is the 8 hex of the borders file's name the provinces were cut on, as a number: its
+landmass ids are the ones the provinces name, and a reader refuses another.
+
+### The carry-over
+
+**`/map/carries/carry-<from>-<to>-<hash>.bin`** names, for each tile of a new board, the tile of an old one it comes
+from: what the world's switch of board reads once (see [Boards](../docs/boards.md)). `npm run map:carry -- earth-1
+earth-2` writes it from the two boards' runs alone; `make map` copies it to the backend, its one reader.
+
+```
+"CPCA" | uint32 version (1) | uint32 from's positionsHash | uint32 to's positionsHash | uint32 from's tiles |
+uint32 to's tiles | to's tiles × varint
+```
+
+Each varint is a tile's parent less the parent of the tile before it, zigzagged. A parent is a 1-based tile id of the
+old board, or 0 for none. The backend refuses a file whose boards are not the ones it carries.
+
+**A new tile's parent is the old tile whose cell holds its position**: the tile a click there would have taken. Where
+that cell is sea, it is the nearest old land neighbour within 0.6 of the old spacing; otherwise none, so a new coast
+or island starts blank.
+
+## The lattice
+
+Every board is cut from one lattice: an icosahedron's 20 faces, each a triangular grid. A point is `(face, i, j)`.
+
+- **Every point has exactly 6 neighbours, and the 12 icosahedron corners have 5**, so the backend takes adjacency
+  straight from the lattice rather than by searching.
+- **A point's canonical id does not depend on which face reaches it**: the 12 corners, then the points inside each of
+  the 30 edges, then each face's inside, row by row (`canonicalId` in
+  [`lattice.ts`](../packages/globe/src/domain/lattice.ts)). The runs are ranges of canonical ids.
+- **`earth-1`'s tile ids are ranks in three.js's walk of the lattice**, because those are the ids its ledger holds.
+  The other boards' ids are ranks in canonical order.
+- **A warped board's points are warped so every cell covers about as much ground**, then turned so the twelve
+  five-neighbour corners are at sea (see [Boards](../docs/boards.md#the-geometry)).
+- **Nothing builds three.js's geometry any more**: every reader walks `lattice.ts`'s arithmetic (the backoffice and the
+  backend in their own copy), and `scripts/map/lattice.test.mjs` checks it against three's, to the bit. Latitude is
+  `asin(y)` and longitude `atan2(z, −x)` everywhere in the map scripts.

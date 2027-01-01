@@ -1,34 +1,35 @@
-import {MySeason, Standing, StandingsBackend} from "../../backends/standings.ts"
-import {NameColor, PlayerLine} from "../../backends/player.ts"
-import {Countries} from "../../domain/countries.ts"
+import {Boards, MySeason, Standing} from "../../backends/standings.ts"
 import {boardWith} from "../../domain/standings.ts"
+import {t, translator} from "../../i18n/page.ts"
 import {authorStyle} from "../chat/authorStyle.ts"
 import CountryFlag from "../components/CountryFlag.tsx"
-import RankCoin from "../components/RankCoin.tsx"
-import TitleBadge from "../titles/TitleBadge.tsx"
-import {ListenForClicks} from "../viewer/acceptedClicks.ts"
+import RankCoin from "@clickplanet/ui/RankCoin.tsx"
+import WornTitle from "../badges/WornTitle.tsx"
+import {lineOf, nameOf, paintOf} from "../nameplates/nameplate.ts"
+import {useNameplate} from "../nameplates/nameplatesStore.ts"
+import {usePlayerCard} from "../players/playerCardStore.ts"
+import {ListenForClicks} from "../clicks/acceptedClicks.ts"
 import {Caller, useMySeason} from "./useMySeason.ts"
 import {useStandings} from "./useStandings.ts"
 import YourSeason from "./YourSeason.tsx"
 import "./Standings.css"
 
 export type PlayerStandingsProps = {
-    backend: StandingsBackend
+    backend: Boards
     countryCode: string
     label: string
     caller: Caller
     listenForClicks: ListenForClicks
     onSignIn?: () => void
-    onOpenPlayer?: (player: PlayerLine) => void
 }
 
 export default function PlayerStandings(props: PlayerStandingsProps) {
     const standings = useStandings(props.backend, props.countryCode)
     const mine = useMySeason(props.backend, props.caller, props.listenForClicks, props.countryCode)
-    const name = props.caller.username
+    const {accountId} = props.caller
     const own = ownLine(props.caller, mine)
     const board = standings && boardWith(standings, own)
-    const listedRank = board?.listed.find((standing) => standing.name === name)?.rank
+    const listedRank = board?.listed.find((standing) => standing.accountId === accountId)?.rank
 
     return <>
         <YourSeason mine={withRank(mine, own && listedRank)}
@@ -37,27 +38,20 @@ export default function PlayerStandings(props: PlayerStandingsProps) {
                     onSignIn={props.onSignIn}/>
         {board && <StandingsTable label={props.label}
                                   standings={board.listed}
-                                  name={name}
-                                  own={board.below}
-                                  onOpenPlayer={props.onOpenPlayer}/>}
+                                  accountId={accountId}
+                                  own={board.below}/>}
     </>
 }
 
 function ownLine(caller: Caller, mine: MySeason | undefined): Standing | undefined {
-    if (caller.username === undefined || mine?.countryCode === undefined || mine.rank === undefined) return undefined
+    if (caller.accountId === undefined || caller.username === undefined) return undefined
+    if (mine?.countryCode === undefined || mine.rank === undefined) return undefined
 
-    return {
-        rank: mine.rank,
-        name: caller.username,
-        color: caller.color ?? NameColor.UNSPECIFIED,
-        countryCode: mine.countryCode,
-        tiles: mine.tiles,
-        wornTitle: mine.wornTitle,
-    }
+    return {rank: mine.rank, accountId: caller.accountId, countryCode: mine.countryCode, tiles: mine.tiles}
 }
 
 function rankedAmong(countryCode: string): string {
-    return countryCode === "" ? "Players" : Countries.get(countryCode)?.name ?? countryCode
+    return countryCode === "" ? t("standings.players") : translator().country(countryCode)
 }
 
 function withRank(mine: MySeason | undefined, rank: number | undefined): MySeason | undefined {
@@ -67,32 +61,30 @@ function withRank(mine: MySeason | undefined, rank: number | undefined): MySeaso
 type StandingsTableProps = {
     label: string
     standings: readonly Standing[]
-    name?: string
+    accountId?: string
     own?: Standing
-    onOpenPlayer?: (player: PlayerLine) => void
 }
 
-function StandingsTable({label, standings, name, own, onOpenPlayer}: StandingsTableProps) {
-    if (standings.length === 0 && !own) return <p className="standings-empty">Nobody yet.</p>
+function StandingsTable({label, standings, accountId, own}: StandingsTableProps) {
+    if (standings.length === 0 && !own) return <p className="standings-empty">{t("standings.nobodyYet")}</p>
 
     return <table className="leaderboard-table standings-table" aria-label={label}>
         <thead>
         <tr>
-            <th className="leaderboard-table-head leaderboard-table-rank" scope="col">#</th>
-            <th className="leaderboard-table-head" scope="col">Player</th>
-            <th className="leaderboard-table-head leaderboard-table-number" scope="col">Tiles</th>
+            <th className="leaderboard-table-head leaderboard-table-rank" scope="col">{t("standings.rankColumn")}</th>
+            <th className="leaderboard-table-head" scope="col">{t("standings.player")}</th>
+            <th className="leaderboard-table-head leaderboard-table-number" scope="col">{t("standings.tiles")}</th>
         </tr>
         </thead>
         <tbody>
-        {standings.map((standing) => <StandingRow key={standing.name}
+        {standings.map((standing) => <StandingRow key={standing.accountId}
                                                   standing={standing}
-                                                  you={name !== undefined && standing.name === name}
-                                                  onOpenPlayer={onOpenPlayer}/>)}
+                                                  you={standing.accountId === accountId}/>)}
         {own && <>
             <tr className="standings-gap" aria-hidden="true">
                 <td colSpan={3}/>
             </tr>
-            <StandingRow standing={own} you onOpenPlayer={onOpenPlayer}/>
+            <StandingRow standing={own} you/>
         </>}
         </tbody>
     </table>
@@ -101,47 +93,39 @@ function StandingsTable({label, standings, name, own, onOpenPlayer}: StandingsTa
 type StandingRowProps = {
     standing: Standing
     you: boolean
-    onOpenPlayer?: (player: PlayerLine) => void
 }
 
-function StandingRow({standing, you, onOpenPlayer}: StandingRowProps) {
-    const country = Countries.get(standing.countryCode)
-    const style = authorStyle({color: standing.color, guest: false})
+function StandingRow({standing, you}: StandingRowProps) {
+    const flagged = standing.countryCode !== ""
+    const countryName = translator().country(standing.countryCode)
+    const nameplate = useNameplate(standing.accountId)
+    const style = authorStyle(paintOf(nameplate))
+    const name = nameOf(nameplate)
+    const player = lineOf(standing.accountId, standing.countryCode, nameplate)
+    const openPlayer = usePlayerCard((card) => card.open)
 
     return <tr className={you ? "leaderboard-entry leaderboard-entry-player" : "leaderboard-entry"}
                aria-current={you ? "true" : undefined}>
         <td className="leaderboard-entry-index"><RankCoin rank={standing.rank} you={you}/></td>
         <td className="standings-player">
             <span className="standings-who">
-                {country && <span className="standings-flag" role="img" aria-label={country.name} title={country.name}>
-                    <CountryFlag code={country.code}/>
+                {flagged && <span className="standings-flag" role="img" aria-label={countryName} title={countryName}>
+                    <CountryFlag code={standing.countryCode}/>
                 </span>}
-                {onOpenPlayer
+                {player
                     ? <button type="button"
                               className="standings-name player-name-button"
                               style={style}
-                              title={standing.name}
-                              onClick={() => onOpenPlayer(playerOf(standing))}>
-                        {standing.name}
+                              title={name}
+                              onClick={() => openPlayer(player)}>
+                        {name}
                     </button>
-                    : <span className="standings-name" style={style} title={standing.name}>
-                        {standing.name}
+                    : <span className="standings-name" style={style} title={name}>
+                        {name}
                     </span>}
-                <TitleBadge title={standing.wornTitle} size={18}/>
+                <WornTitle accountId={standing.accountId} size={22}/>
             </span>
         </td>
-        <td className="leaderboard-table-number">{standing.tiles}</td>
+        <td className="leaderboard-table-number">{translator().number(standing.tiles)}</td>
     </tr>
-}
-
-function playerOf(standing: Standing): PlayerLine {
-    return {
-        name: standing.name,
-        countryCode: standing.countryCode,
-        guest: false,
-        admin: false,
-        color: standing.color,
-        streak: 0,
-        wornTitle: standing.wornTitle,
-    }
 }

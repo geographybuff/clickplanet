@@ -1,0 +1,16 @@
+[
+  {"name": "Quirpon Island", "landmass": 152, "was": "Newfoundland 2"},
+  {"name": "Grosse Île", "landmass": 155, "was": "Quebec 2"},
+  {"name": "Magdalen Islands", "landmass": 157, "was": "Quebec 3"},
+  {"name": "West Manitoulin", "landmass": 204, "was": "Ontario"},
+  {"name": "Vansittart Island", "landmass": 205, "was": "Nagjuttuuq"},
+  {"name": "Jens Munk Island", "landmass": 196, "was": "Kapuiviit"},
+  {"name": "Big Island", "landmass": 179, "was": "Qikiqtarjuaq"},
+  {"name": "South Spicer Island", "landmass": 194, "was": "Arctic Archipelago"},
+  {"name": "Miscou Island", "landmass": 161, "was": "Lamèque Island"},
+  {"name": "Drummond Island", "landmass": 206, "was": "Drummond Township"},
+  {"name": "Graham Island, Nunavut", "landmass": 569, "was": "Graham Island 2"},
+  {"name": "Jenny Lind Island", "landmass": 216, "was": "Qikiqtaryuaq"},
+  {"name": "Melbourne Island", "landmass": 217, "was": "Qikiqtaryuaq 2"},
+  {"name": "Gateshead Island", "landmass": 213, "was": "Umingmalik"}
+]

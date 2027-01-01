@@ -1,0 +1,166 @@
+syntax = "proto3";
+
+package arbitration.v1;
+
+import "arbitration/v1/decision.proto";
+import "google/protobuf/timestamp.proto";
+
+service AdminService {
+  // Lists every task with recorded decisions, totals and spend in US dollars.
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Lists a task's decisions newest first, optionally for one subject or only those marked wrong. Pass next_cursor to continue.
+  rpc ListDecisions(ListDecisionsRequest) returns (ListDecisionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Reads a decision with its request, picture metadata, answer, cost and any mark.
+  rpc GetDecision(GetDecisionRequest) returns (GetDecisionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Reads a picture by its zero-based position in the decision's content.
+  rpc GetDecisionPicture(GetDecisionPictureRequest) returns (GetDecisionPictureResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Permanently erases the content and answer, retaining the decision's facts.
+  rpc EraseDecision(EraseDecisionRequest) returns (EraseDecisionResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Marks a decision wrong once. Its owner may undo the action even when learn is false. The first mark is final.
+  rpc MarkDecisionWrong(MarkDecisionWrongRequest) returns (MarkDecisionWrongResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message ListTasksRequest {}
+
+message ListTasksResponse {
+  repeated TaskStats tasks = 1;
+}
+
+message TaskStats {
+  string task_name = 1;
+  uint64 decisions = 2;
+  uint64 marked_wrong = 3;
+  google.protobuf.Timestamp last_decision_at = 4;
+  double dollars = 5;
+}
+
+message MarkDecisionWrongRequest {
+  string decision_id = 1;
+  // Why the decision was wrong.
+  string note = 2;
+  // Count this mistake as feedback for future prompt work.
+  bool learn = 3;
+}
+
+message MarkDecisionWrongResponse {
+  DecisionFacts facts = 1;
+}
+
+message WrongMark {
+  string note = 1;
+  bool learn = 2;
+  google.protobuf.Timestamp marked_at = 3;
+}
+
+enum Origin {
+  ORIGIN_UNSPECIFIED = 0;
+  // Recorded at the decision: exactly what was sent and answered.
+  ORIGIN_LIVE = 1;
+  // Recorded later from what the game module kept: never what was sent.
+  ORIGIN_BACKFILLED = 2;
+}
+
+message DecisionFacts {
+  WrongMark mark = 16;
+  string excerpt = 17;
+  string decision_id = 1;
+  string task_name = 2;
+  string subject = 3;
+  Origin origin = 4;
+  // Empty for a backfilled decision.
+  string model = 5;
+  // Empty for a backfilled decision.
+  string effort = 6;
+  // Empty for a backfilled decision.
+  string stop_reason = 7;
+  uint64 input_tokens = 8;
+  uint64 cache_write_tokens = 9;
+  uint64 cache_read_tokens = 10;
+  uint64 output_tokens = 11;
+  // In US dollars, at the prices of the model when the decision was made.
+  double dollars = 12;
+  google.protobuf.Timestamp asked_at = 13;
+  google.protobuf.Timestamp answered_at = 14;
+  // Set when the content was erased.
+  google.protobuf.Timestamp erased_at = 15;
+}
+
+message ListDecisionsRequest {
+  bool marked_wrong_only = 3;
+  string cursor = 4;
+  uint32 limit = 5;
+  string task_name = 1;
+  string subject = 2;
+}
+
+message ListDecisionsResponse {
+  string next_cursor = 2;
+  repeated DecisionFacts decisions = 1;
+}
+
+message GetDecisionRequest {
+  string decision_id = 1;
+}
+
+message GetDecisionResponse {
+  DecisionFacts facts = 1;
+  // The system blocks, in order. None for a backfilled decision.
+  repeated Instruction instructions = 2;
+  // The user's message, a picture shown by its type, size and hash. Empty once erased.
+  repeated ShownBlock content = 3;
+  string answer_schema = 4;
+  uint32 max_tokens = 5;
+  // The API's whole answer as JSON for a live decision; what the game module kept, as JSON, for a backfilled one. Empty once
+  // erased.
+  string answer = 6;
+}
+
+message ShownBlock {
+  oneof kind {
+    string text = 1;
+    PictureShown picture = 2;
+    PictureLink picture_link = 3;
+  }
+}
+
+message PictureShown {
+  string media_type = 1;
+  uint64 size = 2;
+  // The SHA-256 of the bytes, in hex.
+  string sha256 = 3;
+}
+
+message GetDecisionPictureRequest {
+  string decision_id = 1;
+  // The block's place in the content, from 0.
+  uint32 position = 2;
+}
+
+message GetDecisionPictureResponse {
+  Picture picture = 1;
+}
+
+message EraseDecisionRequest {
+  string decision_id = 1;
+}
+
+message EraseDecisionResponse {
+  DecisionFacts facts = 1;
+}

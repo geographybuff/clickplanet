@@ -1,5 +1,6 @@
 import {describe, expect, it} from "vitest"
 import {
+    accountSentUnder,
     addAnnouncements,
     addMessages,
     CHAT_LOG_LIMIT,
@@ -7,22 +8,20 @@ import {
     GROUP_WINDOW_MS,
     idsSince,
     interleave,
-    nameSentUnder,
     newestAt,
+    quoteOf,
     startsGroup,
     unreadSince,
     unseenAfter,
+    withRemoved,
 } from "./chatLog.ts"
 import type {ChatAnnouncement, ChatMessage} from "../backends/chat.ts"
-import {NameColor} from "../backends/player.ts"
+import {Reaction} from "../gen/grpc/chat/v1/chat_pb.ts"
 
 const message = (id: string, sentAt: number): ChatMessage => ({
     id,
     sentAt,
-    authorName: "Ana",
-    authorAdmin: false,
-    authorColor: NameColor.UNSPECIFIED,
-    authorStreak: 0,
+    authorAccountId: "account-ana",
     countryCode: "fr",
     text: `message ${id}`,
     reactions: [],
@@ -71,10 +70,73 @@ describe("addMessages", () => {
         expect(ids(log)).toEqual(["b", "c"])
     })
 
+    it("merges one live line exactly as a batch, including late arrivals and timestamp ties", () => {
+        const lines = [message("c", 2), message("b", 2), message("z", 10), message("a", 1), message("d", 2), message("z", 10)]
+        const live = lines.reduce<ChatMessage[]>((log, line) => addMessages(log, [line], 3), [])
+        expect(live).toEqual(addMessages([], lines, 3))
+        expect(addMessages(live, [message("late", 1)], 3)).toBe(live)
+        expect(ids(addMessages(live, [message("old", 0)], 2))).toEqual(["d", "z"])
+        expect(addMessages(live, [message("new", 12)], 0)).toEqual([])
+    })
+
     it("caps at 200 by default", () => {
         const many = Array.from({length: CHAT_LOG_LIMIT + 10}, (_, i) => message(`m${i}`, i))
 
         expect(addMessages([], many)).toHaveLength(CHAT_LOG_LIMIT)
+    })
+})
+
+const dancing = {url: "https://static.klipy.com/ii/a/sm.webp", width: 220, height: 124}
+
+describe("a GIF", () => {
+    it("goes into the quote of a reply to it", () => {
+        expect(quoteOf({...message("a", 1), text: "", gif: dancing}).gif).toEqual(dancing)
+    })
+
+    it("is gone from a removed message and from the quote of a reply to it", () => {
+        const gif = {...message("a", 1), text: "", gif: dancing}
+        const reply = {...message("b", 2), replyTo: quoteOf(gif)}
+
+        const kept = withRemoved([gif, reply], "a")
+
+        expect(kept[0].gif).toBeUndefined()
+        expect(kept[1].replyTo?.gif).toBeUndefined()
+    })
+})
+
+describe("withRemoved", () => {
+    it("keeps the message an operator removed in its place, with no text and no reactions", () => {
+        const insult = {...message("a", 1), reactions: [{reaction: Reaction.CLOWN, count: 2, mine: false, reactorAccountIds: []}]}
+        const log = [insult, message("b", 2)]
+
+        const kept = withRemoved(log, "a")
+
+        expect(ids(kept)).toEqual(["a", "b"])
+        expect(kept[0]).toMatchObject({removed: true, text: "", reactions: []})
+        expect(kept[1]).toBe(log[1])
+    })
+
+    it("empties the quote of a reply to it", () => {
+        const removed = message("a", 1)
+        const reply = {...message("b", 2), replyTo: quoteOf(removed)}
+
+        const kept = withRemoved([removed, reply], "a")
+
+        expect(kept[1].replyTo).toMatchObject({messageId: "a", text: "", removed: true})
+    })
+
+    it("empties the quote of a reply whose message the log has dropped already", () => {
+        const reply = {...message("b", 2), replyTo: quoteOf(message("a", 1))}
+
+        expect(withRemoved([reply], "a")[0].replyTo).toMatchObject({text: "", removed: true})
+    })
+
+    it("returns the same array when nothing changes, so React sees no change", () => {
+        const log = addMessages([], [message("a", 1)])
+
+        expect(withRemoved(log, "never-seen")).toBe(log)
+        const removed = withRemoved(log, "a")
+        expect(withRemoved(removed, "a")).toBe(removed)
     })
 })
 
@@ -152,27 +214,33 @@ describe("unseenAfter", () => {
     })
 })
 
-describe("nameSentUnder", () => {
+describe("accountSentUnder", () => {
     const log = [
-        {...message("a", 0), authorName: "guest_91aa3d"},
-        {...message("b", 1_000), authorName: "guest_c0ffee"},
-        {...message("c", 2_000), authorName: "ana_1"},
+        {...message("a", 1), authorAccountId: "account-bo"},
+        {...message("b", 2), authorAccountId: "account-guest"},
+        {...message("c", 3), authorAccountId: "account-own"},
+        {...message("d", 4), authorAccountId: ""},
     ]
 
-    it("answers the name the server gave the latest message this client sent", () => {
-        expect(nameSentUnder(log, new Set(["b"]))).toBe("guest_c0ffee")
-        expect(nameSentUnder(log, new Set(["b", "c"]))).toBe("ana_1")
+    it("is the account of the latest message this client sent", () => {
+        expect(accountSentUnder(log, new Set(["b"]))).toBe("account-guest")
+        expect(accountSentUnder(log, new Set(["b", "c"]))).toBe("account-own")
     })
 
-    it("knows nothing before this client sent anything still in the log", () => {
-        expect(nameSentUnder(log, new Set())).toBeUndefined()
-        expect(nameSentUnder(log, new Set(["gone"]))).toBeUndefined()
+    it("skips a sent message that carries no account", () => {
+        expect(accountSentUnder(log, new Set(["c", "d"]))).toBe("account-own")
+        expect(accountSentUnder(log, new Set(["d"]))).toBeUndefined()
+    })
+
+    it("is unknown until a message was sent, and once it left the log", () => {
+        expect(accountSentUnder(log, new Set())).toBeUndefined()
+        expect(accountSentUnder(log, new Set(["gone"]))).toBeUndefined()
     })
 })
 
 describe("startsGroup", () => {
     const from = (author: string, sentAt: number): ChatMessage =>
-        ({...message("x", sentAt), authorName: author})
+        ({...message("x", sentAt), authorAccountId: author === "" ? "" : `account-${author}`})
 
     it("opens a group on the first message there is", () => {
         expect(startsGroup(undefined, from("Ana", 0))).toBe(true)
@@ -192,11 +260,35 @@ describe("startsGroup", () => {
         expect(startsGroup(ana, bo)).toBe(true)
     })
 
+    it("opens a group when a message carries no account after one that does", () => {
+        expect(startsGroup(from("Ana", 0), from("", 1_000))).toBe(true)
+    })
+
     it("opens a group again after a long enough silence", () => {
         const first = from("Ana", 0)
 
         expect(startsGroup(first, from("Ana", GROUP_WINDOW_MS))).toBe(false)
         expect(startsGroup(first, from("Ana", GROUP_WINDOW_MS + 1))).toBe(true)
+    })
+
+    it("opens a group on a reply, and lets the same author go on under it", () => {
+        const first = from("Ana", 0)
+        const reply = {...from("Ana", 1_000), replyTo: quoteOf(from("Bo", 0))}
+
+        expect(startsGroup(first, reply)).toBe(true)
+        expect(startsGroup(reply, from("Ana", 2_000))).toBe(false)
+    })
+})
+
+describe("quoteOf", () => {
+    it("is who said a message and all of what it said", () => {
+        const said = {...message("m1", 0), authorAccountId: "account-bo", text: "who holds the north"}
+
+        expect(quoteOf(said)).toEqual({
+            messageId: "m1",
+            authorAccountId: "account-bo",
+            text: "who holds the north",
+        })
     })
 })
 

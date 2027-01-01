@@ -1,0 +1,174 @@
+/* The room's panel around ClickPlanet's log, composer and peek, whose look is the shared chat's
+   (packages/ui/src/chat/chat.css). Docked bottom left on a wide screen, a bar at the bottom of a phone that unfolds
+   into a sheet. */
+
+.chat {
+    position: fixed;
+    left: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    width: 320px;
+    max-height: min(420px, 55vh);
+    padding: var(--space-2);
+    box-sizing: border-box;
+    pointer-events: auto;
+}
+
+.chat-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    color: var(--text);
+    background: none;
+    border: 0;
+    font-family: var(--font-display);
+    font-size: var(--display-m);
+    text-shadow: var(--text-drop);
+    text-align: left;
+    cursor: pointer;
+}
+
+/* ClickPlanet's chevron: up on the folded bar, down on the open panel, where the head folds it. */
+.chat-chevron {
+    display: flex;
+    margin-left: auto;
+    color: var(--text-muted);
+    transform: rotate(180deg);
+    transition: transform 0.125s ease;
+}
+
+.chat-open .chat-chevron {
+    transform: none;
+}
+
+.chat-unread {
+    min-width: 20px;
+    padding: 2px 6px 0;
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-pill);
+    background: var(--alert);
+    font-size: var(--text-s);
+    text-align: center;
+}
+
+.chat-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 0;
+    flex: 1 1 auto;
+}
+
+/* The log gives way, never the composer: ClickPlanet's rule. On a wide screen it stops at 260px. */
+.chat-log-shell {
+    max-height: 260px;
+}
+
+/* The owner's Kick, asked once more under the line. */
+.chat-action {
+    padding: 2px 6px;
+    color: var(--text-muted);
+    background: none;
+    border: 0;
+    border-radius: var(--radius-s);
+    font-family: var(--font-text);
+    font-size: var(--text-xs);
+    cursor: pointer;
+}
+
+.chat-action:hover {
+    color: var(--text);
+    background: var(--secondary-light);
+}
+
+.chat-action-danger {
+    color: var(--ink);
+    background: var(--danger);
+    border: var(--outline-thin) solid var(--ink);
+}
+
+.chat-kick {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: var(--space-1) 0 0 7px;
+    font-size: var(--text-s);
+}
+
+/* This page's field and button are its own copies: the composer's sizes on them. */
+.chat-input {
+    height: auto;
+}
+
+.chat-send {
+    height: 44px;
+    padding: 3px 14px 0;
+    font-size: var(--display-s);
+}
+
+.chat-composer-foot {
+    min-height: 16px;
+    padding: 0 var(--space-1);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+}
+
+.chat-notice {
+    padding: 0 var(--space-1);
+}
+
+/* The peek, on a phone: where ClickPlanet puts it, over the globe, clear of what stands at the bottom. That is the
+   folded bar, the room's sheet over it (its height from Room.tsx) or the match's dock beside it (its height from the
+   Hud), whichever ends highest. The result's card leaves it a band over the bar (index.css). */
+.chat-toast {
+    --peek-gap: 10px;
+    position: fixed;
+    left: var(--space-2);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + max(
+        var(--space-2) + 48px + var(--peek-gap),
+        var(--space-2) + 52px + var(--lobby-sheet-height, -100vh) + var(--peek-gap),
+        var(--space-4) + var(--dock-drawn-height, -100vh) + var(--peek-gap)
+    ));
+    z-index: 3;
+}
+
+@media (min-width: 760px) {
+    .chat-lobby {
+        width: var(--lobby-side);
+    }
+
+    .chat-lobby.chat-open {
+        top: calc(var(--space-4) + var(--lobby-link) + var(--space-3));
+        max-height: none;
+    }
+
+    .chat-lobby .chat-log-shell {
+        max-height: none;
+    }
+}
+
+@media (max-width: 759px) {
+    .chat {
+        left: var(--space-2);
+        right: var(--space-2);
+        bottom: var(--space-2);
+        width: auto;
+        padding: var(--space-1) var(--space-2);
+    }
+
+    .chat:not(.chat-open) {
+        right: auto;
+    }
+
+    .chat-open {
+        max-height: 50vh;
+    }
+
+    .chat-log-shell {
+        max-height: none;
+    }
+}

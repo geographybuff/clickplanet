@@ -11,6 +11,8 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpcolls"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpphrases"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpscripts"
 )
 
 const (
@@ -22,8 +24,22 @@ const (
 
 var (
 	ErrInvalidName = errors.New("invalid name")
-	ErrNotLinked   = errors.New("only an account signed in with a provider may choose a username")
+	// Wrapped in ErrInvalidName, and never with the phrase: a player is not told which spelling to try next.
+	ErrBannedName = errors.New("a banned name")
+	ErrNotLinked  = errors.New("only an account signed in with a provider may choose a username")
 )
+
+// The names refused however they are spelled (docs/moderation.md, "Usernames"): a slur or a Nazi reference, anywhere
+// in the name, since a name is one word: "xXHitlerXx" and "H1tl3r88" are refused. Political names stay. Unlike the
+// chat's list, a name alone is listed: a name has no conversation to stand in. Nothing that is a plain word inside
+// other words ("nazi" is in "Nazir"), nor a number alone ("88"): what the list misses, the daily audit renames.
+var DefaultBannedNames = []string{
+	"hitler", "sieg heil", "seig heil", "white power", "gas the jews", "1488",
+	"nigger",
+	"卐", "ϟϟ",
+}
+
+var bannedNames = cpphrases.New(cpphrases.Anywhere, DefaultBannedNames...)
 
 type Name string
 
@@ -43,6 +59,9 @@ func NameOf(value string) (Name, error) {
 	if !oneScript(value) {
 		return "", fmt.Errorf("%w: mixes scripts", ErrInvalidName)
 	}
+	if _, said := bannedNames.Said(value); said {
+		return "", fmt.Errorf("%w: %w", ErrInvalidName, ErrBannedName)
+	}
 
 	name := Name(value)
 	if strings.HasPrefix(name.Folded(), ReservedPrefix) {
@@ -59,6 +78,8 @@ func checkRunes(value string) error {
 		// Before the letter case: Hangul fillers are letters, yet invisible.
 		case unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector):
 			return fmt.Errorf("%w: %q is invisible", ErrInvalidName, r)
+		case cpscripts.Historic(r):
+			return fmt.Errorf("%w: %q is of a historic script", ErrInvalidName, r)
 		case unicode.IsLetter(r), unicode.Is(unicode.Nd, r), r == '_', r == ' ':
 			marks = 0
 		case unicode.In(r, unicode.Mn, unicode.Mc) && (unicode.IsLetter(previous) || unicode.IsMark(previous)) &&
@@ -116,5 +137,9 @@ func scriptOf(r rune) string {
 }
 
 func (n Name) Folded() string {
-	return norm.NFKC.String(cases.Fold().String(norm.NFKD.String(string(n))))
+	return FoldedOf(string(n))
+}
+
+func FoldedOf(value string) string {
+	return norm.NFKC.String(cases.Fold().String(norm.NFKD.String(value)))
 }

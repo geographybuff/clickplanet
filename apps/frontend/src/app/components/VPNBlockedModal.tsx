@@ -1,21 +1,23 @@
 import Modal from "./Modal.tsx";
+import RefusalHead from "./RefusalHead.tsx";
+import {ShieldIcon} from "@clickplanet/ui/icons.tsx";
+import {useRefusedClicks} from "../clicks/refusedClicksStore.ts";
+import {t} from "../../i18n/page.ts";
 import "./VPNBlockedModal.css"
 
-export type VPNBlockedModalProps = {
-    onClose: () => void
-}
+export default function VPNBlockedModal() {
+    const blocked = useRefusedClicks((refused) => refused.vpnBlocked)
+    const dismiss = useRefusedClicks((refused) => refused.dismissVPNBlocked)
+    if (!blocked) return null
 
-export default function VPNBlockedModal(props: VPNBlockedModalProps) {
     return <Modal
-        title="VPN detected"
-        footer={<button type="button" className="button button-action" onClick={props.onClose}>Got it</button>}
-        onClose={props.onClose}>
+        title={t("dialog.vpnTitle")}
+        footer={<button type="button" className="button button-action" onClick={dismiss}>{t("dialog.gotIt")}</button>}
+        onClose={dismiss}>
         <div className="vpn-blocked-text">
-            <h3>You can't paint through a VPN 🛡️</h3>
-            <p>The server turned down your last click: it arrived from a VPN or proxy address,
-                and those don't get to claim tiles.</p>
-            <p>Turn yours off and reload to carry on conquering. You can keep watching the
-                planet either way — everything else still works.</p>
+            <RefusalHead icon={<ShieldIcon size={26}/>}>{t("dialog.vpnHead")}</RefusalHead>
+            <p>{t("dialog.vpnWhy")}</p>
+            <p>{t("dialog.vpnFix")}</p>
         </div>
     </Modal>
 }

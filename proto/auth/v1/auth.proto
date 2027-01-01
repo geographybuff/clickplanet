@@ -25,11 +25,43 @@ service AuthService {
 
   rpc SignOutEverywhere(SignOutEverywhereRequest) returns (SignOutEverywhereResponse);
 
+  // Signs the account out everywhere and hides it from the other players. It is erased after a grace period, unless a
+  // sign-in to it brings it back first.
   rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse);
+
+  // Whether the page may ask the caller if it wants alerts on its phone, and the ask kept as shown when it may: an
+  // account made on an earlier UTC day, never answered, shown at most twice and never twice on one UTC day. An account
+  // whose yes the browser's answer never followed (a yes to the fake door, before any alert was sent, or a prompt
+  // closed) is asked once more, a single time and on a later UTC day: that ask and its answers are kept as a re-ask. The page asks only while alerts.v1.AlertsService/GetPushOffer offers
+  // push. Unauthenticated with no session.
+  rpc AskPush(AskPushRequest) returns (AskPushResponse);
+
+  // The caller's yes or no to the ask it was shown. FailedPrecondition for an account never shown it, or one that
+  // answered already. Unauthenticated with no session.
+  rpc AnswerPush(AnswerPushRequest) returns (AnswerPushResponse);
+
+  // The browser's answer to its own notification prompt, which the page shows after a yes to the ask: granted or
+  // denied. FailedPrecondition for an account whose last answer is not a yes, or that told this answer already.
+  // Unauthenticated with no session.
+  rpc AnswerPermission(AnswerPermissionRequest) returns (AnswerPermissionResponse);
 }
 
 message CreateSessionRequest {
   string attestation_token = 1;
+
+  Landing landing = 2;
+}
+
+// What the browser's first page said. Kept only when the call makes an account.
+message Landing {
+  // The ?s= of the link: "rc" for a player's, "yt" for YouTube.
+  string tag = 1;
+
+  // The host alone, never a path or a query.
+  string referrer = 2;
+
+  // The account that held the name in the player's address the browser came by (player.v1's GetPlayerByName).
+  optional string recruiter_account_id = 3;
 }
 
 message CreateSessionResponse {
@@ -54,6 +86,9 @@ message GetMeResponse {
   AccountKind kind = 2;
 
   repeated Provider providers = 3;
+
+  // The account holds a verified email address, where the operator answers its notes.
+  bool has_email = 4;
 }
 
 enum Provider {
@@ -61,6 +96,9 @@ enum Provider {
   PROVIDER_GOOGLE = 1;
   PROVIDER_DISCORD = 2;
   PROVIDER_EMAIL = 3;
+
+  reserved 4;
+  reserved "PROVIDER_CRAZYGAMES";
 }
 
 enum AccountKind {
@@ -94,6 +132,8 @@ message StartSignInResponse {
 message CompleteSignInRequest {
   string code = 1;
   string state = 2;
+
+  Landing landing = 3;
 }
 
 enum SignInOutcome {
@@ -107,6 +147,9 @@ message CompleteSignInResponse {
   string account_id = 1;
 
   SignInOutcome outcome = 2;
+
+  // The account had asked to be deleted, and this sign-in brought it back.
+  bool restored = 3;
 }
 
 message LinkRefusal {
@@ -131,12 +174,17 @@ message StartEmailSignInResponse {}
 
 message CompleteEmailSignInRequest {
   string code = 1;
+
+  Landing landing = 2;
 }
 
 message CompleteEmailSignInResponse {
   string account_id = 1;
 
   SignInOutcome outcome = 2;
+
+  // The account had asked to be deleted, and this sign-in brought it back.
+  bool restored = 3;
 }
 
 message EmailRefusal {
@@ -160,3 +208,41 @@ message SignOutEverywhereResponse {}
 message DeleteAccountRequest {}
 
 message DeleteAccountResponse {}
+
+// What the browser says it runs on.
+enum Device {
+  DEVICE_UNSPECIFIED = 0;
+  DEVICE_ANDROID = 1;
+  DEVICE_IPHONE = 2;
+  DEVICE_DESKTOP = 3;
+  // A tablet, or a phone that is neither.
+  DEVICE_OTHER = 4;
+}
+
+message AskPushRequest {
+  Device device = 1;
+
+  // The page asks the browser's own prompt after a yes. Only such a page shows an account that said yes the card once
+  // more: the fake door's page, which asks no browser, never does.
+  bool prompts = 2;
+}
+
+message AskPushResponse {
+  bool asked = 1;
+}
+
+message AnswerPushRequest {
+  Device device = 1;
+
+  bool yes = 2;
+}
+
+message AnswerPushResponse {}
+
+message AnswerPermissionRequest {
+  Device device = 1;
+
+  bool granted = 2;
+}
+
+message AnswerPermissionResponse {}

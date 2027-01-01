@@ -3,11 +3,11 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { MuteRequest, MuteResponse } from "./admin_pb.js";
-import { MethodKind } from "@bufbuild/protobuf";
+import { GetMessageRequest, GetMessageResponse, GetMuteRequest, GetMuteResponse, GetRaidModeRequest, GetRaidModeResponse, ListMessagesRequest, ListMessagesResponse, ListModerationRequest, ListModerationResponse, MuteRequest, MuteResponse, RemoveMessageRequest, RemoveMessageResponse, SetRaidModeRequest, SetRaidModeResponse, UnmuteRequest, UnmuteResponse } from "./admin_pb.js";
+import { MethodIdempotency, MethodKind } from "@bufbuild/protobuf";
 
 /**
- * Unauthenticated: serve only on the loopback admin listener, never the public router.
+ * No authentication of its own: served on the console listener, and on the admin listener behind its gate. Never the public router.
  *
  * @generated from service chat.v1.AdminService
  */
@@ -15,6 +15,11 @@ export const AdminService = {
   typeName: "chat.v1.AdminService",
   methods: {
     /**
+     * Takes a player's chat away and leaves it the map: its account, and its network (the /64 of its latest message, or
+     * the address over IPv4), are refused posts and reactions until the mute ends. The chat announces it. Of the kind
+     * asked: the whole chat, or its GIFs alone. Each kind is a mute of its own, and neither ends the other. With
+     * account_only, the account alone: its network keeps the chat.
+     *
      * @generated from rpc chat.v1.AdminService.Mute
      */
     mute: {
@@ -22,6 +27,104 @@ export const AdminService = {
       I: MuteRequest,
       O: MuteResponse,
       kind: MethodKind.Unary,
+    },
+    /**
+     * Ends now every mute of the kind given to the account, with the network each holds. A mute given to another account on its network still holds it. NotFound when none runs.
+     *
+     * @generated from rpc chat.v1.AdminService.Unmute
+     */
+    unmute: {
+      name: "Unmute",
+      I: UnmuteRequest,
+      O: UnmuteResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * The mute of the kind that holds the account now, given to it or to another account on the network it last posted from; the one that ends last. Nothing set when none holds it.
+     *
+     * @generated from rpc chat.v1.AdminService.GetMute
+     */
+    getMute: {
+      name: "GetMute",
+      I: GetMuteRequest,
+      O: GetMuteResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Its text and reactions go for everyone, at once, and nobody reacts to it or answers it; it keeps its place, and the row is kept as evidence. NotFound for a message older than 30 days, which players are no longer shown.
+     *
+     * @generated from rpc chat.v1.AdminService.RemoveMessage
+     */
+    removeMessage: {
+      name: "RemoveMessage",
+      I: RemoveMessageRequest,
+      O: RemoveMessageResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * A message as it was sent, removed or not, however old. A deleted account's messages stay, with no account. NotFound for an id never kept.
+     *
+     * @generated from rpc chat.v1.AdminService.GetMessage
+     */
+    getMessage: {
+      name: "GetMessage",
+      I: GetMessageRequest,
+      O: GetMessageResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Every message kept, as it was sent, removed or not, however old, a page at a time. A message's id is a cursor: the page just before it, or just after it. NotFound for a cursor never kept. With an account, that account's messages alone. A deleted account's messages stay, with no account.
+     *
+     * @generated from rpc chat.v1.AdminService.ListMessages
+     */
+    listMessages: {
+      name: "ListMessages",
+      I: ListMessagesRequest,
+      O: ListMessagesResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * The moderation history: every mute, unmute and removal an operator made, with the reason given and who made it,
+     * newest first. Never deleted by age; forgotten with the account. One account's, or every account's. An operator's
+     * renames are player.v1.AdminService/ListRenames.
+     *
+     * @generated from rpc chat.v1.AdminService.ListModeration
+     */
+    listModeration: {
+      name: "ListModeration",
+      I: ListModerationRequest,
+      O: ListModerationResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Starts raid mode, for a raid of guest accounts: while it runs, a guest's post is refused (PermissionDenied), and a
+     * signed-in player posts as before. Everyone still reads and reacts. It ends by itself after the duration, 24 hours
+     * at most. Set again while it runs, it starts again from now, with the new duration and reason. A duration of 0, or
+     * none, ends it now; ending it when none runs changes nothing.
+     *
+     * @generated from rpc chat.v1.AdminService.SetRaidMode
+     */
+    setRaidMode: {
+      name: "SetRaidMode",
+      I: SetRaidModeRequest,
+      O: SetRaidModeResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Whether raid mode runs now: since when, until when, and why. Nothing set when it does not.
+     *
+     * @generated from rpc chat.v1.AdminService.GetRaidMode
+     */
+    getRaidMode: {
+      name: "GetRaidMode",
+      I: GetRaidModeRequest,
+      O: GetRaidModeResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
     },
   }
 } as const;

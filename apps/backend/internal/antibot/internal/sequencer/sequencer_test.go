@@ -1,6 +1,7 @@
 package sequencer_test
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -17,18 +18,23 @@ type harness struct {
 	clock    *cptime.FixedClock
 }
 
-func newHarness(config sequencer.Config) *harness {
+func newHarness(rules sequencer.Rules, config sequencer.Config) *harness {
 	h := &harness{clock: cptime.NewFixedClock(time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC))}
-	h.watchdog = sequencer.New(config, h.clock)
+	h.watchdog = sequencer.New(config, func() sequencer.Rules { return rules }, h.clock)
 	return h
 }
 
 func (h *harness) click(tile uint32) (detect.Verdict, detect.Evidence) {
+	return h.clickAt(tile, detect.Point{})
+}
+
+func (h *harness) clickAt(tile uint32, position detect.Point) (detect.Verdict, detect.Evidence) {
 	verdict, evidence := h.watchdog.Watch(detect.Click{
-		Scope:   "caller",
-		Tile:    tile,
-		Country: "FR",
-		At:      h.clock.Now(),
+		Scope:    "caller",
+		Tile:     tile,
+		Position: position,
+		Country:  "FR",
+		At:       h.clock.Now(),
 	})
 
 	h.clock.Advance(time.Second)
@@ -49,18 +55,17 @@ func (h *harness) walk(first uint32, stride uint32, count int) (detect.Verdict, 
 	return verdict, evidence
 }
 
-func config() sequencer.Config {
-	return sequencer.Config{
+func short() (sequencer.Rules, sequencer.Config) {
+	return sequencer.Rules{
 		MinSteps:     10,
 		MinShare:     0.75,
 		CertainSteps: 40,
 		CertainShare: 0.95,
-		TrackWindow:  time.Hour,
-	}
+	}, sequencer.Config{TrackWindow: time.Hour}
 }
 
-func TestWalkingTheIdsForLongEnoughIsCertain(t *testing.T) {
-	h := newHarness(config())
+func TestWalkingOffBoardIDsForLongEnoughIsCertain(t *testing.T) {
+	h := newHarness(short())
 
 	verdict, evidence := h.walk(1000, 1, 60)
 
@@ -70,7 +75,7 @@ func TestWalkingTheIdsForLongEnoughIsCertain(t *testing.T) {
 }
 
 func TestAShortWalkIsOnlySuspect(t *testing.T) {
-	h := newHarness(config())
+	h := newHarness(short())
 
 	verdict, _ := h.walk(2000, 1, 15)
 
@@ -78,7 +83,7 @@ func TestAShortWalkIsOnlySuspect(t *testing.T) {
 }
 
 func TestAnyConstantStrideIsAWalk(t *testing.T) {
-	h := newHarness(config())
+	h := newHarness(short())
 
 	verdict, evidence := h.walk(3000, 7, 60)
 
@@ -87,7 +92,7 @@ func TestAnyConstantStrideIsAWalk(t *testing.T) {
 }
 
 func TestWalkingBackwardsCountsToo(t *testing.T) {
-	h := newHarness(config())
+	h := newHarness(short())
 
 	for i := range 60 {
 		h.click(uint32(9000 - i))
@@ -99,8 +104,32 @@ func TestWalkingBackwardsCountsToo(t *testing.T) {
 	assert.Contains(t, evidence.Fields, detect.Field{Key: "stride", Value: int64(-1)})
 }
 
+func TestOnlyTurnsWithinTheRepeatedStrideCount(t *testing.T) {
+	h := newHarness(short())
+	point := func(angle float64) detect.Point {
+		return detect.Point{X: math.Cos(angle), Y: math.Sin(angle)}
+	}
+	h.clickAt(42, point(0.5))
+	for i := range uint32(39) {
+		h.clickAt(1000+i*7, point(float64(i)*0.01))
+	}
+	verdict, evidence := h.clickAt(1000+39*7, point(0.39))
+	assert.Equal(t, detect.Suspect, verdict)
+	assert.Contains(t, evidence.Fields, detect.Field{Key: "breaks", Value: 0})
+
+	saved, err := h.watchdog.Save()
+	require.NoError(t, err)
+	restarted := newHarness(short())
+	restarted.clock.Advance(h.clock.Now().Sub(restarted.clock.Now()))
+	require.NoError(t, restarted.watchdog.Load(saved))
+
+	verdict, evidence = restarted.clickAt(1000+40*7, point(0))
+	assert.Equal(t, detect.Certain, verdict)
+	assert.Contains(t, evidence.Fields, detect.Field{Key: "breaks", Value: 1})
+}
+
 func TestOneBreakInTheRunDoesNotSaveIt(t *testing.T) {
-	h := newHarness(config())
+	h := newHarness(short())
 
 	h.walk(4000, 1, 30)
 	h.click(50000)
@@ -110,7 +139,7 @@ func TestOneBreakInTheRunDoesNotSaveIt(t *testing.T) {
 }
 
 func TestAHandWanderingIsClear(t *testing.T) {
-	h := newHarness(config())
+	h := newHarness(short())
 
 	steps := []int{3, -1, 12, 2, -7, 1, 40, -3, 5, 1, -22, 8, 2, 17, -4, 1, 9, -13, 6, 2}
 
@@ -127,7 +156,7 @@ func TestAHandWanderingIsClear(t *testing.T) {
 }
 
 func TestLeaningOnOneTileIsNotAWalk(t *testing.T) {
-	h := newHarness(config())
+	h := newHarness(short())
 
 	var verdict detect.Verdict
 	for range 60 {
@@ -138,7 +167,7 @@ func TestLeaningOnOneTileIsNotAWalk(t *testing.T) {
 }
 
 func TestFightingOverTwoTilesIsNotAWalk(t *testing.T) {
-	h := newHarness(config())
+	h := newHarness(short())
 
 	var verdict detect.Verdict
 	for i := range 60 {
@@ -149,10 +178,10 @@ func TestFightingOverTwoTilesIsNotAWalk(t *testing.T) {
 }
 
 func TestStepsAgeOutOfTheWindow(t *testing.T) {
-	c := config()
-	c.TrackWindow = time.Minute
+	rules, config := short()
+	config.TrackWindow = time.Minute
 
-	h := newHarness(c)
+	h := newHarness(rules, config)
 
 	require.Equal(t, detect.Certain, func() detect.Verdict { v, _ := h.walk(8000, 1, 60); return v }())
 

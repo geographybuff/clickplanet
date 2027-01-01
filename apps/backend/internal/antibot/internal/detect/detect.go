@@ -13,14 +13,29 @@ type Click struct {
 	Account  string
 	SignedIn bool
 
-	Tile    uint32
-	Country string
-	At      time.Time
+	Tile     uint32
+	Position Point
+	Country  string
+	At       time.Time
 
 	Held string
 	NoOp bool
 
 	Shielded bool
+
+	// How many times faster than plain the game refilled when the click was made; 0 is plain.
+	Tempo float64
+}
+
+type Point struct{ X, Y, Z float64 }
+
+func (p Point) Known() bool { return p != Point{} }
+
+func (c Click) Payer() string {
+	if c.Account != "" {
+		return "account:" + c.Account
+	}
+	return "scope:" + c.Scope
 }
 
 type Verdict uint8
@@ -50,10 +65,26 @@ type Field struct {
 type Evidence struct {
 	Rule   string
 	Fields []Field
+
+	Zeal  bool
+	Turns bool
+
+	Accomplices []Accomplice
+}
+
+type Accomplice struct {
+	Account  string
+	SignedIn bool
+
+	// Where it clicked last, which its ban falls on when it is a guest.
+	Scope string
 }
 
 type Watchdog interface {
 	Name() string
+
+	// Off, the jury reads it as clear; it keeps watching all the same.
+	Enabled() bool
 
 	Attempted(click Click)
 
@@ -109,6 +140,29 @@ func (o Opinion) Reading() Reading {
 	return Reading{Watchdog: o.Watchdog, Level: o.Verdict.String(), Evidence: o.Evidence.String(), At: o.At}
 }
 
+func (e Evidence) WithoutAddresses() Evidence {
+	kept := make([]Field, 0, len(e.Fields))
+	for _, field := range e.Fields {
+		if !address(field.Value) {
+			kept = append(kept, field)
+		}
+	}
+	e.Fields = kept
+	return e
+}
+
+func address(value any) bool {
+	text, ok := value.(string)
+	if !ok {
+		return false
+	}
+	if _, err := netip.ParseAddr(text); err == nil {
+		return true
+	}
+	_, err := netip.ParsePrefix(text)
+	return err == nil
+}
+
 type Examination struct {
 	Scope   string
 	Account string
@@ -118,6 +172,15 @@ type Examination struct {
 	Flags       int
 	Offence     int
 	BannedUntil time.Time
+
+	PardonedUntil time.Time
+	WarnedAt      time.Time
+
+	WarningAcknowledgedAt time.Time
+
+	NoticedAt            time.Time
+	NoticedAlongside     string
+	NoticeAcknowledgedAt time.Time
 
 	Readings []Reading
 
@@ -134,9 +197,10 @@ type Examination struct {
 }
 
 type Report struct {
-	Scope   string
-	Account string
-	Flags   int
+	Scope     string
+	Account   string
+	Alongside string
+	Flags     int
 
 	Offence     int
 	BannedUntil time.Time

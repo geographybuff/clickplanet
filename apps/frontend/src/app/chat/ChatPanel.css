@@ -45,6 +45,7 @@
     cursor: nwse-resize;
 }
 
+/* The grip shows only under the pointer: at rest, a short light arc in the corner read as a panel edge cut short. */
 .chat-resize-corner::after {
     content: "";
     position: absolute;
@@ -53,8 +54,6 @@
     width: 20px;
     height: 20px;
     border: var(--outline-thin) solid transparent;
-    border-top-color: var(--text-muted);
-    border-left-color: var(--text-muted);
     border-top-left-radius: var(--radius-m);
     transition: border-color 0.125s ease;
 }
@@ -78,7 +77,7 @@
     background: transparent;
     color: var(--text);
     cursor: pointer;
-    text-align: left;
+    text-align: start;
 }
 
 .chat-header:hover {
@@ -98,7 +97,9 @@
     font-size: var(--display-l);
     line-height: 1.2;
     color: var(--gold);
-    text-shadow: var(--text-drop);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
     transition: color 0.25s ease;
 }
 
@@ -107,10 +108,10 @@
     position: absolute;
     inset: calc(-1 * var(--outline));
     border-radius: inherit;
-    box-shadow: 0 0 20px 2px color-mix(in srgb, var(--gold) 45%, transparent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--gold) 45%, transparent);
     opacity: 0;
     pointer-events: none;
-    animation: chat-attention 2.6s ease-in-out infinite;
+    animation: chat-attention 2.6s ease-in-out infinite var(--endless, running);
 }
 
 .chat-waiting .chat-header {
@@ -132,8 +133,6 @@
     justify-content: center;
     min-width: 24px;
     border-radius: var(--radius-pill);
-    background: var(--action);
-    box-shadow: var(--drop-xs);
     animation: chat-badge-pop 0.36s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
 
@@ -144,12 +143,8 @@
     }
 }
 
-.chat-message,
 .chat-peek {
     --author: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-name-lightness));
-}
-
-.chat-peek {
     display: flex;
     align-items: baseline;
     gap: 6px;
@@ -168,12 +163,13 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 700;
+    font-weight: var(--weight-text);
     color: var(--author);
 }
 
 .chat-peek-text {
     min-width: 0;
+    font-weight: var(--weight-text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -199,7 +195,7 @@
     flex-direction: row;
     align-items: center;
     gap: var(--space-2);
-    padding: 2px 2px 0;
+    padding: 2px var(--space-1) 0;
     cursor: default;
 }
 
@@ -208,49 +204,102 @@
 }
 
 .chat-header-open .chat-header-title {
-    padding-left: 10px;
+    padding-left: var(--space-2);
 }
 
 .chat-tabs {
-    display: flex;
     flex: 1 1 auto;
-    gap: 3px;
     min-width: 0;
-    padding: 3px;
-    background: var(--panel-sunk);
-    border: var(--outline-thin) solid var(--ink);
-    border-radius: var(--radius-pill);
+}
+
+.chat-tabs--lobby {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+}
+
+.chat-tabs--lobby .chat-tab {
+    flex-shrink: 0;
+}
+
+.chat-tabs--lobby .chat-tab-name {
+    display: inline;
+}
+
+.chat-lobby-name,
+.chat-lobby-closed {
+    flex-shrink: 0;
+    margin: 0;
+    color: var(--text-muted);
+    text-align: center;
+    font-size: var(--text-s);
+}
+
+.chat-lobby .chat-log {
+    overscroll-behavior-y: none;
 }
 
 .chat-tab {
-    flex: 1 1 0;
+    flex: 1 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+}
+
+.chat-tab:not([aria-selected="true"]):hover {
+    color: var(--text);
+}
+
+.chat-tab .chat-badge {
+    min-height: 22px;
+    font-size: var(--text-s);
+    translate: 0 calc(-1 * var(--icon-rise));
+}
+
+.chat-tab--flag {
+    flex-shrink: 1;
+}
+
+.chat-tab--flag .country-flag,
+.chat-tab--flag .chat-badge {
+    flex-shrink: 0;
+}
+
+.chat-tab--flag .country-flag {
+    margin-inline-end: 0;
+}
+
+.chat-tab-name {
     min-width: 0;
-    height: 32px;
-    padding: 0 var(--space-2);
-    border: none;
-    border-radius: var(--radius-pill);
-    background: none;
-    color: var(--text-muted);
-    font-family: var(--font-text);
-    font-weight: 600;
-    font-size: var(--text-m);
-    white-space: nowrap;
-    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.chat-tab:hover {
-    color: var(--text);
+.chat-tabs:has(.chat-tab--flag) {
+    container-type: inline-size;
 }
 
-.chat-tab--on {
-    background: var(--secondary);
-    color: var(--text);
-    box-shadow: inset 0 0 0 var(--outline-thin) var(--ink);
+/* Three tabs in a narrow row: the flag's name goes and the tabs come closer, so a long "Online · 6" still fits. */
+@container (max-width: 329px) {
+    .chat-tab-name {
+        display: none;
+    }
+
+    .chat-tab {
+        padding-inline: var(--space-1);
+    }
+}
+
+@container (max-width: 239px) {
+    .chat-tab {
+        font-size: var(--display-xs);
+    }
 }
 
 .chat-fold {
     flex-shrink: 0;
-    margin-left: auto;
+    margin-inline-start: auto;
 }
 
 .chat-players {
@@ -260,8 +309,119 @@
     padding: var(--space-2) var(--space-1) 0;
 }
 
-.chat-sheet {
-    height: calc(100% - var(--status-bar-height) - var(--tab-bar-height) - var(--space-3));
+/* The frame can arrive after a message is read. Keep each header the same height either way. */
+.chat-log .chat-message-head {
+    align-self: stretch;
+    gap: var(--space-1);
+    margin-inline: var(--space-1) 0;
+    margin-block-end: var(--space-2);
+}
+
+.chat-log .chat-message-time {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.chat-locked {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 240px;
+    padding: var(--space-3);
+    overflow: hidden;
+    border-radius: var(--radius-m);
+}
+
+.chat-locked-ghosts {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-2);
+}
+
+.chat-locked-ghosts::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--ink) 70%, transparent);
+}
+
+.chat-locked-ghost {
+    flex-shrink: 0;
+    height: 40px;
+    border: var(--outline) solid var(--ink);
+    border-radius: var(--radius-m) var(--radius-m) var(--radius-m) var(--radius-xs);
+    background: var(--panel-raised);
+    box-shadow: var(--depth-box);
+}
+
+.chat-locked-ghost:nth-child(even) {
+    align-self: flex-end;
+}
+
+.chat-locked-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    max-width: 340px;
+    padding: var(--space-5) var(--space-4) var(--space-4);
+    text-align: center;
+}
+
+/* The lock on a raised navy coin, hung over the card's top edge. */
+.chat-locked-lock {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-top: -48px;
+    color: var(--gold);
+    background: var(--secondary);
+    border: var(--outline) solid var(--ink);
+    border-radius: 50%;
+    box-shadow: inset 0 var(--edge) 0 var(--secondary-light), inset 0 calc(-1 * var(--lip-s)) 0 var(--secondary-shade), var(--drop-s);
+}
+
+.chat-locked-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--display-l);
+    line-height: 1.1;
+    color: var(--gold);
+    -webkit-text-stroke: var(--stroke-m) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-m);
+}
+
+.chat-locked-count {
+    margin: 0;
+    font-weight: var(--weight-text);
+    color: var(--text);
+}
+
+.chat-locked .button {
+    align-self: stretch;
+    margin-top: var(--space-2);
+}
+
+/* On the narrowest phones the card gives its padding to the sign-in label, so a long one does not spill. */
+@media (max-width: 340px) {
+    .chat-locked {
+        padding-inline: var(--space-1);
+    }
+
+    .chat-locked-card {
+        padding-inline: var(--space-2);
+    }
 }
 
 .chat-sheet .sheet-body {
@@ -271,71 +431,48 @@
     padding-right: var(--space-2);
 }
 
-.chat-sheet-title {
-    padding: 3px 0 0 var(--space-1);
-    font-family: var(--font-display);
-    font-size: var(--display-l);
-    color: var(--gold);
-    text-shadow: var(--text-drop);
+.chat-sheet.chat-lobby .sheet-body {
+    overflow: clip;
 }
 
-.chat-sheet .chat-log {
-    min-height: 96px;
+.chat-sheet-title {
+    margin-top: -22px;
+    padding: calc(0.25em - var(--display-sink)) 6px calc(0.1em + var(--display-sink));
+    font-family: var(--font-display);
+    font-size: var(--display-xl);
+    line-height: var(--display-leading);
+    color: var(--gold);
+    -webkit-text-stroke: var(--stroke-m) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-m);
+    transform: rotate(-3deg);
+    transform-origin: left bottom;
+}
+
+/* While the player types, the Discord bar steps aside so the keyboard leaves the log some lines. */
+.chat-sheet:has(.chat-input:focus) .chat-discord,
+.chat-sheet:has(.gif-picker) .chat-discord {
+    display: none;
+}
+
+/* In the sheet the log gives way to the GIFs: held sideways it is 390px high, and a log held at 120px pressed the
+   picker down to its search field while the grid ran on under the composer. */
+.chat-sheet .chat-log-shell:has(+ .chat-composer .gif-picker) {
+    flex-basis: 0;
+    min-height: 0;
+    overflow: hidden;
 }
 
 .chat-toast {
-    --author: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-name-lightness));
-    --balloon: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-balloon-lightness));
-    --balloon-ink: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-ink-lightness));
     position: fixed;
     left: 16px;
-    bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom, 0px) + 72px + 22px);
+    bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom, 0px) + 10px + var(--dock-drawn-height, 72px) + 12px);
     z-index: 125;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-    max-width: min(320px, calc(100vw - 32px));
-    padding: 0;
-    border: none;
-    background: none;
-    text-align: left;
-    cursor: pointer;
-    animation: chat-toast-in 0.3s ease-out, chat-toast-out 0.4s ease-in 3.6s forwards;
 }
 
-.chat-toast-author {
-    font-family: var(--font-text);
-    font-weight: 700;
-    font-size: var(--text-s);
-    color: var(--author);
-    text-shadow: 0 1px 0 var(--ink), 0 0 6px var(--ink);
-}
-
-.chat-toast-text {
-    max-width: 100%;
-    padding: 6px var(--space-3) 7px;
-    border: var(--outline-thin) solid var(--ink);
-    border-radius: var(--radius-m) var(--radius-m) var(--radius-m) var(--radius-xs);
-    background: var(--balloon);
-    box-shadow: var(--drop-xs);
-    font-family: var(--font-text);
-    font-size: var(--text-m);
-    line-height: 1.35;
-    color: var(--balloon-ink);
-    overflow-wrap: anywhere;
-}
-
-@keyframes chat-toast-in {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-}
-
-@keyframes chat-toast-out {
-    to {
-        opacity: 0;
+@media (min-width: 481px) and (max-height: 600px) and (orientation: landscape) {
+    .chat-toast {
+        left: var(--dock-left);
     }
 }
 
@@ -348,220 +485,114 @@
     margin-top: 6px;
 }
 
-.chat-log-shell {
-    position: relative;
-    display: flex;
-    flex: 1 1 auto;
-    min-height: 0;
-}
-
-.chat-log {
-    flex: 1 1 auto;
-    min-height: 120px;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding: 2px 4px 10px 4px;
-    user-select: text;
-    -webkit-user-select: text;
-}
-
-.chat-log-empty {
-    display: flex;
+/* One call to action over the log, on the panel's 12px column with the tabs, the log and the composer: what Discord
+   is for on a line, with the cross beside it, and the Discord button across the box under it. With nothing to promise
+   (the plain invite, or the server's page once the player is in), the button and the cross share one row. */
+.chat-discord {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: center;
-    min-height: 80px;
-    text-align: center;
-}
-
-.chat-log-empty p {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: var(--text-s);
-}
-
-.chat-messages {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
-.chat-message {
-    --balloon: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-balloon-lightness));
-    --balloon-ink: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-ink-lightness));
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-}
-
-.chat-message-opens {
-    margin-top: var(--space-1);
-}
-
-.chat-message-cont {
-    margin-top: -3px;
-}
-
-.chat-message-line {
-    display: flex;
-    align-items: flex-end;
-    gap: 5px;
-    width: 100%;
-}
-
-.chat-message-text {
-    position: relative;
-    max-width: 86%;
-    margin: 0;
-    padding: 6px var(--space-3) 7px var(--space-3);
-    border: var(--outline-thin) solid var(--ink);
-    border-radius: var(--radius-m) var(--radius-m) var(--radius-m) var(--radius-xs);
-    background: var(--balloon);
-    box-shadow: var(--drop-xs);
-    font-family: var(--font-text);
-    font-size: var(--text-m);
-    line-height: 1.35;
-    color: var(--balloon-ink);
-    overflow-wrap: anywhere;
-}
-
-.chat-message:not(:has(+ .chat-message-cont)) .chat-message-text::before,
-.chat-message:not(:has(+ .chat-message-cont)) .chat-message-text::after {
-    content: "";
-    position: absolute;
-    width: 0;
-    height: 0;
-    border-style: solid;
-    border-color: transparent;
-}
-
-.chat-message:not(:has(+ .chat-message-cont)) .chat-message-text::before {
-    left: 13px;
-    bottom: -11px;
-    border-width: 11px 13px 0 0;
-    border-top-color: var(--ink);
-}
-
-.chat-message:not(:has(+ .chat-message-cont)) .chat-message-text::after {
-    left: 15px;
-    bottom: -6px;
-    border-width: 7px 9px 0 0;
-    border-top-color: var(--balloon);
-}
-
-.chat-message-cont .chat-message-text {
-    border-top-left-radius: var(--radius-xs);
-}
-
-.chat-message:has(+ .chat-message-cont) .chat-message-text {
-    border-bottom-left-radius: var(--radius-m);
-}
-
-.chat-message-new {
-    animation: chat-message-in 0.34s cubic-bezier(0.18, 1.6, 0.42, 1);
-}
-
-.chat-message-new .chat-message-text {
-    animation: chat-message-glow 1.6s ease-out;
-}
-
-@keyframes chat-message-in {
-    from {
-        opacity: 0;
-        transform: translate(-12px, 6px) scale(0.85) rotate(-3deg);
-    }
-}
-
-@keyframes chat-message-glow {
-    from {
-        box-shadow: var(--drop-xs), 0 0 22px 2px color-mix(in srgb, var(--author) 75%, transparent);
-    }
-}
-
-.chat-message-head {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    margin: 0 0 3px 7px;
-    font-family: var(--font-text);
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-}
-
-.chat-message-country {
+    gap: var(--space-2);
     flex-shrink: 0;
-    font-size: 18px;
+    margin: 0 var(--space-1);
+    padding: var(--space-2) var(--space-1) var(--space-3) var(--space-3);
 }
 
-.chat-message-country .country-flag {
-    margin-right: 0;
+/* The bottom is 4px more than the top: the button's drop takes 3px of it. */
+.chat-discord--connect {
+    padding: var(--space-3) var(--space-3) var(--space-4);
 }
 
-.chat-message-author {
+.chat-discord-hint {
+    grid-row: 1;
+    grid-column: 1;
+    margin: 0;
+    font-size: var(--text-m);
+    font-weight: var(--weight-text);
+    line-height: 1.3;
+    color: var(--text);
+}
+
+.chat-discord-join {
+    grid-row: 1;
+    grid-column: 1;
+    min-width: 0;
+}
+
+.chat-discord--connect .chat-discord-join {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
+
+.chat-discord-join svg {
+    flex-shrink: 0;
+}
+
+.chat-discord-label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 700;
-    font-size: var(--text-m);
-    color: var(--author);
 }
 
-.chat-message-time {
-    flex-shrink: 0;
-}
-
-.chat-announcement {
+.chat-discord-close {
+    grid-row: 1;
+    grid-column: 2;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    margin: var(--space-1) 0;
-    padding: 0 var(--space-2);
-    font-family: var(--font-text);
-    font-size: var(--text-xs);
-    line-height: 1.3;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-s);
+    background: none;
     color: var(--text-muted);
-    text-align: center;
+    cursor: pointer;
 }
 
-.chat-announcement .country-flag {
-    flex-shrink: 0;
-    margin-right: 0;
+.chat-discord-close:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--ink) 25%, transparent);
 }
 
-.chat-announcement-icon {
-    flex-shrink: 0;
+/* Centred on the line's first row without making it taller, and its cross over the button's right edge. */
+.chat-discord--connect .chat-discord-close {
+    align-self: start;
+    margin: -7px -8px -7px 0;
 }
 
-.chat-announcement-text {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.chat-announcement-text strong {
-    font-weight: 600;
+.chat-announcement-round,
+.chat-announcement-champion {
+    margin: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: var(--outline) solid var(--ink);
+    border-radius: var(--radius-m);
+    background: var(--panel-raised);
+    box-shadow: var(--depth-box);
+    font-size: var(--text-s);
     color: var(--text);
 }
 
-.chat-announcement-time {
-    flex-shrink: 0;
-    color: var(--text-faint);
+.chat-announcement-champion {
+    background: color-mix(in srgb, var(--gold) 18%, var(--panel-raised));
 }
 
 .chat-announcement-round {
     flex-direction: column;
     align-items: stretch;
     gap: var(--space-1);
-    margin: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-    border: var(--outline-thin) solid var(--gold);
-    border-radius: var(--radius-m);
-    background: color-mix(in srgb, var(--gold) 14%, var(--panel));
-    font-size: var(--text-s);
-    color: var(--text);
+}
+
+.chat-announcement-champion .chat-announcement-text,
+.chat-round-head strong {
+    font-family: var(--font-display);
+    font-weight: normal;
+    font-size: var(--display-s);
+    color: var(--gold);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
 }
 
 .chat-round-head {
@@ -571,11 +602,17 @@
     gap: 6px;
 }
 
-.chat-round-head strong {
+.chat-round-times {
+    padding: calc(4px - var(--display-sink)) 6px var(--display-sink);
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-pill);
+    background: var(--war);
+    box-shadow: var(--drop-xs);
     font-family: var(--font-display);
-    font-weight: 400;
-    color: var(--gold);
-    text-shadow: var(--text-outline);
+    line-height: var(--display-leading);
+    color: var(--text);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
 }
 
 .chat-round-podium {
@@ -596,120 +633,27 @@
 }
 
 .chat-round-country {
-    font-weight: 600;
+    font-weight: var(--weight-text);
 }
 
 .chat-round-points {
-    font-weight: 700;
+    font-family: var(--font-display);
+    padding-top: calc(0.15em - var(--display-sink));
+    padding-bottom: var(--display-sink);
     color: var(--gain);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
 }
 
-.chat-unseen {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    margin: var(--space-2) 0;
-    color: var(--action);
-    font-family: var(--font-text);
-    font-weight: 700;
-    font-size: var(--text-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+/* In a short panel the GIFs give way, never the log. */
+.chat-log-shell:has(+ .chat-composer .gif-picker) {
+    flex-basis: 120px;
+    min-height: 120px;
 }
 
-.chat-unseen::before,
-.chat-unseen::after {
-    content: "";
-    flex: 1 1 auto;
-    height: var(--outline-thin);
-    background: currentColor;
-}
-
-.chat-jump {
-    position: absolute;
-    left: 50%;
-    bottom: 6px;
-    transform: translateX(-50%);
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    padding: 4px 10px;
-    border: var(--outline-thin) solid var(--ink);
-    border-radius: var(--radius-pill);
-    background: var(--secondary);
-    box-shadow: var(--drop-xs);
-    color: var(--text);
-    cursor: pointer;
-    font-family: var(--font-text);
-    font-weight: 700;
-    font-size: var(--text-xs);
-    animation: chat-jump-in 0.2s ease-out;
-}
-
-.chat-jump:hover {
-    background: var(--secondary-light);
-    transition: 0.125s ease;
-}
-
-@keyframes chat-jump-in {
-    from {
-        opacity: 0;
-        transform: translate(-50%, 8px);
-    }
-}
-
-.chat-composer {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    flex-shrink: 0;
-    padding: 0 4px 2px 4px;
-}
-
-.chat-composer-row {
-    display: flex;
-    align-items: flex-end;
-    gap: var(--space-2);
-}
-
-/* At least 16px: iOS Safari zooms the page in on a smaller focused field. */
-.chat-input {
-    flex: 1 1 auto;
-    min-width: 0;
-    max-height: 120px;
-    padding: 9px var(--space-3);
-    line-height: 20px;
-    resize: none;
-    overflow-y: auto;
-}
-
-.chat-send {
-    flex-shrink: 0;
-    margin-bottom: var(--space-1);
-}
-
-.chat-composer-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-}
-
-.chat-identity {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.chat-counter-over {
-    color: var(--action-light);
-}
-
-.chat-notice {
-    margin: 2px 0 0 0;
-    font-size: var(--text-xs);
-    color: var(--action-light);
+.chat-composer:has(.gif-picker) {
+    flex-shrink: 1;
+    min-height: 0;
 }
 
 .chat-reactions-shell {
@@ -743,13 +687,18 @@
 }
 
 .chat-reaction:not(:disabled):hover {
-    filter: brightness(1.15);
+    background: var(--secondary-light);
     transform: translateY(-1px);
     transition: 0.1s ease;
 }
 
+.chat-reaction-mine:not(:disabled):hover {
+    background: var(--alert-light);
+}
+
 .chat-reaction-mine {
-    background: var(--action);
+    color: var(--alert-ink);
+    background: var(--alert);
 }
 
 .chat-reaction img {
@@ -785,7 +734,7 @@
 .chat-reaction-who-label {
     display: block;
     margin-bottom: 2px;
-    font-weight: 700;
+    font-weight: var(--weight-text);
     color: var(--gold);
 }
 
@@ -814,43 +763,6 @@
     }
 }
 
-.chat-reaction-add {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 24px;
-    height: 24px;
-    margin-bottom: 3px;
-    padding: 0;
-    border: var(--outline-thin) solid var(--ink);
-    border-radius: var(--radius-pill);
-    background: var(--panel-raised);
-    box-shadow: var(--drop-xs);
-    color: var(--text-muted);
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.12s ease;
-}
-
-.chat-message:hover .chat-reaction-add,
-.chat-reaction-add:focus-visible,
-.chat-reaction-add-open {
-    opacity: 1;
-}
-
-.chat-reaction-add:hover,
-.chat-reaction-add-open {
-    background: var(--secondary);
-    color: var(--text);
-}
-
-@media (hover: none) {
-    .chat-reaction-add {
-        opacity: 0.5;
-    }
-}
-
 .chat-reaction-picker {
     display: grid;
     grid-template-columns: repeat(8, 32px);
@@ -875,6 +787,7 @@
 
 .chat-reaction-choice:hover {
     background: var(--panel-raised);
+    border-color: var(--ink);
 }
 
 .chat-reaction-choice img {
@@ -891,7 +804,7 @@
 
 .chat-reaction-choice[aria-pressed="true"] {
     border-color: var(--ink);
-    background: var(--action);
+    background: var(--alert);
 }
 
 @keyframes chat-picker-in {
@@ -907,14 +820,8 @@
         opacity: 0.6;
     }
 
-    .chat-message-new {
-        animation: none;
-    }
-
     .chat-badge,
     .chat-peek,
-    .chat-toast,
-    .chat-jump,
     .chat-reaction-picker,
     .chat-reaction-who {
         animation: none;
@@ -925,4 +832,43 @@
     .chat-reaction-choice:focus-visible img {
         transform: none;
     }
+}
+
+.chat-announcement-door {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--war);
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+/* The composer's row is one height on one line: the field, Emotes, GIF and Send are all as tall as a one-line field, so
+   their centres meet. A longer draft grows the field upwards and the buttons stay on its last line. */
+.chat-composer-row .chat-emotes {
+    flex-shrink: 0;
+    height: 44px;
+    margin-bottom: 0;
+}
+
+.chat-composer-row .chat-emotes {
+    width: 44px;
+}
+
+.chat-log :is(.chat-message-time, .chat-quote-text) {
+    font-weight: var(--weight-text);
+}
+
+.chat-toast .chat-toast-author {
+    margin: 0;
+    margin-block-end: -6px;
+    margin-inline-start: 10px;
+}
+
+:dir(rtl) .chat-toast .chat-toast-author {
+    transform: rotate(3deg);
 }

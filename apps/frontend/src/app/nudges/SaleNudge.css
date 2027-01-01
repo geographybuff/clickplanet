@@ -1,0 +1,340 @@
+/* The sale is a moment like the others: the sunburst, the title, the cut on a sale tag. */
+/* The sale makes no sound: the stage lands with no shake. */
+.sale-nudge .moment-frame-stage {
+    animation: moment-thud 240ms ease-out 420ms;
+}
+
+.sale-nudge-close {
+    position: fixed;
+    top: calc(var(--space-3) + env(safe-area-inset-top, 0px));
+    inset-inline-end: var(--space-3);
+    z-index: 2;
+}
+
+/* The title keeps clear of the close button on both sides, so it stays centred. A width, not a padding: a word too long
+   for it must overflow the box, which is what steps the title down a size. */
+.sale-nudge .moment-frame-head {
+    width: calc(100% - 2 * (var(--space-6) + var(--space-3)));
+}
+
+/* Beside the button a phone has no room for "Рождественская" at that size either: Cyrillic follows the screen's width. */
+@media (max-width: 420px) {
+    .sale-nudge .moment-frame-head[data-step="down"]:is(:lang(ru), :lang(bg)) {
+        font-size: min(var(--display-xl), 6.7vw);
+    }
+}
+
+.sale-nudge-burst {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    margin: var(--space-5) 0 var(--space-4);
+}
+
+.sale-nudge-rays {
+    inset: -70% -45%;
+    z-index: 0;
+    opacity: 0.4;
+}
+
+/* A swing tag on its string, the cut on it. */
+.sale-nudge-tag {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    padding: var(--space-2) var(--space-5) 0 calc(var(--space-6) + var(--space-3));
+    background: var(--alert);
+    border: var(--outline) solid var(--ink);
+    border-radius: var(--radius-l) var(--radius-m) var(--radius-m) var(--radius-l);
+    box-shadow: var(--drop-l), inset 0 calc(-1 * var(--lip)) 0 var(--alert-shade), inset 0 var(--edge) 0 var(--alert-light);
+    rotate: 5deg;
+    animation: moment-slam 520ms cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--impact) both;
+}
+
+.sale-nudge-tag::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: var(--space-4);
+    width: 14px;
+    height: 14px;
+    margin-top: -7px;
+    background: var(--ink);
+    border-radius: 50%;
+    box-shadow: inset 0 var(--edge) 0 var(--alert-shade), 0 0 0 var(--outline-thin) var(--alert-shade);
+}
+
+.sale-nudge-tag::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: calc(var(--space-4) + 7px);
+    width: 64px;
+    height: 3px;
+    margin-top: -1px;
+    background: var(--text);
+    border-radius: var(--radius-pill);
+    box-shadow: 0 0 0 1px var(--ink);
+    transform-origin: 0 50%;
+    rotate: 200deg;
+}
+
+.sale-nudge-cut {
+    font-family: var(--font-display);
+    padding-top: 0.1em;
+    font-size: clamp(56px, min(19vw, 14vh), var(--display-hero));
+    line-height: 1;
+    color: var(--alert-ink);
+    white-space: nowrap;
+    translate: var(--display-lift);
+}
+
+.sale-nudge-line {
+    position: relative;
+    z-index: 1;
+    margin: var(--space-2) 0 var(--space-4);
+    font-size: var(--text-l);
+    font-weight: var(--weight-text);
+    color: var(--text);
+    text-shadow: var(--text-drop);
+    text-wrap: balance;
+}
+
+.sale-nudge-plans {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    width: min(420px, 100%);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sale-nudge-plan {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--space-2) var(--space-1) calc(var(--space-3) + var(--lip-s));
+    background: var(--panel-raised);
+    border: var(--outline) solid var(--ink);
+    border-radius: var(--radius-m);
+    box-shadow: var(--depth-box);
+}
+
+.sale-nudge-plan-name {
+    padding-top: 3px;
+    font-family: var(--font-display);
+    font-size: var(--display-s);
+    line-height: 1.1;
+    color: var(--text-soft);
+    white-space: nowrap;
+    translate: var(--display-lift);
+}
+
+.sale-nudge-was {
+    font-family: var(--font-display);
+    font-size: var(--display-m);
+    line-height: 1;
+    color: var(--text-soft);
+    white-space: nowrap;
+}
+
+.sale-nudge-was .shop-currency {
+    font-size: 0.8em;
+}
+
+.sale-nudge-now {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 2px;
+    padding-top: 2px;
+    font-family: var(--font-display);
+    font-size: var(--display-xl);
+    line-height: 1;
+    color: var(--gold);
+    -webkit-text-stroke: var(--stroke-m) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-m);
+    white-space: nowrap;
+    translate: var(--display-lift);
+}
+
+.sale-nudge-now .shop-currency {
+    font-size: 0.55em;
+    line-height: 1;
+}
+
+/* The Shekel poster: one column, and on a short screen the tag, its line and the clock beside the packs. */
+.sale-nudge-poster {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+/* A Shekel pack on the poster: its pile, how many, the struck list price and the price today, centred in the card's
+   face (the card less its lip). The card measures its width: a long price gets smaller rather than leave it. */
+.sale-nudge-pack {
+    container-type: inline-size;
+    justify-content: center;
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + var(--lip-s));
+}
+
+.sale-nudge-pack .shekel-pile {
+    width: 64px;
+    max-width: 100%;
+}
+
+.sale-nudge-pack-count {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: var(--display-m);
+    line-height: 1;
+    color: var(--text);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    white-space: nowrap;
+}
+
+/* Digits alone ride about 0.15em over the middle of their line in Luckiest Guy: 0.31em more on top centres them, as
+   on the wallet's balance. Each line's ink then sits in the middle of its box, so the stack sits in the card's face. */
+.sale-nudge-pack-count bdi,
+.sale-nudge-pack .sale-nudge-was,
+.sale-nudge-packs .sale-nudge-now {
+    padding-top: 0.31em;
+    translate: var(--display-lift-digits);
+}
+
+/* The slant leans the digits' ink 0.07em to the right of their box: pulled back, the count sits on the card's centre
+   line with the prices. */
+.sale-nudge-pack-count bdi {
+    position: relative;
+    left: -0.1em;
+}
+
+.sale-nudge-pack-count .shekel-icon {
+    width: 0.9em;
+    height: 0.9em;
+}
+
+/* The price ends the stack at its baseline: the face's descent under the digits holds no ink. */
+.sale-nudge-packs .sale-nudge-now {
+    margin-bottom: -0.3em;
+    font-size: min(var(--display-xl), calc(100cqi / (var(--price-chars, 6) * 0.62)));
+}
+
+.sale-nudge-clock {
+    position: relative;
+    z-index: 1;
+    margin: var(--space-4) 0 0;
+    padding: 3px var(--space-3) 2px;
+    color: var(--text);
+    background: var(--panel-sunk);
+    border: var(--outline) solid var(--ink);
+    border-radius: var(--radius-m);
+    box-shadow: var(--depth-well);
+    font-weight: var(--weight-text);
+    font-size: var(--text-l);
+    font-variant-numeric: tabular-nums;
+    text-wrap: balance;
+}
+
+.sale-nudge-fine {
+    position: relative;
+    z-index: 1;
+    max-width: 360px;
+    margin: var(--space-4) 0 0;
+    font-size: var(--text-xs);
+    color: var(--text-soft);
+    text-wrap: balance;
+}
+
+/* A desktop's screen: the plans as large as the tag. */
+@media (min-width: 769px) and (min-height: 601px) {
+    .sale-nudge-plans {
+        width: min(480px, 100%);
+    }
+
+    .sale-nudge-plan-name {
+        font-size: var(--display-m);
+    }
+
+    .sale-nudge-now {
+        font-size: var(--display-xxl);
+    }
+}
+
+/* A short screen (a phone held sideways): a smaller tag, so the plans show above the button. The Shekel poster goes
+   in two columns there, the tag, its line and the clock beside the packs, so nothing scrolls under the button. */
+@media (max-height: 500px) {
+    .sale-nudge-burst {
+        margin: var(--space-3) 0 var(--space-2);
+    }
+
+    .sale-nudge-cut {
+        font-size: var(--display-xxl);
+    }
+
+    .sale-nudge-poster {
+        display: grid;
+        grid-template: "tag packs" auto "line packs" auto "clock packs" auto / minmax(0, 2fr) minmax(0, 3fr);
+        align-content: center;
+        align-items: center;
+        justify-items: center;
+        column-gap: var(--space-4);
+    }
+
+    .sale-nudge-poster .sale-nudge-burst {
+        grid-area: tag;
+        margin: 0;
+    }
+
+    .sale-nudge-poster .sale-nudge-line {
+        grid-area: line;
+        margin: var(--space-2) 0 0;
+    }
+
+    .sale-nudge-poster .sale-nudge-packs {
+        grid-area: packs;
+    }
+
+    .sale-nudge-poster .sale-nudge-clock {
+        grid-area: clock;
+        margin: var(--space-2) 0 0;
+        font-size: var(--text-m);
+        text-align: center;
+    }
+
+    .sale-nudge-poster .sale-nudge-cut {
+        font-size: var(--display-xl);
+    }
+
+    .sale-nudge-pack .shekel-pile {
+        display: none;
+    }
+
+    /* Without the pile the count tops the stack: the air over its digits goes, as the price's under them. */
+    .sale-nudge-pack-count {
+        margin-top: -0.25em;
+    }
+
+    .sale-nudge-packs .sale-nudge-now {
+        font-size: min(var(--display-l), calc(100cqi / (var(--price-chars, 6) * 0.62)));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sale-nudge .moment-frame-stage {
+        animation: none;
+    }
+
+    .sale-nudge-tag {
+        animation: moment-appear 300ms ease-out both;
+    }
+}

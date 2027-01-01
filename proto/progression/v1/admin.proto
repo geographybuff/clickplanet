@@ -1,0 +1,241 @@
+syntax = "proto3";
+
+package progression.v1;
+
+import "progression/v1/progression.proto";
+import "progression/v1/rules.proto";
+import "progression/v1/title.proto";
+
+// No authentication of its own: served on the console listener, and on the admin listener behind its gate. Never the public router.
+service AdminService {
+  // Gives every account the titles the rules give it and takes back the ones they no longer do, after a deploy that
+  // adds a title or changes a rule. A second run changes nothing.
+  rpc ReconcileTitles(ReconcileTitlesRequest) returns (ReconcileTitlesResponse);
+
+  // Counts each account's days played again from planet's ledger, once, after the deploy that started counting them:
+  // a day is a UTC day with a take, and the days played never go below the best streak nor below what is counted
+  // already. A second run changes nothing. Run it with dry_run first, off-peak: each page of 500 accounts is a scan of
+  // their ledger rows.
+  rpc BackfillDaysPlayed(BackfillDaysPlayedRequest) returns (BackfillDaysPlayedResponse);
+
+  // Counts each account's takes by country from planet's ledger, once, after the deploy that started keeping them:
+  // every take before the first one counted live, and each event a revert forgot taken off. A second run changes
+  // nothing; an account that took a tile below its bound while its page was read is left out, for the next run. A dry
+  // run counts the accounts it would fill and asks planet nothing. Run it off-peak: each page of 500 accounts is a scan
+  // of their ledger rows.
+  rpc BackfillTakesByCountry(BackfillTakesByCountryRequest) returns (BackfillTakesByCountryResponse);
+
+  // Raises every linked account to the level its XP reaches, after a deploy that changes what gives XP or the curve, and
+  // removes a guest's level. It never lowers one: a level the players saw stays. It tells no player and pays no
+  // level-up bonus; it tells the bonuses module what every account read unlocks (bonuses.v1.KeepUnlocks). A second run
+  // changes nothing. Run it with dry_run first.
+  rpc ReconcileLevels(ReconcileLevelsRequest) returns (ReconcileLevelsResponse);
+
+  // Forgives one UTC day an account missed, so its streak runs through it, as though it had played that day. The streak
+  // is counted again over the days planet's ledger holds a take on, the streak's own days, the days forgiven before and
+  // this one; the best streak rises with it. A forgiven day is no take: the days played, the tiles, the XP and every
+  // other stat stay. The day must be before today (UTC), not played, not forgiven already, and join the streak's run: a
+  // gap in it, the day before it, or the day after the last day played (the player missed yesterday and has not played
+  // today), which becomes the streak's last day so the next take extends it. Refused: NotFound for an account with no
+  // stats, InvalidArgument for today or a later day, AlreadyExists for a day forgiven already, FailedPrecondition for a
+  // day played, a day that joins nothing, or an account that never took a tile. Run it with dry_run first.
+  rpc ForgiveMissedDay(ForgiveMissedDayRequest) returns (ForgiveMissedDayResponse);
+
+  // Gives one account a season's Top 1, Top 2 or Top 3 title (season_<n>_top_<place>), the title of the season's best
+  // players, which no career earns: read the season's board first (scoring's GetBoard for the book season-<n>, once the
+  // season ended), and give each of its first three its place. A tie on the board shares the place, so two players level
+  // first each get Top 1, by a call each. The title is a keepsake: the reconciliation never takes it back, and no call
+  // does, so check the account and the place with dry_run first. A player with the game open sees it earned at once.
+  // An account that holds it already is answered granted false, and nothing changes. Refused: InvalidArgument for a
+  // place other than 1, 2 or 3, FailedPrecondition for an account that is not a signed-in player (a guest earns no
+  // title, and an account player does not know is none).
+  rpc GrantSeasonTop(GrantSeasonTopRequest) returns (GrantSeasonTopResponse);
+
+  // Gives an account streak freezes. A freeze is used on its own when the account misses a UTC day: the first take
+  // after k missed days uses k freezes and the streak runs through them, as through a forgiven day; a gap longer than
+  // the freezes held breaks the streak and uses none. A frozen day is no take: the days played and the XP stay. The
+  // grant_id is the caller's, any text of 1 to 64 characters: a second call with the same id grants nothing. Refused:
+  // NotFound for an account with no stats, InvalidArgument for no freezes or a bad grant_id, AlreadyExists for a
+  // grant_id granted already, FailedPrecondition for a grant that would hold more than streak.freezesHeld (GetRules).
+  // Run it with dry_run first.
+  rpc GrantFreezes(GrantFreezesRequest) returns (GrantFreezesResponse);
+
+  // Every rule set progression keeps, and the one it plays now: the most streak freezes an account may hold.
+  // SaveRuleSet changes one. Progression plays "default": the schedule names none of its sets.
+  rpc GetRules(GetRulesRequest) returns (GetRulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Makes a set, or replaces its values. A save of the set that plays now takes over at once. A save of default is
+  // refused while another set could not play over it.
+  rpc SaveRuleSet(SaveRuleSetRequest) returns (SaveRuleSetResponse);
+
+  // What the game keeps of one account's progression, a guest's too: the stats as kept, the titles, every country it took tiles for and from.
+  // An account it keeps nothing about is zeros, not NotFound: player.v1's GetPlayer says whether it is one.
+  rpc GetProgress(AdminGetProgressRequest) returns (AdminGetProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ReconcileTitlesRequest {}
+
+message ReconcileTitlesResponse {
+  uint32 granted = 1;
+  uint32 revoked = 2;
+}
+
+message BackfillDaysPlayedRequest {
+  // Counts what would change, and writes nothing.
+  bool dry_run = 1;
+}
+
+message BackfillDaysPlayedResponse {
+  // The accounts with stats, every one read.
+  uint32 accounts = 1;
+  // The accounts whose days played went up, or would.
+  uint32 changed = 2;
+}
+
+message BackfillTakesByCountryRequest {
+  // Counts the accounts it would fill, reads no ledger and writes nothing.
+  bool dry_run = 1;
+}
+
+message BackfillTakesByCountryResponse {
+  // The accounts with stats, every one read.
+  uint32 accounts = 1;
+  // The accounts whose takes the ledger filled, or would.
+  uint32 filled = 2;
+  // The accounts that took a tile below their bound while their page was read: run it again.
+  uint32 skipped = 3;
+}
+
+message ReconcileLevelsRequest {
+  // Counts what would change, and writes nothing.
+  bool dry_run = 1;
+}
+
+message ReconcileLevelsResponse {
+  // The run never lowers a level since the levels are shown.
+  reserved 2;
+  reserved "lowered";
+
+  // The accounts whose level went up, or would.
+  uint32 raised = 1;
+  // The guests whose level was taken off, or would be.
+  uint32 removed = 3;
+}
+
+message ForgiveMissedDayRequest {
+  string account_id = 1;
+  // The UTC day the account missed, as YYYY-MM-DD.
+  string day = 2;
+  // Answers what would change, and writes nothing.
+  bool dry_run = 3;
+}
+
+message ForgiveMissedDayResponse {
+  // The stats as kept before the call: the streak's days, its last day and the best streak.
+  Stats before = 1;
+  // The stats as kept after it, or as they would be after a dry run.
+  Stats after = 2;
+  // Every day forgiven to the account, in order, this one too.
+  repeated string forgiven_days = 3;
+}
+
+message GrantSeasonTopRequest {
+  // The season's number: 0 for season 0.
+  uint32 season = 1;
+  // The account's place on the season's board: 1, 2 or 3.
+  uint32 place = 2;
+  string account_id = 3;
+  // Answers what would change, and writes nothing.
+  bool dry_run = 4;
+}
+
+message GrantSeasonTopResponse {
+  // The title, as the player's card shows it.
+  Title title = 1;
+  // Whether the call gave it, or would: false when the account held it already.
+  bool granted = 2;
+}
+
+message AdminGetProgressRequest {
+  string account_id = 1;
+}
+
+message AdminGetProgressResponse {
+  Stats stats = 1;
+  uint64 messages_sent = 2;
+  repeated Title titles = 3;
+  Title worn_title = 4;
+  repeated CountryTiles plays_for = 5;
+  repeated CountryTiles plays_against = 6;
+  // The level kept, 0 for none: a guest, or an account no fact has raised yet.
+  uint32 level = 7;
+  // The UTC days with at least one take, or one paid action on the world Void.
+  uint64 days_played = 8;
+  // The XP the stats give, a guest's too, though a guest has no level.
+  XpBreakdown xp = 9;
+  // The missions done, by kind, as missions told them: a guest's too, paid or not.
+  repeated MissionTally missions_by_kind = 10;
+}
+
+// The XP an account's stats give, by source. A message gives none, so it has no field.
+message XpBreakdown {
+  uint64 total = 1;
+  uint64 tiles_taken = 2;
+  uint64 days_played = 3;
+  uint64 missions_done = 4;
+  uint64 bombs_dropped = 5;
+  uint64 boxes_caught = 6;
+  uint64 right_answers = 7;
+  uint64 tiles_fortified = 8;
+  uint64 void_strikes = 9;
+}
+
+// The missions of one kind an account has done in all.
+message MissionTally {
+  // The kind as missions names it in its briefs: missions.v1.MissionKind without its prefix, in lower case.
+  string kind = 1;
+  uint64 done = 2;
+  // Their goals, summed: what the kind's XP is paid on.
+  uint64 goals = 3;
+}
+
+message GrantFreezesRequest {
+  string account_id = 1;
+  // How many freezes to give: at least one.
+  uint32 freezes = 2;
+  // The caller's id for this grant, 1 to 64 characters: a grant told twice gives its freezes once.
+  string grant_id = 3;
+  // Answers what would change, and writes nothing.
+  bool dry_run = 4;
+}
+
+message GrantFreezesResponse {
+  // The freezes held as kept before the call.
+  uint32 held_before = 1;
+  // The freezes held as kept after it, or as they would be after a dry run.
+  uint32 held_after = 2;
+}
+
+message GetRulesRequest {}
+
+message GetRulesResponse {
+  // Every set postgres keeps, "default" first, as kept: one that cannot play too, so it can be mended.
+  repeated RuleSet sets = 1;
+  // The set progression plays now: "default".
+  string playing = 2;
+}
+
+message RuleSet {
+  string name = 1;
+  Rules rules = 2;
+}
+
+message SaveRuleSetRequest {
+  RuleSet set = 1;
+}
+
+message SaveRuleSetResponse {}

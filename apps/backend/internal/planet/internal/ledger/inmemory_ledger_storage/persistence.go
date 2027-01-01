@@ -9,7 +9,9 @@ import (
 	"maps"
 	"time"
 
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/ledger"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpatomic"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpcolls"
 )
 
@@ -25,7 +27,7 @@ type Stored struct {
 
 type Marks struct {
 	Head      ledger.Position
-	Forgotten map[ledger.Caller]ledger.Position
+	Forgotten map[ledger.Caller]ledger.Span
 }
 
 type Changes struct {
@@ -70,7 +72,8 @@ func (s *Storage) restoreLocked(stored Stored) error {
 	if stored.Position < s.next {
 		return fmt.Errorf("%w: event at %d overlaps events up to %d", errCorruptState, stored.Position, s.next)
 	}
-	if _, err := ledger.EventOf(stored.Entry); err != nil {
+	event, err := ledger.EventOf(stored.Entry)
+	if err != nil {
 		return fmt.Errorf("%w: event at %d: %w", errCorruptState, stored.Position, err)
 	}
 
@@ -80,19 +83,19 @@ func (s *Storage) restoreLocked(stored Stored) error {
 		}
 		s.next = stored.Position
 	}
-	s.appendLocked(stored.Entry)
+	s.appendSavedLocked(stored.Entry, transferOf(event))
 
 	return nil
 }
 
-func (s *Storage) applyMarksLocked(head ledger.Position, forgotten map[ledger.Caller]ledger.Position) {
+func (s *Storage) applyMarksLocked(head ledger.Position, forgotten map[ledger.Caller]ledger.Span) {
 	if s.headPositionLocked() < head {
 		s.next = max(s.next, head)
 		s.dropLocked(int(head - s.headPositionLocked())) //nolint:gosec // bounded by what was loaded.
 	}
 
 	if forgotten == nil {
-		forgotten = make(map[ledger.Caller]ledger.Position)
+		forgotten = make(map[ledger.Caller]ledger.Span)
 	}
 	s.forgotten = forgotten
 	s.forgetMarksLocked()
@@ -138,20 +141,15 @@ func (s *Storage) Flush(ctx context.Context) error {
 	}
 
 	views := s.viewsLocked(from)
+	marks := s.marksLocked(head)
 	dirty := s.dirtyMarks
 	s.dirtyMarks = cpcolls.NewSet[ledger.Caller]()
-	forgotten := make(map[ledger.Caller]ledger.Position, dirty.Len())
-	dirty.ForEach(func(caller ledger.Caller) {
-		if before, ok := s.forgotten[caller]; ok {
-			forgotten[caller] = before
-		}
-	})
 	s.mu.Unlock()
 
 	err := s.persistence.Save(ctx, Changes{
 		From:    from,
 		Entries: storedOf(views),
-		Marks:   Marks{Head: head, Forgotten: forgotten},
+		Marks:   marks,
 	})
 
 	s.mu.Lock()
@@ -162,9 +160,21 @@ func (s *Storage) Flush(ctx context.Context) error {
 	}
 	s.saved = end
 	s.savedHead = head
+	s.savedMarks.keep(s.headPositionLocked(), marks.Forgotten)
 	s.mu.Unlock()
 
 	return nil
+}
+
+func (s *Storage) marksLocked(head ledger.Position) Marks {
+	forgotten := make(map[ledger.Caller]ledger.Span, s.dirtyMarks.Len())
+	s.dirtyMarks.ForEach(func(caller ledger.Caller) {
+		if read, ok := s.forgotten[caller]; ok {
+			forgotten[caller] = read
+		}
+	})
+
+	return Marks{Head: head, Forgotten: forgotten}
 }
 
 func storedOf(views []view) iter.Seq[Stored] {
@@ -180,4 +190,75 @@ func storedOf(views []view) iter.Seq[Stored] {
 			}
 		}
 	}
+}
+
+// AppendWith prepares the map first, while other plays can still append. Only
+// once it has locked the world do we take the ledger tail and assign a position.
+// The transaction must resolve a lost commit reply before returning.
+func (s *Storage) AppendWith(ctx context.Context, on clicks.Stage, tx cpatomic.Transactioner, keep func(context.Context) ([]ledger.Event, error)) error {
+	var (
+		entries []ledger.Entry
+		nets    []map[string]int64
+		head    ledger.Position
+		marks   Marks
+		locked  bool
+	)
+	defer func() {
+		if locked {
+			s.mu.Unlock()
+			s.flushMu.Unlock()
+		}
+	}()
+	err := tx.InTx(ctx, func(ctx context.Context) error {
+		events, err := keep(ctx)
+		if err != nil {
+			return err
+		}
+		entries = make([]ledger.Entry, 0, len(events))
+		nets = make([]map[string]int64, 0, len(events))
+		for _, event := range events {
+			entry, err := event.Entry()
+			if err != nil {
+				return fmt.Errorf("failed to encode event: %w", err)
+			}
+			entry.Stage = on
+			entries = append(entries, entry)
+			nets = append(nets, transferOf(event))
+		}
+		if !s.flushMu.TryLock() {
+			return clicks.ErrWorldBusy
+		}
+		if !s.mu.TryLock() {
+			s.flushMu.Unlock()
+			return clicks.ErrWorldBusy
+		}
+		locked = true
+		head = s.headPositionLocked()
+		from := max(s.saved, head)
+		tail := storedOf(s.viewsLocked(from))
+		marks = s.marksLocked(head)
+		return s.persistence.Save(ctx, Changes{From: from, Marks: marks, Entries: func(yield func(Stored) bool) {
+			for stored := range tail {
+				if !yield(stored) {
+					return
+				}
+			}
+			for i, entry := range entries {
+				if !yield(Stored{Position: s.next + ledger.Position(i), Entry: entry}) {
+					return
+				}
+			}
+		}})
+	})
+	if err != nil {
+		return fmt.Errorf("failed to commit event and its effects: %w", err)
+	}
+	for i, entry := range entries {
+		s.appendSavedLocked(entry, nets[i])
+	}
+	s.dirtyMarks = cpcolls.NewSet[ledger.Caller]()
+	s.saved = s.next
+	s.savedHead = head
+	s.savedMarks.keep(s.headPositionLocked(), marks.Forgotten)
+	return nil
 }

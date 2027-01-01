@@ -1,17 +1,22 @@
-export type ClickBudget = {
-    tokens: number
+import {ClickStock} from "@clickplanet/ui/clickBudget.ts"
 
-    capacity: number
+export {canClick, nextClickProgress, now, refilling, secondsToOneMore, tokensAt, withInFlight} from "@clickplanet/ui/clickBudget.ts"
 
-    perSecond: number
-
+export type ClickBudget = ClickStock & {
     price?: ClickPrice
 
     linkedMultiplier?: number
 
     sharedWith?: SharedBy
 
-    readAt: number
+    // The rules in force freeze the map: no click is taken.
+    frozen?: boolean
+
+    fastStart?: boolean
+
+    // The last click answered took less than a whole click, inside a rally's ring of its flag: what it took, and until when
+    // (the page's clock) a ring of that flag is on.
+    rally?: {cost: number, until: number}
 }
 
 export type SharedBy = "guests" | "network"
@@ -24,37 +29,9 @@ export type ClickPrice = {
     next?: {share: number, slowdown: number}
 }
 
-export function now(): number {
-    return performance.now()
-}
-
-export function tokensAt(budget: ClickBudget, at: number): number {
-    const elapsed = Math.max(0, at - budget.readAt) / 1000
-    const refilled = budget.tokens + elapsed * budget.perSecond
-
-    return Math.max(0, Math.min(budget.capacity, refilled))
-}
-
-export function nextClickProgress(budget: ClickBudget, at: number): number {
-    const tokens = tokensAt(budget, at)
-    if (tokens >= budget.capacity) return 1
-
-    return tokens - Math.floor(tokens)
-}
-
-export function secondsToNextClick(budget: ClickBudget, at: number): number {
-    const tokens = tokensAt(budget, at)
-    if (tokens >= 1) return 0
-    if (budget.perSecond <= 0) return Infinity
-
-    return (1 - tokens) / budget.perSecond
-}
-
-export function secondsToOneMore(budget: ClickBudget, at: number): number | undefined {
-    const tokens = tokensAt(budget, at)
-    if (tokens >= budget.capacity || budget.perSecond <= 0) return undefined
-
-    return (Math.floor(tokens) + 1 - tokens) / budget.perSecond
+// The bank says the clicks cost less: the last one answered was inside a ring of its flag, and a ring of it is still on.
+export function rallied(budget: ClickBudget, at: number): boolean {
+    return budget.rally !== undefined && at < budget.rally.until
 }
 
 export interface ClickBudgetSource {

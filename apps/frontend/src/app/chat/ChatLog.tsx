@@ -1,325 +1,532 @@
-import {Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
-import {BombAnnouncement, ChatAnnouncement, ChatMessage, MuteAnnouncement, Reaction, RoundAnnouncement} from "../../backends/chat.ts";
-import {PlayerLine} from "../../backends/player.ts";
-import {Countries} from "../../domain/countries.ts";
+import {memo, ReactNode, useCallback, useEffect, useMemo} from "react";
+import {useShallow} from "zustand/react/shallow";
+import {BombAnnouncement, ChampionAnnouncement, ChatAnnouncement, ChatMessage, ClashFactAnnouncement, FlagMissionAnnouncement,
+    FortifyAnnouncement, KnockOutAnnouncement, RallyAnnouncement, MuteAnnouncement, MuteKind, Reaction, RoundAnnouncement,
+    TsunamiAnnouncement, WorldGrewAnnouncement, MoveAnnouncement, ClashOpenedAnnouncement, ClashEndedAnnouncement} from "../../backends/chat.ts";
+import SharedChatLog, {ChatLogWords, LinePicking} from "@clickplanet/ui/chat/ChatLog.tsx";
 import AdminCrown from "../components/AdminCrown.tsx";
 import CountryFlag from "../components/CountryFlag.tsx";
-import StreakFlame from "../components/StreakFlame.tsx";
-import TitleBadge from "../titles/TitleBadge.tsx";
-import {ChevronIcon} from "../components/icons.tsx";
-import {ChatLogEntry, interleave, newestAt, startsGroup} from "../../domain/chatLog.ts";
-import {describeBlast} from "../../domain/blast.ts";
-import {describeMute} from "../../domain/mute.ts";
-import {medalOf, roundOverLine} from "../../domain/roundReveal.ts";
-import {truncate} from "../truncate.ts";
-import {authorOf, authorStyle} from "./authorStyle.ts";
+import Streak from "../badges/Streak.tsx";
+import WornTitle from "../badges/WornTitle.tsx";
+import {useBadges} from "../badges/badgesStore.ts";
+import {useWorn} from "../cosmetics/wornStore.ts";
+import {useFlags} from "../flags/flagsStore.ts";
+import {useNamed} from "../../i18n/named.ts";
+import SocialName from "../cosmetics/social/SocialName.tsx";
+import {muteLengthOf, MuteUnit, PERMANENT_SECONDS} from "../../domain/mute.ts";
+import {authorOf} from "./chatAuthor.ts";
+import {lineOf} from "../nameplates/nameplate.ts";
+import {useNameplates} from "../nameplates/nameplatesStore.ts";
+import {QUOTE_LEADS} from "./quoteLeads.ts";
 import ReactionBar, {AddReactionButton} from "./ReactionBar.tsx";
+import {usePlayerCard} from "../players/playerCardStore.ts";
+import {useChat} from "./chatStore.ts";
+import {partsOf} from "../missions/orderParts.tsx";
+import {t, translator} from "../../i18n/page.ts";
+import {rich} from "../../i18n/rich.tsx";
+import {Key} from "../../i18n/translator.ts";
+import {groundsNamed} from "../news/groundsNamed.ts";
+import {Emote, emoteIn} from "./emotes.ts";
+import {ChatEmote} from "./Emotes.tsx";
+import {regionName, useClashDoor} from "../clashes/clashDoor.ts";
+import BonusIcon from "@clickplanet/ui/BonusIcon.tsx";
+import RankCoin from "@clickplanet/ui/RankCoin.tsx";
+import {MutedIcon, WaveIcon} from "@clickplanet/ui/icons.tsx"
+import Art from "../art/Art.tsx"
+;
+import "./ChatLog.css";
 
 export type ChatLogProps = {
     messages: ChatMessage[]
     announcements?: ChatAnnouncement[]
     loading: boolean
     flashing?: ReadonlySet<string>
-    onOpenPlayer?: (player: PlayerLine) => void
     onReact?: (messageId: string, reaction: Reaction, on: boolean) => void
+    onReply?: (message: ChatMessage) => void
+    onReport?: (message: ChatMessage) => void
+    own?: (message: ChatMessage) => boolean
     seenUntil?: number
     onSeen?: (at: number) => void
     watching?: boolean
 }
 
-const AUTHOR_MAX_LENGTH = 16
+const CLOCK: Intl.DateTimeFormatOptions = {hour: "2-digit", minute: "2-digit"}
 
-const clock = new Intl.DateTimeFormat(undefined, {hour: "2-digit", minute: "2-digit"})
-
-const PINNED_SLACK_PX = 40
-
-const SEEN_SLACK_PX = 4
-
-const CONTEXT_ABOVE_UNSEEN_PX = 24
-
-const NO_ANNOUNCEMENTS: ChatAnnouncement[] = []
-
-export default function ChatLog(props: ChatLogProps) {
-    const scroll = useRef<HTMLDivElement>(null)
-    const pinned = useRef(true)
-    const placed = useRef(false)
-    const reported = useRef(0)
-    const [behind, setBehind] = useState(false)
-    const [picking, setPicking] = useState<string | undefined>(undefined)
-    const announcements = props.announcements ?? NO_ANNOUNCEMENTS
-    const listed = !props.loading && (props.messages.length > 0 || announcements.length > 0)
-    const newest = newestAt(props.messages, announcements)
-
-    // Decided once, as the log opens: it stays put while the player reads down from it.
-    const [unseenAfter, setUnseenAfter] = useState<number | null>()
-    if (unseenAfter === undefined && listed) {
-        const seenUntil = props.seenUntil
-        setUnseenAfter(seenUntil !== undefined && newest !== undefined && newest > seenUntil ? seenUntil : null)
-    }
-
-    const latest = useRef({onSeen: props.onSeen, watching: props.watching ?? true, seenUntil: props.seenUntil, newest})
-    latest.current = {onSeen: props.onSeen, watching: props.watching ?? true, seenUntil: props.seenUntil, newest}
-
-    const look = useCallback(() => {
-        const element = scroll.current
-        if (!element) return
-
-        const {onSeen, watching, seenUntil, newest} = latest.current
-        if (watching) {
-            const shown = lastShownAt(element)
-            if (shown !== undefined && shown > Math.max(seenUntil ?? 0, reported.current)) {
-                reported.current = shown
-                onSeen?.(shown)
-            }
-        }
-        const seen = Math.max(seenUntil ?? 0, reported.current)
-        setBehind(!pinned.current && newest !== undefined && newest > seen)
-    }, [])
-
-    useLayoutEffect(() => {
-        const element = scroll.current
-        if (!element) return
-
-        if (!placed.current) {
-            placed.current = true
-            const unseen = element.querySelector<HTMLElement>(".chat-unseen")
-            element.scrollTop = unseen
-                ? Math.max(0, offsetIn(element, unseen) - CONTEXT_ABOVE_UNSEEN_PX)
-                : element.scrollHeight
-            pinned.current = distanceToBottom(element) <= PINNED_SLACK_PX
-        } else if (pinned.current) {
-            element.scrollTop = element.scrollHeight
-        }
-        look()
-    }, [props.messages, announcements, unseenAfter, look])
-
-    useEffect(() => {
-        if (props.watching ?? true) look()
-    }, [props.watching, look])
-
-    useEffect(() => {
-        const element = scroll.current
-        if (!element || typeof ResizeObserver === "undefined") return
-
-        const observer = new ResizeObserver(() => {
-            if (pinned.current) element.scrollTop = element.scrollHeight
-            look()
-        })
-        observer.observe(element)
-        return () => observer.disconnect()
-    }, [listed, look])
-
-    const onScroll = () => {
-        const element = scroll.current
-        if (!element) return
-        pinned.current = distanceToBottom(element) <= PINNED_SLACK_PX
-        look()
-    }
-
-    const pick = (id: string) => (open: boolean) => setPicking(open ? id : undefined)
-
-    const jumpToLatest = () => {
-        const element = scroll.current
-        if (!element) return
-        element.scrollTop = element.scrollHeight
-        pinned.current = true
-        look()
-    }
-
-    if (props.loading) {
-        return <div className="chat-log chat-log-empty">
-            <p>Loading the chat…</p>
-        </div>
-    }
-
-    if (props.messages.length === 0 && announcements.length === 0) {
-        return <div className="chat-log chat-log-empty">
-            <p>Nobody has said anything yet. Go on.</p>
-        </div>
-    }
-
-    return <div className="chat-log-shell">
-        <div className="chat-log" ref={scroll} onScroll={onScroll}>
-            <ul className="chat-messages" aria-live="polite">
-                {interleave(props.messages, announcements).map((entry, index, entries) => {
-                    const unseen = unseenAfter != null && atOf(entry) > unseenAfter
-                        && (index === 0 || atOf(entries[index - 1]) <= unseenAfter)
-                    return <Fragment key={entry.kind === "message" ? entry.message.id : entry.announcement.id}>
-                        {unseen && <li className="chat-unseen" role="separator">Unread</li>}
-                        {entry.kind === "announcement"
-                            ? <AnnouncementLine announcement={entry.announcement}/>
-                            : <MessageLine message={entry.message}
-                                           previous={entries[index - 1]}
-                                           flashing={props.flashing}
-                                           picking={picking}
-                                           pick={pick}
-                                           onOpenPlayer={props.onOpenPlayer}
-                                           onReact={props.onReact}/>}
-                    </Fragment>
-                })}
-            </ul>
-        </div>
-
-        {behind && <button type="button" className="chat-jump" onClick={jumpToLatest}>
-            New messages
-            <ChevronIcon size={14}/>
-        </button>}
-    </div>
+const MUTE_LINES: Record<MuteKind, Record<MuteUnit, Key>> = {
+    chat: {
+        week: "mute.chat.week",
+        day: "mute.chat.day",
+        hour: "mute.chat.hour",
+        minute: "mute.chat.minute",
+        second: "mute.chat.second",
+    },
+    gifs: {
+        week: "mute.gifs.week",
+        day: "mute.gifs.day",
+        hour: "mute.gifs.hour",
+        minute: "mute.gifs.minute",
+        second: "mute.gifs.second",
+    },
 }
 
-type MessageLineProps = {
-    message: ChatMessage
-    previous: ChatLogEntry | undefined
-    flashing?: ReadonlySet<string>
-    picking: string | undefined
-    pick: (id: string) => (open: boolean) => void
-    onOpenPlayer?: (player: PlayerLine) => void
-    onReact?: (messageId: string, reaction: Reaction, on: boolean) => void
-}
+// The shared log, with what only this game has: the nameplates, the flags, the titles, the reactions, the
+// announcements, the player's card and the reports this page made. Its render props stay the same and each line reads its
+// own author's nameplate, so a line draws again only when it changes (see docs/chat.md).
+function ChatLog({onReact, ...props}: ChatLogProps) {
+    const reported = useChat((chat) => chat.reported)
+    const openPlayer = usePlayerCard((card) => card.open)
+    const {own} = props
+    const {authors, accounts} = useMemo(() => accountsIn(props.messages), [props.messages])
+    // Only the log's authors: a name read for a tag on the globe draws nothing here.
+    const plates = useNameplates(useShallow((store) => accounts.map((accountId) => store.nameplates[accountId])))
+    const author = useMemo(() => {
+        const plateOf = new Map(accounts.map((accountId, index) => [accountId, plates[index]]))
+        return (accountId: string) => authorOf(accountId === "" ? null : plateOf.get(accountId))
+    }, [accounts, plates])
+    const words = useMemo(wordsOfLog, [])
 
-function MessageLine({message, previous, flashing, picking, pick, ...props}: MessageLineProps) {
-    const author = authorOf(message)
-    const opens = startsGroup(previous?.kind === "message" ? previous.message : undefined, message)
+    // A line asked for its author's name, badges and looks each time it drew, and it now draws only when it changes: the
+    // log asks for them as it opens and as each message lands. A fresh one costs nothing, a stale one is read again.
+    useEffect(() => {
+        const nameplates = useNameplates.getState()
+        const badges = useBadges.getState()
+        const worn = useWorn.getState()
+        for (const accountId of accounts) nameplates.ask(accountId)
+        for (const accountId of authors) {
+            badges.ask(accountId)
+            // As a line shows looks: only on an account's name, not on a guest's or on one gone or not read yet.
+            if (nameplates.nameplates[accountId]?.guest === false) worn.ask(accountId)
+        }
+    }, [authors, accounts])
 
-    return <li className={messageClass(flashing, message.id, opens)}
-               style={authorStyle(author)}
-               data-at={message.sentAt}>
-        {opens && <div className="chat-message-head">
-            <span className="chat-message-country"
-                  role="img"
-                  aria-label={countryName(message.countryCode)}
-                  title={countryName(message.countryCode)}>
-                <CountryFlag code={message.countryCode}/>
-            </span>
-            {props.onOpenPlayer
-                ? <button type="button"
-                          className="chat-message-author player-name-button"
-                          title={message.authorName}
-                          onClick={() => props.onOpenPlayer?.(author)}>
-                    {truncate(message.authorName, AUTHOR_MAX_LENGTH)}
-                </button>
-                : <span className="chat-message-author">
-                    {truncate(message.authorName, AUTHOR_MAX_LENGTH)}
-                </span>}
-            {message.authorAdmin && <AdminCrown size={13}/>}
-            <TitleBadge title={message.authorTitle}/>
-            <StreakFlame days={message.authorStreak}/>
-            <time className="chat-message-time"
-                  dateTime={new Date(message.sentAt).toISOString()}>
-                {clock.format(message.sentAt)}
-            </time>
-        </div>}
+    const onOpenAuthor = useCallback((message: ChatMessage) => {
+        const {authorAccountId, countryCode} = message
+        const author = lineOf(authorAccountId, countryCode, authorAccountId === "" ? null : useNameplates.getState().nameplates[authorAccountId])
+        if (author) openPlayer(author, "profile", own?.(message))
+    }, [openPlayer, own])
 
-        <div className="chat-message-line">
-            <p className="chat-message-text">{message.text}</p>
-            {props.onReact && <AddReactionButton messageId={message.id}
-                                                 picking={picking === message.id}
-                                                 setPicking={pick(message.id)}/>}
-        </div>
+    const actions = useCallback((message: ChatMessage, picking: LinePicking) => onReact && !message.removed &&
+        <AddReactionButton messageId={message.id} picking={picking.open} setPicking={picking.set}/>, [onReact])
 
+    const under = useCallback((message: ChatMessage, picking: LinePicking) =>
         <ReactionBar messageId={message.id}
                      reactions={message.reactions}
-                     onReact={props.onReact && ((reaction, on) => props.onReact?.(message.id, reaction, on))}
-                     picking={picking === message.id}
-                     setPicking={pick(message.id)}/>
-    </li>
+                     onReact={onReact && !message.removed
+                         ? (reaction, on) => onReact(message.id, reaction, on)
+                         : undefined}
+                     picking={picking.open}
+                     setPicking={picking.set}/>, [onReact])
+
+    return <SharedChatLog {...props}
+                          words={words}
+                          reported={reported}
+                          author={author}
+                          renderAuthor={renderAuthor}
+                          renderText={renderText}
+                          onOpenAuthor={onOpenAuthor}
+                          lead={lead}
+                          badges={badges}
+                          actions={actions}
+                          under={under}
+                          announcement={announcement}/>
 }
 
-function AnnouncementLine({announcement}: {announcement: ChatAnnouncement}) {
+export default memo(ChatLog)
+
+// The accounts that wrote the log's lines, and those with the accounts its quotes name.
+function accountsIn(messages: readonly ChatMessage[]): {authors: string[], accounts: string[]} {
+    const authors = new Set<string>()
+    const quoted = new Set<string>()
+    for (const message of messages) {
+        authors.add(message.authorAccountId)
+        if (message.replyTo) quoted.add(message.replyTo.authorAccountId)
+    }
+    authors.delete("")
+    quoted.delete("")
+    return {authors: [...authors], accounts: [...new Set([...authors, ...quoted])]}
+}
+
+function lead(message: ChatMessage) {
+    return <MessageCountry code={message.countryCode}/>
+}
+
+function renderAuthor({authorAccountId}: ChatMessage, name: string) {
+    return <AuthorName accountId={authorAccountId} name={name}/>
+}
+
+function renderText(message: ChatMessage) {
+    const emote = emoteIn(message)
+    if (emote) return message.emote ? <ChatEmote emote={emote}/>
+        : <EmoteText accountId={message.authorAccountId} emote={emote}/>
+}
+
+function badges({authorAccountId}: ChatMessage) {
+    return <AuthorBadges accountId={authorAccountId}/>
+}
+
+function announcement(announcement: ChatAnnouncement) {
+    return <AnnouncementLine announcement={announcement}/>
+}
+
+// What a line names may come after it draws: the board's places, and a flag opened or renamed since the build.
+function useLateNames(): void {
+    useNamed()
+    useFlags((store) => store.catalog)
+}
+
+function MessageCountry({code}: {code: string}) {
+    useLateNames()
+    const name = countryName(code)
+    return <span className="chat-message-country" role="img" aria-label={name} title={name}>
+        <CountryFlag code={code}/>
+    </span>
+}
+
+// A guest's name stays plain text.
+function AuthorName({accountId, name}: {accountId: string, name: string}) {
+    const guest = useNameplates((store) => store.nameplates[accountId]?.guest)
+    return guest ? name : <SocialName accountId={accountId} name={name}/>
+}
+
+function AuthorBadges({accountId}: {accountId: string}) {
+    const admin = useNameplates((store) => store.nameplates[accountId]?.admin === true)
+    return <>
+        {admin && <AdminCrown/>}
+        <WornTitle accountId={accountId}/>
+        <Streak accountId={accountId}/>
+    </>
+}
+
+// Before chat recorded emote sends, only a known player's exact line could stand for an emote.
+function EmoteText({accountId, emote}: {accountId: string, emote: Emote}) {
+    const guest = useNameplates((store) => store.nameplates[accountId]?.guest)
+    return guest === false ? <ChatEmote emote={emote}/> : emote.text
+}
+
+function wordsOfLog(): ChatLogWords {
+    return {
+        loading: t("chat.loading"),
+        empty: t("chat.empty"),
+        unread: t("chat.unread"),
+        newMessages: t("chat.seeNewMessages"),
+        removed: t("chat.removed"),
+        gif: t("chat.gif"),
+        reply: t("chat.reply"),
+        replyTo: (player) => t("chat.replyTo", {player}),
+        report: t("chat.report"),
+        reported: t("chat.reported"),
+        reportFrom: (player) => t("chat.reportMessageFrom", {player}),
+        clock: clockOf,
+        quote: (lead, parts) => rich(QUOTE_LEADS[lead], parts),
+        locale: translator().locale,
+    }
+}
+
+const AnnouncementLine = memo(function AnnouncementLine({announcement}: {announcement: ChatAnnouncement}) {
+    useLateNames()
     switch (announcement.kind) {
         case "bomb":
             return <BombLine announcement={announcement}/>
+        case "fortify":
+            return <FortifyLine announcement={announcement}/>
         case "mute":
             return <MuteLine announcement={announcement}/>
         case "round":
             return <RoundLine announcement={announcement}/>
+        case "champion":
+            return <ChampionLine announcement={announcement}/>
+        case "flag_mission":
+            return <FlagMissionLine announcement={announcement}/>
+        case "knock_out":
+            return <KnockOutLine announcement={announcement}/>
+        case "rally":
+            return <RallyLine announcement={announcement}/>
+        case "board_switched":
+            return <WorldGrewLine announcement={announcement}/>
+        case "tsunami":
+            return <TsunamiLine announcement={announcement}/>
+        case "move":
+            return <MoveLine announcement={announcement}/>
+        case "clash_opened":
+            return <ClashOpenedLine announcement={announcement}/>
+        case "clash_ended":
+            return <ClashEndedLine announcement={announcement}/>
+        case "clash_fact":
+            return <ClashFactLine announcement={announcement}/>
     }
+})
+
+function ClashFactLine({announcement}: {announcement: ClashFactAnnouncement}) {
+    const player = "name" in announcement ? <strong>{announcement.name}</strong> : undefined
+    const flag = announcement.fact === "joined" || announcement.fact === "won" ? announcement.country : undefined
+    const text = (() => {
+        switch (announcement.fact) {
+            case "joined":
+                return rich("announcement.clashJoined", {player, country: <strong>{countryName(announcement.country)}</strong>})
+            case "left":
+                return rich(announcement.reason === "allegiance_changed" ? "announcement.clashLeftFlag" : "announcement.clashLeft", {player})
+            case "kicked":
+                return rich("announcement.clashKicked", {player})
+            case "bet":
+                return rich("announcement.clashBet", {player, from: translator().number(announcement.from), count: announcement.to})
+            case "rules":
+                return rich("announcement.clashRules", {
+                    fromGame: <strong><bdi>{t(`clashes.game.${announcement.fromGame}`)}</bdi></strong>, fromTeam: announcement.fromTeam,
+                    toGame: <strong><bdi>{t(`clashes.game.${announcement.toGame}`)}</bdi></strong>, toTeam: announcement.toTeam,
+                })
+            case "locked":
+                return t("announcement.clashLocked")
+            case "won":
+                return rich("announcement.clashWon", {country: <strong>{countryName(announcement.country)}</strong>})
+            case "cancelled":
+                return t("announcement.clashCancelled")
+        }
+    })()
+
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true">⚔️</span>
+        {flag && <CountryFlag code={flag}/>}
+        <span className="chat-announcement-text">{text}</span>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+function ClashOpenedLine({announcement}: {announcement: ClashOpenedAnnouncement}) {
+    const on = useClashDoor((door) => door.on)
+    const ground = useClashDoor((door) => door.ground)
+    const region = regionName(ground(), announcement.board, announcement.province)
+    const player = <strong>{announcement.name}</strong>
+    const text = region === undefined
+        ? rich("announcement.clashOpenedSomewhere", {player, count: announcement.count})
+        : rich("announcement.clashOpened", {player, region: <strong>{region}</strong>, count: announcement.count})
+
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true">⚔️</span>
+        <CountryFlag code={announcement.country}/>
+        {on
+            ? <button type="button" className="chat-announcement-text chat-announcement-door"
+                      onClick={() => useClashDoor.getState().show(announcement.clashId)}>{text}</button>
+            : <span className="chat-announcement-text">{text}</span>}
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+function ClashEndedLine({announcement}: {announcement: ClashEndedAnnouncement}) {
+    const ground = useClashDoor((door) => door.ground)
+    const region = regionName(ground(), announcement.board, announcement.province)
+    const country = <strong>{countryName(announcement.winner)}</strong>
+
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true">⚔️</span>
+        <CountryFlag code={announcement.winner}/>
+        <span className="chat-announcement-text">
+            {region === undefined
+                ? rich("announcement.clashEndedSomewhere", {country, count: announcement.tiles})
+                : rich("announcement.clashEnded", {country, region: <strong>{region}</strong>, count: announcement.tiles})}
+        </span>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+function MoveLine({announcement}: {announcement: MoveAnnouncement}) {
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true"><Art name="truck"/></span>
+        <CountryFlag code={announcement.country}/>
+        <span className="chat-announcement-text">
+            {rich("announcement.moved", {
+                player: <strong>{announcement.name}</strong>,
+                tiles: announcement.tiles,
+                country: <strong>{countryName(announcement.country)}</strong>,
+            })}
+        </span>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+function WorldGrewLine({announcement}: {announcement: WorldGrewAnnouncement}) {
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true"><img src="/static/logo-planet.svg" alt="" draggable={false}/></span>
+        <span className="chat-announcement-text">{t("announcement.worldGrew", {times: announcement.times})}</span>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+function RallyLine({announcement}: {announcement: RallyAnnouncement}) {
+    const player = <strong>{announcement.name}</strong>
+
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true"><BonusIcon kind="rally"/></span>
+        <CountryFlag code={announcement.country}/>
+        <span className="chat-announcement-text">
+            {announcement.landmass === undefined
+                ? rich("announcement.rally", {player})
+                : rich("announcement.rallyOn", {player, landmass: translator().landmass(announcement.landmass, announcement.ground)})}
+        </span>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+function KnockOutLine({announcement}: {announcement: KnockOutAnnouncement}) {
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true"><Art name="crown"/></span>
+        <CountryFlag code={announcement.by}/>
+        <span className="chat-announcement-text">
+            {rich("announcement.knockedOut", {
+                winner: <strong>{countryName(announcement.by)}</strong>,
+                loser: <strong>{countryName(announcement.country)}</strong>,
+            })}
+        </span>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+// The words of the moment the flag's own players see.
+function FlagMissionLine({announcement}: {announcement: FlagMissionAnnouncement}) {
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true"><Art name="target"/></span>
+        <CountryFlag code={announcement.country}/>
+        <span className="chat-announcement-text">
+            {announcement.order
+                ? rich("announcement.flagMissionOrder", {
+                    country: <strong>{countryName(announcement.country)}</strong>,
+                    order: partsOf(announcement.order).line,
+                    points: announcement.points,
+                })
+                : rich("announcement.flagMission", {
+                    country: <strong>{countryName(announcement.country)}</strong>,
+                    points: announcement.points,
+                })}
+        </span>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+function ChampionLine({announcement}: {announcement: ChampionAnnouncement}) {
+    return <li className="chat-announcement chat-announcement-champion" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true"><Art name="trophy"/></span>
+        {announcement.countries.map((code) => <CountryFlag key={code} code={code}/>)}
+        <strong className="chat-announcement-text">
+            {t("announcement.champion", {
+                countries: translator().list(announcement.countries.map(countryName)),
+                count: announcement.countries.length,
+                season: announcement.season,
+            })}
+        </strong>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+function FortifyLine({announcement}: {announcement: FortifyAnnouncement}) {
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true"><BonusIcon kind="shields"/></span>
+        <CountryFlag code={announcement.country}/>
+        <span className="chat-announcement-text">{fortifiedOf(announcement)}</span>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
+}
+
+// "France fortified Bavaria, Germany". A province that reads as its country (a country's whole main landmass), and a
+// landmass fortified before provinces, need no country after it.
+function fortifiedOf({country, ground, landmass, province}: FortifyAnnouncement) {
+    const flag = <strong>{countryName(country)}</strong>
+    if (province === undefined) return rich("announcement.fortified", {country: flag, landmass: translator().landmass(landmass, ground)})
+    const name = translator().province(province, landmass, ground)
+    if (ground === "" || name === countryName(ground)) return rich("announcement.fortified", {country: flag, landmass: name})
+    return rich("announcement.fortifiedProvince", {country: flag, province: name, ground: countryName(ground)})
 }
 
 function RoundLine({announcement}: {announcement: RoundAnnouncement}) {
     return <li className="chat-announcement chat-announcement-round" data-at={announcement.announcedAt}>
         <span className="chat-round-head">
-            <span className="chat-announcement-icon" aria-hidden="true">🏁</span>
-            <strong>{roundOverLine(announcement)}</strong>
-            <time className="chat-announcement-time" dateTime={new Date(announcement.announcedAt).toISOString()}>
-                {clock.format(announcement.announcedAt)}
-            </time>
+            <span className="chat-announcement-icon" aria-hidden="true">{announcement.own ? <Art name="swords"/> : <Art name="finish"/>}</span>
+            <strong>{roundOverOf(announcement)}</strong>
+            {announcement.own && announcement.times > 1 && <span className="chat-round-times">×{translator().number(announcement.times)}</span>}
+            <AnnouncedAt at={announcement.announcedAt}/>
         </span>
         {announcement.podium.length > 0 && <ol className="chat-round-podium">
             {announcement.podium.map((place) => <li key={place.country} className="chat-round-place">
-                <span aria-hidden="true">{medalOf(place.rank)}</span>
+                <RankCoin rank={place.rank} you={false}/>
                 <CountryFlag code={place.country}/>
                 <span className="chat-round-country">{countryName(place.country)}</span>
-                <span className="chat-round-points">+{place.points}</span>
+                <span className="chat-round-points">{translator().number(place.points, {signDisplay: "always"})}</span>
             </li>)}
         </ol>}
     </li>
 }
 
 function MuteLine({announcement}: {announcement: MuteAnnouncement}) {
+    const length = muteLengthOf(announcement.seconds)
+    const key = announcement.seconds === PERMANENT_SECONDS
+        ? `mute.${announcement.muteKind}.permanent` as const
+        : MUTE_LINES[announcement.muteKind][length.unit]
+
     return <li className="chat-announcement" data-at={announcement.announcedAt}>
-        <span className="chat-announcement-icon" aria-hidden="true">🔇</span>
+        <span className="chat-announcement-icon" aria-hidden="true"><MutedIcon/></span>
         <span className="chat-announcement-text">
-            <strong>{announcement.name}</strong> {describeMute(announcement.seconds)}
+            {rich(key, {
+                player: <strong>{announcement.name}</strong>,
+                count: length.count,
+            })}
         </span>
-        <time className="chat-announcement-time" dateTime={new Date(announcement.announcedAt).toISOString()}>
-            {clock.format(announcement.announcedAt)}
-        </time>
+        <AnnouncedAt at={announcement.announcedAt}/>
     </li>
 }
 
 function BombLine({announcement}: {announcement: BombAnnouncement}) {
-    const bomber = countryName(announcement.country)
-    const ground = announcement.ground === undefined ? undefined : Countries.get(announcement.ground)?.name
-
     return <li className="chat-announcement" data-at={announcement.announcedAt}>
         <span className="chat-announcement-icon" aria-hidden="true">
-            {announcement.tile === undefined ? "🌊" : "💥"}
+            {announcement.tile === undefined ? <WaveIcon/> : <BonusIcon kind="bomb"/>}
         </span>
         <CountryFlag code={announcement.country}/>
         <span className="chat-announcement-text">
-            <strong>{bomber}</strong> {describeBlast(announcement, ground)}
+            {bombLineOf(announcement, <strong>{countryName(announcement.country)}</strong>)}
         </span>
-        <time className="chat-announcement-time" dateTime={new Date(announcement.announcedAt).toISOString()}>
-            {clock.format(announcement.announcedAt)}
-        </time>
+        <AnnouncedAt at={announcement.announcedAt}/>
     </li>
 }
 
-function messageClass(
-    flashing: ReadonlySet<string> | undefined,
-    id: string,
-    opens: boolean,
-): string {
-    return [
-        "chat-message",
-        opens ? "chat-message-opens" : "chat-message-cont",
-        flashing?.has(id) && "chat-message-new",
-    ].filter(Boolean).join(" ")
+function TsunamiLine({announcement}: {announcement: TsunamiAnnouncement}) {
+    return <li className="chat-announcement" data-at={announcement.announcedAt}>
+        <span className="chat-announcement-icon" aria-hidden="true"><WaveIcon/></span>
+        <CountryFlag code={announcement.country}/>
+        <span className="chat-announcement-text">
+            {rich("announcement.bombedWave", {
+                country: <strong>{countryName(announcement.country)}</strong>,
+                grounds: groundsNamed(announcement.grounds),
+            })}
+        </span>
+        <AnnouncedAt at={announcement.announcedAt}/>
+    </li>
 }
 
-function atOf(entry: ChatLogEntry): number {
-    return entry.kind === "message" ? entry.message.sentAt : entry.announcement.announcedAt
-}
-
-function offsetIn(element: HTMLElement, child: HTMLElement): number {
-    return child.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop
-}
-
-function distanceToBottom(element: HTMLElement): number {
-    return element.scrollHeight - element.scrollTop - element.clientHeight
-}
-
-// A line is seen once all of it has been on screen: the newest such line, or nothing.
-function lastShownAt(element: HTMLElement): number | undefined {
-    const bottom = element.getBoundingClientRect().bottom + SEEN_SLACK_PX
-    const lines = element.querySelectorAll<HTMLElement>("[data-at]")
-    for (let i = lines.length - 1; i >= 0; i--) {
-        if (lines[i].getBoundingClientRect().bottom <= bottom) return Number(lines[i].dataset.at)
+function bombLineOf(announcement: BombAnnouncement, country: ReactNode): ReactNode {
+    if (announcement.fish !== undefined && announcement.name !== undefined) {
+        const fish = translator().number(announcement.fish, {notation: "compact", compactDisplay: "long"})
+        return rich("announcement.oceanFriedFish", {player: <strong>{announcement.name}</strong>, fish})
     }
-    return undefined
+    if (announcement.grounds?.length) return rich("announcement.bombedWave", {country, grounds: groundsNamed(announcement.grounds)})
+    if (announcement.tile === undefined) return rich("announcement.bombedOcean", {country})
+    const landmass = announcement.ground === undefined ? "" : translator().landmass(announcement.landmass ?? 0, announcement.ground)
+    if (landmass) return rich("announcement.bombedLand", {country, landmass})
+    if (announcement.cleared === 0) return rich("announcement.bombedEmptyLand", {country})
+    return rich("announcement.bombedTiles", {country, count: announcement.cleared})
+}
+
+function roundOverOf(round: RoundAnnouncement): string {
+    if (!round.own) return t("announcement.dayOver", {day: round.number})
+    return round.finale ? t("announcement.finalBattleOver") : t("announcement.battleOver")
+}
+
+function AnnouncedAt({at}: {at: number}) {
+    return <time className="chat-announcement-time" dateTime={new Date(at).toISOString()}>
+        {clockOf(at)}
+    </time>
+}
+
+function clockOf(at: number): string {
+    return translator().dateTime(at, CLOCK)
 }
 
 function countryName(code: string): string {
-    return Countries.get(code)?.name ?? code
+    return translator().country(code)
 }

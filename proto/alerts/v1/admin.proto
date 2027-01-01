@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package alerts.v1;
+
+import "alerts/v1/alerts.proto";
+import "google/protobuf/timestamp.proto";
+
+// The operator's view of a player's Discord link, and of the push alerts sent.
+service AdminService {
+  // The Discord user one account is linked to, and the flag role it holds. Unset when the account is not linked.
+  rpc GetPlayerLink(GetPlayerLinkRequest) returns (GetPlayerLinkResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Forgets the link and takes the flag's role off the Discord user, who stays in the server: the game offers that
+  // account to connect Discord again, and its next Discord sign-in joins it again.
+  rpc UnlinkPlayer(UnlinkPlayerRequest) returns (UnlinkPlayerResponse);
+
+  // Links every account signed in with Discord that has no link and whose Discord user is in the server already: it
+  // joined by the invite, or signed in before the sign-in asked to join. The bot grants it its flag's role. A user not
+  // in the server is left as it is: only its own Discord sign-in can add it. A second run links nobody twice. A member
+  // linked already is given the role of the flag it plays for when it does not hold it: the players of a sold flag who
+  // pledged before the bot knew its name. Every linked member, new or not, is given its username as its nickname in the
+  // server when it does not wear it yet.
+  rpc LinkMembers(LinkMembersRequest) returns (LinkMembersResponse);
+
+  // How many attack alerts were sent to browsers in a window, and how many of them a player tapped, by the device of
+  // each subscription. A send is in the window by the time it was sent. A device with none is not listed.
+  rpc CountPushSends(CountPushSendsRequest) returns (CountPushSendsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetPlayerLinkRequest {
+  string account_id = 1;
+}
+
+message GetPlayerLinkResponse {
+  // Unset: the account is not linked.
+  DiscordLink link = 1;
+}
+
+message DiscordLink {
+  string discord_user_id = 1;
+  // The flag whose role the user holds, empty when the account never pledged one.
+  string country_id = 2;
+  int64 linked_at_unix_ms = 3;
+}
+
+message UnlinkPlayerRequest {
+  string account_id = 1;
+}
+
+message UnlinkPlayerResponse {
+  // False: the account was not linked, and nothing changed.
+  bool unlinked = 1;
+}
+
+message LinkMembersRequest {}
+
+message LinkMembersResponse {
+  // In the server, and linked now with its flag's role.
+  uint32 linked = 1;
+  // Not in the server: the game offers them to join Discord, and their own sign-in joins them.
+  uint32 outside = 2;
+  // Discord or the game could not be asked, or Discord refused a nickname: a run again tries them again.
+  uint32 failed = 3;
+  // Linked, new or not, and given its username as its nickname in the server now.
+  uint32 named = 4;
+  // Linked before, and given the role of the flag it plays for now.
+  uint32 moved = 5;
+}
+
+message CountPushSendsRequest {
+  // The sends in [since, until). Unset is from the first send kept, and until now.
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+}
+
+message CountPushSendsResponse {
+  repeated PushSendCount counts = 1;
+}
+
+message PushSendCount {
+  PushDevice device = 1;
+  // The alerts the push service took for that device.
+  uint32 sent = 2;
+  // Of those, the ones a player tapped.
+  uint32 opened = 3;
+}

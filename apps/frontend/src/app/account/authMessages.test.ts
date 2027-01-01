@@ -1,21 +1,24 @@
 import {describe, expect, it} from "vitest"
-import {messageOf, retryOf, usernameMessageOf} from "./authMessages.ts"
+import {messageOf, providerList, retryOf, usernameMessageOf} from "./authMessages.ts"
 
 describe("messageOf", () => {
     it("tells the player to wait when the budget is spent", () => {
         expect(messageOf("tooManyTries")).toMatch(/wait/i)
     })
 
-    it("tells how to move an identity another account uses", () => {
-        expect(messageOf("linkedElsewhere", "google")).toBe(
-            "This Google account is already used by another ClickPlanet account. "
-            + "To move it here: sign in with it, delete that account, then link it here.",
-        )
-    })
-
     it("names the service that refused", () => {
         expect(messageOf("refused", "discord")).toMatch(/^Discord /)
         expect(messageOf("refused")).toMatch(/^The service /)
+    })
+
+    it("names no service it does not know", () => {
+        expect(messageOf("linkedElsewhere")).toMatch(/^This account is already used /)
+    })
+})
+
+describe("providerList", () => {
+    it("names the brands, and the email as a word", () => {
+        expect(providerList(["google", "email"])).toBe("Google and email")
     })
 })
 

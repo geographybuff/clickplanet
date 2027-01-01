@@ -41,27 +41,67 @@ const (
 	ClickServiceMapDensityProcedure = "/planet.v1.ClickService/MapDensity"
 	// ClickServiceGetMapProcedure is the fully-qualified name of the ClickService's GetMap RPC.
 	ClickServiceGetMapProcedure = "/planet.v1.ClickService/GetMap"
+	// ClickServiceGetHoldingsProcedure is the fully-qualified name of the ClickService's GetHoldings
+	// RPC.
+	ClickServiceGetHoldingsProcedure = "/planet.v1.ClickService/GetHoldings"
 	// ClickServiceListenForEventsProcedure is the fully-qualified name of the ClickService's
 	// ListenForEvents RPC.
 	ClickServiceListenForEventsProcedure = "/planet.v1.ClickService/ListenForEvents"
-	// ClickServiceClaimBonusProcedure is the fully-qualified name of the ClickService's ClaimBonus RPC.
-	ClickServiceClaimBonusProcedure = "/planet.v1.ClickService/ClaimBonus"
 	// ClickServiceDropBombProcedure is the fully-qualified name of the ClickService's DropBomb RPC.
 	ClickServiceDropBombProcedure = "/planet.v1.ClickService/DropBomb"
 	// ClickServiceUseRefillProcedure is the fully-qualified name of the ClickService's UseRefill RPC.
 	ClickServiceUseRefillProcedure = "/planet.v1.ClickService/UseRefill"
 	// ClickServiceGetChargesProcedure is the fully-qualified name of the ClickService's GetCharges RPC.
 	ClickServiceGetChargesProcedure = "/planet.v1.ClickService/GetCharges"
-	// ClickServiceGetBonusRulesProcedure is the fully-qualified name of the ClickService's
-	// GetBonusRules RPC.
-	ClickServiceGetBonusRulesProcedure = "/planet.v1.ClickService/GetBonusRules"
-	// ClickServiceOpenQuizProcedure is the fully-qualified name of the ClickService's OpenQuiz RPC.
-	ClickServiceOpenQuizProcedure = "/planet.v1.ClickService/OpenQuiz"
-	// ClickServiceAnswerQuizProcedure is the fully-qualified name of the ClickService's AnswerQuiz RPC.
-	ClickServiceAnswerQuizProcedure = "/planet.v1.ClickService/AnswerQuiz"
+	// ClickServiceGetChargeRulesProcedure is the fully-qualified name of the ClickService's
+	// GetChargeRules RPC.
+	ClickServiceGetChargeRulesProcedure = "/planet.v1.ClickService/GetChargeRules"
 	// ClickServicePlaceShieldProcedure is the fully-qualified name of the ClickService's PlaceShield
 	// RPC.
 	ClickServicePlaceShieldProcedure = "/planet.v1.ClickService/PlaceShield"
+	// ClickServiceUseVirusProcedure is the fully-qualified name of the ClickService's UseVirus RPC.
+	ClickServiceUseVirusProcedure = "/planet.v1.ClickService/UseVirus"
+	// ClickServiceLayMineProcedure is the fully-qualified name of the ClickService's LayMine RPC.
+	ClickServiceLayMineProcedure = "/planet.v1.ClickService/LayMine"
+	// ClickServiceGetMinesProcedure is the fully-qualified name of the ClickService's GetMines RPC.
+	ClickServiceGetMinesProcedure = "/planet.v1.ClickService/GetMines"
+	// ClickServiceLayTrapProcedure is the fully-qualified name of the ClickService's LayTrap RPC.
+	ClickServiceLayTrapProcedure = "/planet.v1.ClickService/LayTrap"
+	// ClickServiceGetTrapsProcedure is the fully-qualified name of the ClickService's GetTraps RPC.
+	ClickServiceGetTrapsProcedure = "/planet.v1.ClickService/GetTraps"
+	// ClickServiceCallRallyProcedure is the fully-qualified name of the ClickService's CallRally RPC.
+	ClickServiceCallRallyProcedure = "/planet.v1.ClickService/CallRally"
+	// ClickServiceGetRalliesProcedure is the fully-qualified name of the ClickService's GetRallies RPC.
+	ClickServiceGetRalliesProcedure = "/planet.v1.ClickService/GetRallies"
+	// ClickServiceGetFortressesProcedure is the fully-qualified name of the ClickService's
+	// GetFortresses RPC.
+	ClickServiceGetFortressesProcedure = "/planet.v1.ClickService/GetFortresses"
+	// ClickServiceGetTileHolderProcedure is the fully-qualified name of the ClickService's
+	// GetTileHolder RPC.
+	ClickServiceGetTileHolderProcedure = "/planet.v1.ClickService/GetTileHolder"
+	// ClickServiceGetLandmassProcedure is the fully-qualified name of the ClickService's GetLandmass
+	// RPC.
+	ClickServiceGetLandmassProcedure = "/planet.v1.ClickService/GetLandmass"
+	// ClickServiceGetProvinceProcedure is the fully-qualified name of the ClickService's GetProvince
+	// RPC.
+	ClickServiceGetProvinceProcedure = "/planet.v1.ClickService/GetProvince"
+	// ClickServiceGetRecentMapHistoryProcedure is the fully-qualified name of the ClickService's
+	// GetRecentMapHistory RPC.
+	ClickServiceGetRecentMapHistoryProcedure = "/planet.v1.ClickService/GetRecentMapHistory"
+	// ClickServiceGetLossRecapProcedure is the fully-qualified name of the ClickService's GetLossRecap
+	// RPC.
+	ClickServiceGetLossRecapProcedure = "/planet.v1.ClickService/GetLossRecap"
+	// ClickServiceGetAllegianceProcedure is the fully-qualified name of the ClickService's
+	// GetAllegiance RPC.
+	ClickServiceGetAllegianceProcedure = "/planet.v1.ClickService/GetAllegiance"
+	// ClickServicePledgeAllegianceProcedure is the fully-qualified name of the ClickService's
+	// PledgeAllegiance RPC.
+	ClickServicePledgeAllegianceProcedure = "/planet.v1.ClickService/PledgeAllegiance"
+	// ClickServiceKeepTilesProcedure is the fully-qualified name of the ClickService's KeepTiles RPC.
+	ClickServiceKeepTilesProcedure = "/planet.v1.ClickService/KeepTiles"
+	// ClickServiceGetHeldTilesProcedure is the fully-qualified name of the ClickService's GetHeldTiles
+	// RPC.
+	ClickServiceGetHeldTilesProcedure = "/planet.v1.ClickService/GetHeldTiles"
 )
 
 // ClickServiceClient is a client for the planet.v1.ClickService service.
@@ -71,16 +111,51 @@ type ClickServiceClient interface {
 	GetBudget(context.Context, *connect.Request[v1.GetBudgetRequest]) (*connect.Response[v1.GetBudgetResponse], error)
 	MapDensity(context.Context, *connect.Request[v1.MapDensityRequest]) (*connect.Response[v1.MapDensityResponse], error)
 	GetMap(context.Context, *connect.Request[v1.GetMapRequest]) (*connect.Response[v1.GetMapResponse], error)
+	GetHoldings(context.Context, *connect.Request[v1.GetHoldingsRequest]) (*connect.Response[v1.GetHoldingsResponse], error)
 	ListenForEvents(context.Context, *connect.Request[v1.ListenForEventsRequest]) (*connect.ServerStreamForClient[v1.PlanetEvent], error)
-	ClaimBonus(context.Context, *connect.Request[v1.ClaimBonusRequest]) (*connect.Response[v1.ClaimBonusResponse], error)
 	DropBomb(context.Context, *connect.Request[v1.DropBombRequest]) (*connect.Response[v1.DropBombResponse], error)
 	UseRefill(context.Context, *connect.Request[v1.UseRefillRequest]) (*connect.Response[v1.UseRefillResponse], error)
 	// Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
 	GetCharges(context.Context, *connect.Request[v1.GetChargesRequest]) (*connect.Response[v1.GetChargesResponse], error)
-	GetBonusRules(context.Context, *connect.Request[v1.GetBonusRulesRequest]) (*connect.Response[v1.GetBonusRulesResponse], error)
-	OpenQuiz(context.Context, *connect.Request[v1.OpenQuizRequest]) (*connect.Response[v1.OpenQuizResponse], error)
-	AnswerQuiz(context.Context, *connect.Request[v1.AnswerQuizRequest]) (*connect.Response[v1.AnswerQuizResponse], error)
+	// How much of each charge a hand holds and what each does, and the map's knobs the page shows.
+	GetChargeRules(context.Context, *connect.Request[v1.GetChargeRulesRequest]) (*connect.Response[v1.GetChargeRulesResponse], error)
 	PlaceShield(context.Context, *connect.Request[v1.PlaceShieldRequest]) (*connect.Response[v1.PlaceShieldResponse], error)
+	// Infects a blank or enemy tile with no shield: it becomes the caller's flag's, and the virus spreads from it on its
+	// own.
+	UseVirus(context.Context, *connect.Request[v1.UseVirusRequest]) (*connect.Response[v1.UseVirusResponse], error)
+	// Lays a mine on a tile of the caller's flag with no mine: a take by another flag sets it off.
+	LayMine(context.Context, *connect.Request[v1.LayMineRequest]) (*connect.Response[v1.LayMineResponse], error)
+	// The mines of the flag the caller plays for: no other flag's. Not NO_SIDE_EFFECTS: the answer is about one caller
+	// now, and a cached one lies.
+	GetMines(context.Context, *connect.Request[v1.GetMinesRequest]) (*connect.Response[v1.GetMinesResponse], error)
+	// Lays a trap on a tile of the caller's flag with no trap, a mine on it or not: a take by another flag springs it, and
+	// the taker loses clicks from its bank.
+	LayTrap(context.Context, *connect.Request[v1.LayTrapRequest]) (*connect.Response[v1.LayTrapResponse], error)
+	// The traps of the flag the caller plays for: no other flag's. Not NO_SIDE_EFFECTS: the answer is about one caller
+	// now, and a cached one lies.
+	GetTraps(context.Context, *connect.Request[v1.GetTrapsRequest]) (*connect.Response[v1.GetTrapsResponse], error)
+	// Calls a rally on a point of the globe, for the caller's flag: for a while, a click of that flag on a tile inside its
+	// ring costs less.
+	CallRally(context.Context, *connect.Request[v1.CallRallyRequest]) (*connect.Response[v1.CallRallyResponse], error)
+	// Every rally still on, of every flag. Not NO_SIDE_EFFECTS: each says the time it has left, and a cached one lies.
+	GetRallies(context.Context, *connect.Request[v1.GetRalliesRequest]) (*connect.Response[v1.GetRalliesResponse], error)
+	GetFortresses(context.Context, *connect.Request[v1.GetFortressesRequest]) (*connect.Response[v1.GetFortressesResponse], error)
+	GetTileHolder(context.Context, *connect.Request[v1.GetTileHolderRequest]) (*connect.Response[v1.GetTileHolderResponse], error)
+	GetLandmass(context.Context, *connect.Request[v1.GetLandmassRequest]) (*connect.Response[v1.GetLandmassResponse], error)
+	GetProvince(context.Context, *connect.Request[v1.GetProvinceRequest]) (*connect.Response[v1.GetProvinceResponse], error)
+	// The world's map over the 24 hours up to the last :00 or :30 UTC, a frame every 30 minutes.
+	GetRecentMapHistory(context.Context, *connect.Request[v1.GetRecentMapHistoryRequest]) (*connect.Response[v1.GetRecentMapHistoryResponse], error)
+	// Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
+	GetLossRecap(context.Context, *connect.Request[v1.GetLossRecapRequest]) (*connect.Response[v1.GetLossRecapResponse], error)
+	// Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
+	GetAllegiance(context.Context, *connect.Request[v1.GetAllegianceRequest]) (*connect.Response[v1.GetAllegianceResponse], error)
+	// Pledges without moving any territory.
+	// Refused within the hour after a change, and while the rules in force lock the flags, as a click for another flag
+	// is.
+	PledgeAllegiance(context.Context, *connect.Request[v1.PledgeAllegianceRequest]) (*connect.Response[v1.PledgeAllegianceResponse], error)
+	// Dismisses an acquisition prompt without changing the map, the move allowance or allegiance.
+	KeepTiles(context.Context, *connect.Request[v1.KeepTilesRequest]) (*connect.Response[v1.KeepTilesResponse], error)
+	GetHeldTiles(context.Context, *connect.Request[v1.GetHeldTilesRequest]) (*connect.Response[v1.GetHeldTilesResponse], error)
 }
 
 // NewClickServiceClient constructs a client for the planet.v1.ClickService service. By default, it
@@ -120,16 +195,17 @@ func NewClickServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getHoldings: connect.NewClient[v1.GetHoldingsRequest, v1.GetHoldingsResponse](
+			httpClient,
+			baseURL+ClickServiceGetHoldingsProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetHoldings")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		listenForEvents: connect.NewClient[v1.ListenForEventsRequest, v1.PlanetEvent](
 			httpClient,
 			baseURL+ClickServiceListenForEventsProcedure,
 			connect.WithSchema(clickServiceMethods.ByName("ListenForEvents")),
-			connect.WithClientOptions(opts...),
-		),
-		claimBonus: connect.NewClient[v1.ClaimBonusRequest, v1.ClaimBonusResponse](
-			httpClient,
-			baseURL+ClickServiceClaimBonusProcedure,
-			connect.WithSchema(clickServiceMethods.ByName("ClaimBonus")),
 			connect.WithClientOptions(opts...),
 		),
 		dropBomb: connect.NewClient[v1.DropBombRequest, v1.DropBombResponse](
@@ -150,23 +226,11 @@ func NewClickServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(clickServiceMethods.ByName("GetCharges")),
 			connect.WithClientOptions(opts...),
 		),
-		getBonusRules: connect.NewClient[v1.GetBonusRulesRequest, v1.GetBonusRulesResponse](
+		getChargeRules: connect.NewClient[v1.GetChargeRulesRequest, v1.GetChargeRulesResponse](
 			httpClient,
-			baseURL+ClickServiceGetBonusRulesProcedure,
-			connect.WithSchema(clickServiceMethods.ByName("GetBonusRules")),
+			baseURL+ClickServiceGetChargeRulesProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetChargeRules")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-			connect.WithClientOptions(opts...),
-		),
-		openQuiz: connect.NewClient[v1.OpenQuizRequest, v1.OpenQuizResponse](
-			httpClient,
-			baseURL+ClickServiceOpenQuizProcedure,
-			connect.WithSchema(clickServiceMethods.ByName("OpenQuiz")),
-			connect.WithClientOptions(opts...),
-		),
-		answerQuiz: connect.NewClient[v1.AnswerQuizRequest, v1.AnswerQuizResponse](
-			httpClient,
-			baseURL+ClickServiceAnswerQuizProcedure,
-			connect.WithSchema(clickServiceMethods.ByName("AnswerQuiz")),
 			connect.WithClientOptions(opts...),
 		),
 		placeShield: connect.NewClient[v1.PlaceShieldRequest, v1.PlaceShieldResponse](
@@ -175,24 +239,147 @@ func NewClickServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(clickServiceMethods.ByName("PlaceShield")),
 			connect.WithClientOptions(opts...),
 		),
+		useVirus: connect.NewClient[v1.UseVirusRequest, v1.UseVirusResponse](
+			httpClient,
+			baseURL+ClickServiceUseVirusProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("UseVirus")),
+			connect.WithClientOptions(opts...),
+		),
+		layMine: connect.NewClient[v1.LayMineRequest, v1.LayMineResponse](
+			httpClient,
+			baseURL+ClickServiceLayMineProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("LayMine")),
+			connect.WithClientOptions(opts...),
+		),
+		getMines: connect.NewClient[v1.GetMinesRequest, v1.GetMinesResponse](
+			httpClient,
+			baseURL+ClickServiceGetMinesProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetMines")),
+			connect.WithClientOptions(opts...),
+		),
+		layTrap: connect.NewClient[v1.LayTrapRequest, v1.LayTrapResponse](
+			httpClient,
+			baseURL+ClickServiceLayTrapProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("LayTrap")),
+			connect.WithClientOptions(opts...),
+		),
+		getTraps: connect.NewClient[v1.GetTrapsRequest, v1.GetTrapsResponse](
+			httpClient,
+			baseURL+ClickServiceGetTrapsProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetTraps")),
+			connect.WithClientOptions(opts...),
+		),
+		callRally: connect.NewClient[v1.CallRallyRequest, v1.CallRallyResponse](
+			httpClient,
+			baseURL+ClickServiceCallRallyProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("CallRally")),
+			connect.WithClientOptions(opts...),
+		),
+		getRallies: connect.NewClient[v1.GetRalliesRequest, v1.GetRalliesResponse](
+			httpClient,
+			baseURL+ClickServiceGetRalliesProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetRallies")),
+			connect.WithClientOptions(opts...),
+		),
+		getFortresses: connect.NewClient[v1.GetFortressesRequest, v1.GetFortressesResponse](
+			httpClient,
+			baseURL+ClickServiceGetFortressesProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetFortresses")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getTileHolder: connect.NewClient[v1.GetTileHolderRequest, v1.GetTileHolderResponse](
+			httpClient,
+			baseURL+ClickServiceGetTileHolderProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetTileHolder")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getLandmass: connect.NewClient[v1.GetLandmassRequest, v1.GetLandmassResponse](
+			httpClient,
+			baseURL+ClickServiceGetLandmassProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetLandmass")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getProvince: connect.NewClient[v1.GetProvinceRequest, v1.GetProvinceResponse](
+			httpClient,
+			baseURL+ClickServiceGetProvinceProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetProvince")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getRecentMapHistory: connect.NewClient[v1.GetRecentMapHistoryRequest, v1.GetRecentMapHistoryResponse](
+			httpClient,
+			baseURL+ClickServiceGetRecentMapHistoryProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetRecentMapHistory")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getLossRecap: connect.NewClient[v1.GetLossRecapRequest, v1.GetLossRecapResponse](
+			httpClient,
+			baseURL+ClickServiceGetLossRecapProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetLossRecap")),
+			connect.WithClientOptions(opts...),
+		),
+		getAllegiance: connect.NewClient[v1.GetAllegianceRequest, v1.GetAllegianceResponse](
+			httpClient,
+			baseURL+ClickServiceGetAllegianceProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetAllegiance")),
+			connect.WithClientOptions(opts...),
+		),
+		pledgeAllegiance: connect.NewClient[v1.PledgeAllegianceRequest, v1.PledgeAllegianceResponse](
+			httpClient,
+			baseURL+ClickServicePledgeAllegianceProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("PledgeAllegiance")),
+			connect.WithClientOptions(opts...),
+		),
+		keepTiles: connect.NewClient[v1.KeepTilesRequest, v1.KeepTilesResponse](
+			httpClient,
+			baseURL+ClickServiceKeepTilesProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("KeepTiles")),
+			connect.WithClientOptions(opts...),
+		),
+		getHeldTiles: connect.NewClient[v1.GetHeldTilesRequest, v1.GetHeldTilesResponse](
+			httpClient,
+			baseURL+ClickServiceGetHeldTilesProcedure,
+			connect.WithSchema(clickServiceMethods.ByName("GetHeldTiles")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // clickServiceClient implements ClickServiceClient.
 type clickServiceClient struct {
-	click           *connect.Client[v1.ClickRequest, v1.ClickResponse]
-	getBudget       *connect.Client[v1.GetBudgetRequest, v1.GetBudgetResponse]
-	mapDensity      *connect.Client[v1.MapDensityRequest, v1.MapDensityResponse]
-	getMap          *connect.Client[v1.GetMapRequest, v1.GetMapResponse]
-	listenForEvents *connect.Client[v1.ListenForEventsRequest, v1.PlanetEvent]
-	claimBonus      *connect.Client[v1.ClaimBonusRequest, v1.ClaimBonusResponse]
-	dropBomb        *connect.Client[v1.DropBombRequest, v1.DropBombResponse]
-	useRefill       *connect.Client[v1.UseRefillRequest, v1.UseRefillResponse]
-	getCharges      *connect.Client[v1.GetChargesRequest, v1.GetChargesResponse]
-	getBonusRules   *connect.Client[v1.GetBonusRulesRequest, v1.GetBonusRulesResponse]
-	openQuiz        *connect.Client[v1.OpenQuizRequest, v1.OpenQuizResponse]
-	answerQuiz      *connect.Client[v1.AnswerQuizRequest, v1.AnswerQuizResponse]
-	placeShield     *connect.Client[v1.PlaceShieldRequest, v1.PlaceShieldResponse]
+	click               *connect.Client[v1.ClickRequest, v1.ClickResponse]
+	getBudget           *connect.Client[v1.GetBudgetRequest, v1.GetBudgetResponse]
+	mapDensity          *connect.Client[v1.MapDensityRequest, v1.MapDensityResponse]
+	getMap              *connect.Client[v1.GetMapRequest, v1.GetMapResponse]
+	getHoldings         *connect.Client[v1.GetHoldingsRequest, v1.GetHoldingsResponse]
+	listenForEvents     *connect.Client[v1.ListenForEventsRequest, v1.PlanetEvent]
+	dropBomb            *connect.Client[v1.DropBombRequest, v1.DropBombResponse]
+	useRefill           *connect.Client[v1.UseRefillRequest, v1.UseRefillResponse]
+	getCharges          *connect.Client[v1.GetChargesRequest, v1.GetChargesResponse]
+	getChargeRules      *connect.Client[v1.GetChargeRulesRequest, v1.GetChargeRulesResponse]
+	placeShield         *connect.Client[v1.PlaceShieldRequest, v1.PlaceShieldResponse]
+	useVirus            *connect.Client[v1.UseVirusRequest, v1.UseVirusResponse]
+	layMine             *connect.Client[v1.LayMineRequest, v1.LayMineResponse]
+	getMines            *connect.Client[v1.GetMinesRequest, v1.GetMinesResponse]
+	layTrap             *connect.Client[v1.LayTrapRequest, v1.LayTrapResponse]
+	getTraps            *connect.Client[v1.GetTrapsRequest, v1.GetTrapsResponse]
+	callRally           *connect.Client[v1.CallRallyRequest, v1.CallRallyResponse]
+	getRallies          *connect.Client[v1.GetRalliesRequest, v1.GetRalliesResponse]
+	getFortresses       *connect.Client[v1.GetFortressesRequest, v1.GetFortressesResponse]
+	getTileHolder       *connect.Client[v1.GetTileHolderRequest, v1.GetTileHolderResponse]
+	getLandmass         *connect.Client[v1.GetLandmassRequest, v1.GetLandmassResponse]
+	getProvince         *connect.Client[v1.GetProvinceRequest, v1.GetProvinceResponse]
+	getRecentMapHistory *connect.Client[v1.GetRecentMapHistoryRequest, v1.GetRecentMapHistoryResponse]
+	getLossRecap        *connect.Client[v1.GetLossRecapRequest, v1.GetLossRecapResponse]
+	getAllegiance       *connect.Client[v1.GetAllegianceRequest, v1.GetAllegianceResponse]
+	pledgeAllegiance    *connect.Client[v1.PledgeAllegianceRequest, v1.PledgeAllegianceResponse]
+	keepTiles           *connect.Client[v1.KeepTilesRequest, v1.KeepTilesResponse]
+	getHeldTiles        *connect.Client[v1.GetHeldTilesRequest, v1.GetHeldTilesResponse]
 }
 
 // Click calls planet.v1.ClickService.Click.
@@ -215,14 +402,14 @@ func (c *clickServiceClient) GetMap(ctx context.Context, req *connect.Request[v1
 	return c.getMap.CallUnary(ctx, req)
 }
 
+// GetHoldings calls planet.v1.ClickService.GetHoldings.
+func (c *clickServiceClient) GetHoldings(ctx context.Context, req *connect.Request[v1.GetHoldingsRequest]) (*connect.Response[v1.GetHoldingsResponse], error) {
+	return c.getHoldings.CallUnary(ctx, req)
+}
+
 // ListenForEvents calls planet.v1.ClickService.ListenForEvents.
 func (c *clickServiceClient) ListenForEvents(ctx context.Context, req *connect.Request[v1.ListenForEventsRequest]) (*connect.ServerStreamForClient[v1.PlanetEvent], error) {
 	return c.listenForEvents.CallServerStream(ctx, req)
-}
-
-// ClaimBonus calls planet.v1.ClickService.ClaimBonus.
-func (c *clickServiceClient) ClaimBonus(ctx context.Context, req *connect.Request[v1.ClaimBonusRequest]) (*connect.Response[v1.ClaimBonusResponse], error) {
-	return c.claimBonus.CallUnary(ctx, req)
 }
 
 // DropBomb calls planet.v1.ClickService.DropBomb.
@@ -240,24 +427,99 @@ func (c *clickServiceClient) GetCharges(ctx context.Context, req *connect.Reques
 	return c.getCharges.CallUnary(ctx, req)
 }
 
-// GetBonusRules calls planet.v1.ClickService.GetBonusRules.
-func (c *clickServiceClient) GetBonusRules(ctx context.Context, req *connect.Request[v1.GetBonusRulesRequest]) (*connect.Response[v1.GetBonusRulesResponse], error) {
-	return c.getBonusRules.CallUnary(ctx, req)
-}
-
-// OpenQuiz calls planet.v1.ClickService.OpenQuiz.
-func (c *clickServiceClient) OpenQuiz(ctx context.Context, req *connect.Request[v1.OpenQuizRequest]) (*connect.Response[v1.OpenQuizResponse], error) {
-	return c.openQuiz.CallUnary(ctx, req)
-}
-
-// AnswerQuiz calls planet.v1.ClickService.AnswerQuiz.
-func (c *clickServiceClient) AnswerQuiz(ctx context.Context, req *connect.Request[v1.AnswerQuizRequest]) (*connect.Response[v1.AnswerQuizResponse], error) {
-	return c.answerQuiz.CallUnary(ctx, req)
+// GetChargeRules calls planet.v1.ClickService.GetChargeRules.
+func (c *clickServiceClient) GetChargeRules(ctx context.Context, req *connect.Request[v1.GetChargeRulesRequest]) (*connect.Response[v1.GetChargeRulesResponse], error) {
+	return c.getChargeRules.CallUnary(ctx, req)
 }
 
 // PlaceShield calls planet.v1.ClickService.PlaceShield.
 func (c *clickServiceClient) PlaceShield(ctx context.Context, req *connect.Request[v1.PlaceShieldRequest]) (*connect.Response[v1.PlaceShieldResponse], error) {
 	return c.placeShield.CallUnary(ctx, req)
+}
+
+// UseVirus calls planet.v1.ClickService.UseVirus.
+func (c *clickServiceClient) UseVirus(ctx context.Context, req *connect.Request[v1.UseVirusRequest]) (*connect.Response[v1.UseVirusResponse], error) {
+	return c.useVirus.CallUnary(ctx, req)
+}
+
+// LayMine calls planet.v1.ClickService.LayMine.
+func (c *clickServiceClient) LayMine(ctx context.Context, req *connect.Request[v1.LayMineRequest]) (*connect.Response[v1.LayMineResponse], error) {
+	return c.layMine.CallUnary(ctx, req)
+}
+
+// GetMines calls planet.v1.ClickService.GetMines.
+func (c *clickServiceClient) GetMines(ctx context.Context, req *connect.Request[v1.GetMinesRequest]) (*connect.Response[v1.GetMinesResponse], error) {
+	return c.getMines.CallUnary(ctx, req)
+}
+
+// LayTrap calls planet.v1.ClickService.LayTrap.
+func (c *clickServiceClient) LayTrap(ctx context.Context, req *connect.Request[v1.LayTrapRequest]) (*connect.Response[v1.LayTrapResponse], error) {
+	return c.layTrap.CallUnary(ctx, req)
+}
+
+// GetTraps calls planet.v1.ClickService.GetTraps.
+func (c *clickServiceClient) GetTraps(ctx context.Context, req *connect.Request[v1.GetTrapsRequest]) (*connect.Response[v1.GetTrapsResponse], error) {
+	return c.getTraps.CallUnary(ctx, req)
+}
+
+// CallRally calls planet.v1.ClickService.CallRally.
+func (c *clickServiceClient) CallRally(ctx context.Context, req *connect.Request[v1.CallRallyRequest]) (*connect.Response[v1.CallRallyResponse], error) {
+	return c.callRally.CallUnary(ctx, req)
+}
+
+// GetRallies calls planet.v1.ClickService.GetRallies.
+func (c *clickServiceClient) GetRallies(ctx context.Context, req *connect.Request[v1.GetRalliesRequest]) (*connect.Response[v1.GetRalliesResponse], error) {
+	return c.getRallies.CallUnary(ctx, req)
+}
+
+// GetFortresses calls planet.v1.ClickService.GetFortresses.
+func (c *clickServiceClient) GetFortresses(ctx context.Context, req *connect.Request[v1.GetFortressesRequest]) (*connect.Response[v1.GetFortressesResponse], error) {
+	return c.getFortresses.CallUnary(ctx, req)
+}
+
+// GetTileHolder calls planet.v1.ClickService.GetTileHolder.
+func (c *clickServiceClient) GetTileHolder(ctx context.Context, req *connect.Request[v1.GetTileHolderRequest]) (*connect.Response[v1.GetTileHolderResponse], error) {
+	return c.getTileHolder.CallUnary(ctx, req)
+}
+
+// GetLandmass calls planet.v1.ClickService.GetLandmass.
+func (c *clickServiceClient) GetLandmass(ctx context.Context, req *connect.Request[v1.GetLandmassRequest]) (*connect.Response[v1.GetLandmassResponse], error) {
+	return c.getLandmass.CallUnary(ctx, req)
+}
+
+// GetProvince calls planet.v1.ClickService.GetProvince.
+func (c *clickServiceClient) GetProvince(ctx context.Context, req *connect.Request[v1.GetProvinceRequest]) (*connect.Response[v1.GetProvinceResponse], error) {
+	return c.getProvince.CallUnary(ctx, req)
+}
+
+// GetRecentMapHistory calls planet.v1.ClickService.GetRecentMapHistory.
+func (c *clickServiceClient) GetRecentMapHistory(ctx context.Context, req *connect.Request[v1.GetRecentMapHistoryRequest]) (*connect.Response[v1.GetRecentMapHistoryResponse], error) {
+	return c.getRecentMapHistory.CallUnary(ctx, req)
+}
+
+// GetLossRecap calls planet.v1.ClickService.GetLossRecap.
+func (c *clickServiceClient) GetLossRecap(ctx context.Context, req *connect.Request[v1.GetLossRecapRequest]) (*connect.Response[v1.GetLossRecapResponse], error) {
+	return c.getLossRecap.CallUnary(ctx, req)
+}
+
+// GetAllegiance calls planet.v1.ClickService.GetAllegiance.
+func (c *clickServiceClient) GetAllegiance(ctx context.Context, req *connect.Request[v1.GetAllegianceRequest]) (*connect.Response[v1.GetAllegianceResponse], error) {
+	return c.getAllegiance.CallUnary(ctx, req)
+}
+
+// PledgeAllegiance calls planet.v1.ClickService.PledgeAllegiance.
+func (c *clickServiceClient) PledgeAllegiance(ctx context.Context, req *connect.Request[v1.PledgeAllegianceRequest]) (*connect.Response[v1.PledgeAllegianceResponse], error) {
+	return c.pledgeAllegiance.CallUnary(ctx, req)
+}
+
+// KeepTiles calls planet.v1.ClickService.KeepTiles.
+func (c *clickServiceClient) KeepTiles(ctx context.Context, req *connect.Request[v1.KeepTilesRequest]) (*connect.Response[v1.KeepTilesResponse], error) {
+	return c.keepTiles.CallUnary(ctx, req)
+}
+
+// GetHeldTiles calls planet.v1.ClickService.GetHeldTiles.
+func (c *clickServiceClient) GetHeldTiles(ctx context.Context, req *connect.Request[v1.GetHeldTilesRequest]) (*connect.Response[v1.GetHeldTilesResponse], error) {
+	return c.getHeldTiles.CallUnary(ctx, req)
 }
 
 // ClickServiceHandler is an implementation of the planet.v1.ClickService service.
@@ -267,16 +529,51 @@ type ClickServiceHandler interface {
 	GetBudget(context.Context, *connect.Request[v1.GetBudgetRequest]) (*connect.Response[v1.GetBudgetResponse], error)
 	MapDensity(context.Context, *connect.Request[v1.MapDensityRequest]) (*connect.Response[v1.MapDensityResponse], error)
 	GetMap(context.Context, *connect.Request[v1.GetMapRequest]) (*connect.Response[v1.GetMapResponse], error)
+	GetHoldings(context.Context, *connect.Request[v1.GetHoldingsRequest]) (*connect.Response[v1.GetHoldingsResponse], error)
 	ListenForEvents(context.Context, *connect.Request[v1.ListenForEventsRequest], *connect.ServerStream[v1.PlanetEvent]) error
-	ClaimBonus(context.Context, *connect.Request[v1.ClaimBonusRequest]) (*connect.Response[v1.ClaimBonusResponse], error)
 	DropBomb(context.Context, *connect.Request[v1.DropBombRequest]) (*connect.Response[v1.DropBombResponse], error)
 	UseRefill(context.Context, *connect.Request[v1.UseRefillRequest]) (*connect.Response[v1.UseRefillResponse], error)
 	// Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
 	GetCharges(context.Context, *connect.Request[v1.GetChargesRequest]) (*connect.Response[v1.GetChargesResponse], error)
-	GetBonusRules(context.Context, *connect.Request[v1.GetBonusRulesRequest]) (*connect.Response[v1.GetBonusRulesResponse], error)
-	OpenQuiz(context.Context, *connect.Request[v1.OpenQuizRequest]) (*connect.Response[v1.OpenQuizResponse], error)
-	AnswerQuiz(context.Context, *connect.Request[v1.AnswerQuizRequest]) (*connect.Response[v1.AnswerQuizResponse], error)
+	// How much of each charge a hand holds and what each does, and the map's knobs the page shows.
+	GetChargeRules(context.Context, *connect.Request[v1.GetChargeRulesRequest]) (*connect.Response[v1.GetChargeRulesResponse], error)
 	PlaceShield(context.Context, *connect.Request[v1.PlaceShieldRequest]) (*connect.Response[v1.PlaceShieldResponse], error)
+	// Infects a blank or enemy tile with no shield: it becomes the caller's flag's, and the virus spreads from it on its
+	// own.
+	UseVirus(context.Context, *connect.Request[v1.UseVirusRequest]) (*connect.Response[v1.UseVirusResponse], error)
+	// Lays a mine on a tile of the caller's flag with no mine: a take by another flag sets it off.
+	LayMine(context.Context, *connect.Request[v1.LayMineRequest]) (*connect.Response[v1.LayMineResponse], error)
+	// The mines of the flag the caller plays for: no other flag's. Not NO_SIDE_EFFECTS: the answer is about one caller
+	// now, and a cached one lies.
+	GetMines(context.Context, *connect.Request[v1.GetMinesRequest]) (*connect.Response[v1.GetMinesResponse], error)
+	// Lays a trap on a tile of the caller's flag with no trap, a mine on it or not: a take by another flag springs it, and
+	// the taker loses clicks from its bank.
+	LayTrap(context.Context, *connect.Request[v1.LayTrapRequest]) (*connect.Response[v1.LayTrapResponse], error)
+	// The traps of the flag the caller plays for: no other flag's. Not NO_SIDE_EFFECTS: the answer is about one caller
+	// now, and a cached one lies.
+	GetTraps(context.Context, *connect.Request[v1.GetTrapsRequest]) (*connect.Response[v1.GetTrapsResponse], error)
+	// Calls a rally on a point of the globe, for the caller's flag: for a while, a click of that flag on a tile inside its
+	// ring costs less.
+	CallRally(context.Context, *connect.Request[v1.CallRallyRequest]) (*connect.Response[v1.CallRallyResponse], error)
+	// Every rally still on, of every flag. Not NO_SIDE_EFFECTS: each says the time it has left, and a cached one lies.
+	GetRallies(context.Context, *connect.Request[v1.GetRalliesRequest]) (*connect.Response[v1.GetRalliesResponse], error)
+	GetFortresses(context.Context, *connect.Request[v1.GetFortressesRequest]) (*connect.Response[v1.GetFortressesResponse], error)
+	GetTileHolder(context.Context, *connect.Request[v1.GetTileHolderRequest]) (*connect.Response[v1.GetTileHolderResponse], error)
+	GetLandmass(context.Context, *connect.Request[v1.GetLandmassRequest]) (*connect.Response[v1.GetLandmassResponse], error)
+	GetProvince(context.Context, *connect.Request[v1.GetProvinceRequest]) (*connect.Response[v1.GetProvinceResponse], error)
+	// The world's map over the 24 hours up to the last :00 or :30 UTC, a frame every 30 minutes.
+	GetRecentMapHistory(context.Context, *connect.Request[v1.GetRecentMapHistoryRequest]) (*connect.Response[v1.GetRecentMapHistoryResponse], error)
+	// Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
+	GetLossRecap(context.Context, *connect.Request[v1.GetLossRecapRequest]) (*connect.Response[v1.GetLossRecapResponse], error)
+	// Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
+	GetAllegiance(context.Context, *connect.Request[v1.GetAllegianceRequest]) (*connect.Response[v1.GetAllegianceResponse], error)
+	// Pledges without moving any territory.
+	// Refused within the hour after a change, and while the rules in force lock the flags, as a click for another flag
+	// is.
+	PledgeAllegiance(context.Context, *connect.Request[v1.PledgeAllegianceRequest]) (*connect.Response[v1.PledgeAllegianceResponse], error)
+	// Dismisses an acquisition prompt without changing the map, the move allowance or allegiance.
+	KeepTiles(context.Context, *connect.Request[v1.KeepTilesRequest]) (*connect.Response[v1.KeepTilesResponse], error)
+	GetHeldTiles(context.Context, *connect.Request[v1.GetHeldTilesRequest]) (*connect.Response[v1.GetHeldTilesResponse], error)
 }
 
 // NewClickServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -312,16 +609,17 @@ func NewClickServiceHandler(svc ClickServiceHandler, opts ...connect.HandlerOpti
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	clickServiceGetHoldingsHandler := connect.NewUnaryHandler(
+		ClickServiceGetHoldingsProcedure,
+		svc.GetHoldings,
+		connect.WithSchema(clickServiceMethods.ByName("GetHoldings")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	clickServiceListenForEventsHandler := connect.NewServerStreamHandler(
 		ClickServiceListenForEventsProcedure,
 		svc.ListenForEvents,
 		connect.WithSchema(clickServiceMethods.ByName("ListenForEvents")),
-		connect.WithHandlerOptions(opts...),
-	)
-	clickServiceClaimBonusHandler := connect.NewUnaryHandler(
-		ClickServiceClaimBonusProcedure,
-		svc.ClaimBonus,
-		connect.WithSchema(clickServiceMethods.ByName("ClaimBonus")),
 		connect.WithHandlerOptions(opts...),
 	)
 	clickServiceDropBombHandler := connect.NewUnaryHandler(
@@ -342,29 +640,125 @@ func NewClickServiceHandler(svc ClickServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(clickServiceMethods.ByName("GetCharges")),
 		connect.WithHandlerOptions(opts...),
 	)
-	clickServiceGetBonusRulesHandler := connect.NewUnaryHandler(
-		ClickServiceGetBonusRulesProcedure,
-		svc.GetBonusRules,
-		connect.WithSchema(clickServiceMethods.ByName("GetBonusRules")),
+	clickServiceGetChargeRulesHandler := connect.NewUnaryHandler(
+		ClickServiceGetChargeRulesProcedure,
+		svc.GetChargeRules,
+		connect.WithSchema(clickServiceMethods.ByName("GetChargeRules")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
-		connect.WithHandlerOptions(opts...),
-	)
-	clickServiceOpenQuizHandler := connect.NewUnaryHandler(
-		ClickServiceOpenQuizProcedure,
-		svc.OpenQuiz,
-		connect.WithSchema(clickServiceMethods.ByName("OpenQuiz")),
-		connect.WithHandlerOptions(opts...),
-	)
-	clickServiceAnswerQuizHandler := connect.NewUnaryHandler(
-		ClickServiceAnswerQuizProcedure,
-		svc.AnswerQuiz,
-		connect.WithSchema(clickServiceMethods.ByName("AnswerQuiz")),
 		connect.WithHandlerOptions(opts...),
 	)
 	clickServicePlaceShieldHandler := connect.NewUnaryHandler(
 		ClickServicePlaceShieldProcedure,
 		svc.PlaceShield,
 		connect.WithSchema(clickServiceMethods.ByName("PlaceShield")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceUseVirusHandler := connect.NewUnaryHandler(
+		ClickServiceUseVirusProcedure,
+		svc.UseVirus,
+		connect.WithSchema(clickServiceMethods.ByName("UseVirus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceLayMineHandler := connect.NewUnaryHandler(
+		ClickServiceLayMineProcedure,
+		svc.LayMine,
+		connect.WithSchema(clickServiceMethods.ByName("LayMine")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetMinesHandler := connect.NewUnaryHandler(
+		ClickServiceGetMinesProcedure,
+		svc.GetMines,
+		connect.WithSchema(clickServiceMethods.ByName("GetMines")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceLayTrapHandler := connect.NewUnaryHandler(
+		ClickServiceLayTrapProcedure,
+		svc.LayTrap,
+		connect.WithSchema(clickServiceMethods.ByName("LayTrap")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetTrapsHandler := connect.NewUnaryHandler(
+		ClickServiceGetTrapsProcedure,
+		svc.GetTraps,
+		connect.WithSchema(clickServiceMethods.ByName("GetTraps")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceCallRallyHandler := connect.NewUnaryHandler(
+		ClickServiceCallRallyProcedure,
+		svc.CallRally,
+		connect.WithSchema(clickServiceMethods.ByName("CallRally")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetRalliesHandler := connect.NewUnaryHandler(
+		ClickServiceGetRalliesProcedure,
+		svc.GetRallies,
+		connect.WithSchema(clickServiceMethods.ByName("GetRallies")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetFortressesHandler := connect.NewUnaryHandler(
+		ClickServiceGetFortressesProcedure,
+		svc.GetFortresses,
+		connect.WithSchema(clickServiceMethods.ByName("GetFortresses")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetTileHolderHandler := connect.NewUnaryHandler(
+		ClickServiceGetTileHolderProcedure,
+		svc.GetTileHolder,
+		connect.WithSchema(clickServiceMethods.ByName("GetTileHolder")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetLandmassHandler := connect.NewUnaryHandler(
+		ClickServiceGetLandmassProcedure,
+		svc.GetLandmass,
+		connect.WithSchema(clickServiceMethods.ByName("GetLandmass")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetProvinceHandler := connect.NewUnaryHandler(
+		ClickServiceGetProvinceProcedure,
+		svc.GetProvince,
+		connect.WithSchema(clickServiceMethods.ByName("GetProvince")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetRecentMapHistoryHandler := connect.NewUnaryHandler(
+		ClickServiceGetRecentMapHistoryProcedure,
+		svc.GetRecentMapHistory,
+		connect.WithSchema(clickServiceMethods.ByName("GetRecentMapHistory")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetLossRecapHandler := connect.NewUnaryHandler(
+		ClickServiceGetLossRecapProcedure,
+		svc.GetLossRecap,
+		connect.WithSchema(clickServiceMethods.ByName("GetLossRecap")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetAllegianceHandler := connect.NewUnaryHandler(
+		ClickServiceGetAllegianceProcedure,
+		svc.GetAllegiance,
+		connect.WithSchema(clickServiceMethods.ByName("GetAllegiance")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServicePledgeAllegianceHandler := connect.NewUnaryHandler(
+		ClickServicePledgeAllegianceProcedure,
+		svc.PledgeAllegiance,
+		connect.WithSchema(clickServiceMethods.ByName("PledgeAllegiance")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceKeepTilesHandler := connect.NewUnaryHandler(
+		ClickServiceKeepTilesProcedure,
+		svc.KeepTiles,
+		connect.WithSchema(clickServiceMethods.ByName("KeepTiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	clickServiceGetHeldTilesHandler := connect.NewUnaryHandler(
+		ClickServiceGetHeldTilesProcedure,
+		svc.GetHeldTiles,
+		connect.WithSchema(clickServiceMethods.ByName("GetHeldTiles")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/planet.v1.ClickService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -377,24 +771,54 @@ func NewClickServiceHandler(svc ClickServiceHandler, opts ...connect.HandlerOpti
 			clickServiceMapDensityHandler.ServeHTTP(w, r)
 		case ClickServiceGetMapProcedure:
 			clickServiceGetMapHandler.ServeHTTP(w, r)
+		case ClickServiceGetHoldingsProcedure:
+			clickServiceGetHoldingsHandler.ServeHTTP(w, r)
 		case ClickServiceListenForEventsProcedure:
 			clickServiceListenForEventsHandler.ServeHTTP(w, r)
-		case ClickServiceClaimBonusProcedure:
-			clickServiceClaimBonusHandler.ServeHTTP(w, r)
 		case ClickServiceDropBombProcedure:
 			clickServiceDropBombHandler.ServeHTTP(w, r)
 		case ClickServiceUseRefillProcedure:
 			clickServiceUseRefillHandler.ServeHTTP(w, r)
 		case ClickServiceGetChargesProcedure:
 			clickServiceGetChargesHandler.ServeHTTP(w, r)
-		case ClickServiceGetBonusRulesProcedure:
-			clickServiceGetBonusRulesHandler.ServeHTTP(w, r)
-		case ClickServiceOpenQuizProcedure:
-			clickServiceOpenQuizHandler.ServeHTTP(w, r)
-		case ClickServiceAnswerQuizProcedure:
-			clickServiceAnswerQuizHandler.ServeHTTP(w, r)
+		case ClickServiceGetChargeRulesProcedure:
+			clickServiceGetChargeRulesHandler.ServeHTTP(w, r)
 		case ClickServicePlaceShieldProcedure:
 			clickServicePlaceShieldHandler.ServeHTTP(w, r)
+		case ClickServiceUseVirusProcedure:
+			clickServiceUseVirusHandler.ServeHTTP(w, r)
+		case ClickServiceLayMineProcedure:
+			clickServiceLayMineHandler.ServeHTTP(w, r)
+		case ClickServiceGetMinesProcedure:
+			clickServiceGetMinesHandler.ServeHTTP(w, r)
+		case ClickServiceLayTrapProcedure:
+			clickServiceLayTrapHandler.ServeHTTP(w, r)
+		case ClickServiceGetTrapsProcedure:
+			clickServiceGetTrapsHandler.ServeHTTP(w, r)
+		case ClickServiceCallRallyProcedure:
+			clickServiceCallRallyHandler.ServeHTTP(w, r)
+		case ClickServiceGetRalliesProcedure:
+			clickServiceGetRalliesHandler.ServeHTTP(w, r)
+		case ClickServiceGetFortressesProcedure:
+			clickServiceGetFortressesHandler.ServeHTTP(w, r)
+		case ClickServiceGetTileHolderProcedure:
+			clickServiceGetTileHolderHandler.ServeHTTP(w, r)
+		case ClickServiceGetLandmassProcedure:
+			clickServiceGetLandmassHandler.ServeHTTP(w, r)
+		case ClickServiceGetProvinceProcedure:
+			clickServiceGetProvinceHandler.ServeHTTP(w, r)
+		case ClickServiceGetRecentMapHistoryProcedure:
+			clickServiceGetRecentMapHistoryHandler.ServeHTTP(w, r)
+		case ClickServiceGetLossRecapProcedure:
+			clickServiceGetLossRecapHandler.ServeHTTP(w, r)
+		case ClickServiceGetAllegianceProcedure:
+			clickServiceGetAllegianceHandler.ServeHTTP(w, r)
+		case ClickServicePledgeAllegianceProcedure:
+			clickServicePledgeAllegianceHandler.ServeHTTP(w, r)
+		case ClickServiceKeepTilesProcedure:
+			clickServiceKeepTilesHandler.ServeHTTP(w, r)
+		case ClickServiceGetHeldTilesProcedure:
+			clickServiceGetHeldTilesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -420,12 +844,12 @@ func (UnimplementedClickServiceHandler) GetMap(context.Context, *connect.Request
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetMap is not implemented"))
 }
 
-func (UnimplementedClickServiceHandler) ListenForEvents(context.Context, *connect.Request[v1.ListenForEventsRequest], *connect.ServerStream[v1.PlanetEvent]) error {
-	return connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.ListenForEvents is not implemented"))
+func (UnimplementedClickServiceHandler) GetHoldings(context.Context, *connect.Request[v1.GetHoldingsRequest]) (*connect.Response[v1.GetHoldingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetHoldings is not implemented"))
 }
 
-func (UnimplementedClickServiceHandler) ClaimBonus(context.Context, *connect.Request[v1.ClaimBonusRequest]) (*connect.Response[v1.ClaimBonusResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.ClaimBonus is not implemented"))
+func (UnimplementedClickServiceHandler) ListenForEvents(context.Context, *connect.Request[v1.ListenForEventsRequest], *connect.ServerStream[v1.PlanetEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.ListenForEvents is not implemented"))
 }
 
 func (UnimplementedClickServiceHandler) DropBomb(context.Context, *connect.Request[v1.DropBombRequest]) (*connect.Response[v1.DropBombResponse], error) {
@@ -440,18 +864,78 @@ func (UnimplementedClickServiceHandler) GetCharges(context.Context, *connect.Req
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetCharges is not implemented"))
 }
 
-func (UnimplementedClickServiceHandler) GetBonusRules(context.Context, *connect.Request[v1.GetBonusRulesRequest]) (*connect.Response[v1.GetBonusRulesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetBonusRules is not implemented"))
-}
-
-func (UnimplementedClickServiceHandler) OpenQuiz(context.Context, *connect.Request[v1.OpenQuizRequest]) (*connect.Response[v1.OpenQuizResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.OpenQuiz is not implemented"))
-}
-
-func (UnimplementedClickServiceHandler) AnswerQuiz(context.Context, *connect.Request[v1.AnswerQuizRequest]) (*connect.Response[v1.AnswerQuizResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.AnswerQuiz is not implemented"))
+func (UnimplementedClickServiceHandler) GetChargeRules(context.Context, *connect.Request[v1.GetChargeRulesRequest]) (*connect.Response[v1.GetChargeRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetChargeRules is not implemented"))
 }
 
 func (UnimplementedClickServiceHandler) PlaceShield(context.Context, *connect.Request[v1.PlaceShieldRequest]) (*connect.Response[v1.PlaceShieldResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.PlaceShield is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) UseVirus(context.Context, *connect.Request[v1.UseVirusRequest]) (*connect.Response[v1.UseVirusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.UseVirus is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) LayMine(context.Context, *connect.Request[v1.LayMineRequest]) (*connect.Response[v1.LayMineResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.LayMine is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetMines(context.Context, *connect.Request[v1.GetMinesRequest]) (*connect.Response[v1.GetMinesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetMines is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) LayTrap(context.Context, *connect.Request[v1.LayTrapRequest]) (*connect.Response[v1.LayTrapResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.LayTrap is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetTraps(context.Context, *connect.Request[v1.GetTrapsRequest]) (*connect.Response[v1.GetTrapsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetTraps is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) CallRally(context.Context, *connect.Request[v1.CallRallyRequest]) (*connect.Response[v1.CallRallyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.CallRally is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetRallies(context.Context, *connect.Request[v1.GetRalliesRequest]) (*connect.Response[v1.GetRalliesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetRallies is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetFortresses(context.Context, *connect.Request[v1.GetFortressesRequest]) (*connect.Response[v1.GetFortressesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetFortresses is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetTileHolder(context.Context, *connect.Request[v1.GetTileHolderRequest]) (*connect.Response[v1.GetTileHolderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetTileHolder is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetLandmass(context.Context, *connect.Request[v1.GetLandmassRequest]) (*connect.Response[v1.GetLandmassResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetLandmass is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetProvince(context.Context, *connect.Request[v1.GetProvinceRequest]) (*connect.Response[v1.GetProvinceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetProvince is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetRecentMapHistory(context.Context, *connect.Request[v1.GetRecentMapHistoryRequest]) (*connect.Response[v1.GetRecentMapHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetRecentMapHistory is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetLossRecap(context.Context, *connect.Request[v1.GetLossRecapRequest]) (*connect.Response[v1.GetLossRecapResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetLossRecap is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetAllegiance(context.Context, *connect.Request[v1.GetAllegianceRequest]) (*connect.Response[v1.GetAllegianceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetAllegiance is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) PledgeAllegiance(context.Context, *connect.Request[v1.PledgeAllegianceRequest]) (*connect.Response[v1.PledgeAllegianceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.PledgeAllegiance is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) KeepTiles(context.Context, *connect.Request[v1.KeepTilesRequest]) (*connect.Response[v1.KeepTilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.KeepTiles is not implemented"))
+}
+
+func (UnimplementedClickServiceHandler) GetHeldTiles(context.Context, *connect.Request[v1.GetHeldTilesRequest]) (*connect.Response[v1.GetHeldTilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.ClickService.GetHeldTiles is not implemented"))
 }

@@ -35,11 +35,57 @@ const (
 const (
 	// AdminServiceMuteProcedure is the fully-qualified name of the AdminService's Mute RPC.
 	AdminServiceMuteProcedure = "/chat.v1.AdminService/Mute"
+	// AdminServiceUnmuteProcedure is the fully-qualified name of the AdminService's Unmute RPC.
+	AdminServiceUnmuteProcedure = "/chat.v1.AdminService/Unmute"
+	// AdminServiceGetMuteProcedure is the fully-qualified name of the AdminService's GetMute RPC.
+	AdminServiceGetMuteProcedure = "/chat.v1.AdminService/GetMute"
+	// AdminServiceRemoveMessageProcedure is the fully-qualified name of the AdminService's
+	// RemoveMessage RPC.
+	AdminServiceRemoveMessageProcedure = "/chat.v1.AdminService/RemoveMessage"
+	// AdminServiceGetMessageProcedure is the fully-qualified name of the AdminService's GetMessage RPC.
+	AdminServiceGetMessageProcedure = "/chat.v1.AdminService/GetMessage"
+	// AdminServiceListMessagesProcedure is the fully-qualified name of the AdminService's ListMessages
+	// RPC.
+	AdminServiceListMessagesProcedure = "/chat.v1.AdminService/ListMessages"
+	// AdminServiceListModerationProcedure is the fully-qualified name of the AdminService's
+	// ListModeration RPC.
+	AdminServiceListModerationProcedure = "/chat.v1.AdminService/ListModeration"
+	// AdminServiceSetRaidModeProcedure is the fully-qualified name of the AdminService's SetRaidMode
+	// RPC.
+	AdminServiceSetRaidModeProcedure = "/chat.v1.AdminService/SetRaidMode"
+	// AdminServiceGetRaidModeProcedure is the fully-qualified name of the AdminService's GetRaidMode
+	// RPC.
+	AdminServiceGetRaidModeProcedure = "/chat.v1.AdminService/GetRaidMode"
 )
 
 // AdminServiceClient is a client for the chat.v1.AdminService service.
 type AdminServiceClient interface {
+	// Takes a player's chat away and leaves it the map: its account, and its network (the /64 of its latest message, or
+	// the address over IPv4), are refused posts and reactions until the mute ends. The chat announces it. Of the kind
+	// asked: the whole chat, or its GIFs alone. Each kind is a mute of its own, and neither ends the other. With
+	// account_only, the account alone: its network keeps the chat.
 	Mute(context.Context, *connect.Request[v1.MuteRequest]) (*connect.Response[v1.MuteResponse], error)
+	// Ends now every mute of the kind given to the account, with the network each holds. A mute given to another account on its network still holds it. NotFound when none runs.
+	Unmute(context.Context, *connect.Request[v1.UnmuteRequest]) (*connect.Response[v1.UnmuteResponse], error)
+	// The mute of the kind that holds the account now, given to it or to another account on the network it last posted from; the one that ends last. Nothing set when none holds it.
+	GetMute(context.Context, *connect.Request[v1.GetMuteRequest]) (*connect.Response[v1.GetMuteResponse], error)
+	// Its text and reactions go for everyone, at once, and nobody reacts to it or answers it; it keeps its place, and the row is kept as evidence. NotFound for a message older than 30 days, which players are no longer shown.
+	RemoveMessage(context.Context, *connect.Request[v1.RemoveMessageRequest]) (*connect.Response[v1.RemoveMessageResponse], error)
+	// A message as it was sent, removed or not, however old. A deleted account's messages stay, with no account. NotFound for an id never kept.
+	GetMessage(context.Context, *connect.Request[v1.GetMessageRequest]) (*connect.Response[v1.GetMessageResponse], error)
+	// Every message kept, as it was sent, removed or not, however old, a page at a time. A message's id is a cursor: the page just before it, or just after it. NotFound for a cursor never kept. With an account, that account's messages alone. A deleted account's messages stay, with no account.
+	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
+	// The moderation history: every mute, unmute and removal an operator made, with the reason given and who made it,
+	// newest first. Never deleted by age; forgotten with the account. One account's, or every account's. An operator's
+	// renames are player.v1.AdminService/ListRenames.
+	ListModeration(context.Context, *connect.Request[v1.ListModerationRequest]) (*connect.Response[v1.ListModerationResponse], error)
+	// Starts raid mode, for a raid of guest accounts: while it runs, a guest's post is refused (PermissionDenied), and a
+	// signed-in player posts as before. Everyone still reads and reacts. It ends by itself after the duration, 24 hours
+	// at most. Set again while it runs, it starts again from now, with the new duration and reason. A duration of 0, or
+	// none, ends it now; ending it when none runs changes nothing.
+	SetRaidMode(context.Context, *connect.Request[v1.SetRaidModeRequest]) (*connect.Response[v1.SetRaidModeResponse], error)
+	// Whether raid mode runs now: since when, until when, and why. Nothing set when it does not.
+	GetRaidMode(context.Context, *connect.Request[v1.GetRaidModeRequest]) (*connect.Response[v1.GetRaidModeResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the chat.v1.AdminService service. By default, it
@@ -59,12 +105,73 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("Mute")),
 			connect.WithClientOptions(opts...),
 		),
+		unmute: connect.NewClient[v1.UnmuteRequest, v1.UnmuteResponse](
+			httpClient,
+			baseURL+AdminServiceUnmuteProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("Unmute")),
+			connect.WithClientOptions(opts...),
+		),
+		getMute: connect.NewClient[v1.GetMuteRequest, v1.GetMuteResponse](
+			httpClient,
+			baseURL+AdminServiceGetMuteProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetMute")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		removeMessage: connect.NewClient[v1.RemoveMessageRequest, v1.RemoveMessageResponse](
+			httpClient,
+			baseURL+AdminServiceRemoveMessageProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("RemoveMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessage: connect.NewClient[v1.GetMessageRequest, v1.GetMessageResponse](
+			httpClient,
+			baseURL+AdminServiceGetMessageProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetMessage")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listMessages: connect.NewClient[v1.ListMessagesRequest, v1.ListMessagesResponse](
+			httpClient,
+			baseURL+AdminServiceListMessagesProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListMessages")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listModeration: connect.NewClient[v1.ListModerationRequest, v1.ListModerationResponse](
+			httpClient,
+			baseURL+AdminServiceListModerationProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListModeration")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		setRaidMode: connect.NewClient[v1.SetRaidModeRequest, v1.SetRaidModeResponse](
+			httpClient,
+			baseURL+AdminServiceSetRaidModeProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SetRaidMode")),
+			connect.WithClientOptions(opts...),
+		),
+		getRaidMode: connect.NewClient[v1.GetRaidModeRequest, v1.GetRaidModeResponse](
+			httpClient,
+			baseURL+AdminServiceGetRaidModeProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetRaidMode")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	mute *connect.Client[v1.MuteRequest, v1.MuteResponse]
+	mute           *connect.Client[v1.MuteRequest, v1.MuteResponse]
+	unmute         *connect.Client[v1.UnmuteRequest, v1.UnmuteResponse]
+	getMute        *connect.Client[v1.GetMuteRequest, v1.GetMuteResponse]
+	removeMessage  *connect.Client[v1.RemoveMessageRequest, v1.RemoveMessageResponse]
+	getMessage     *connect.Client[v1.GetMessageRequest, v1.GetMessageResponse]
+	listMessages   *connect.Client[v1.ListMessagesRequest, v1.ListMessagesResponse]
+	listModeration *connect.Client[v1.ListModerationRequest, v1.ListModerationResponse]
+	setRaidMode    *connect.Client[v1.SetRaidModeRequest, v1.SetRaidModeResponse]
+	getRaidMode    *connect.Client[v1.GetRaidModeRequest, v1.GetRaidModeResponse]
 }
 
 // Mute calls chat.v1.AdminService.Mute.
@@ -72,9 +179,74 @@ func (c *adminServiceClient) Mute(ctx context.Context, req *connect.Request[v1.M
 	return c.mute.CallUnary(ctx, req)
 }
 
+// Unmute calls chat.v1.AdminService.Unmute.
+func (c *adminServiceClient) Unmute(ctx context.Context, req *connect.Request[v1.UnmuteRequest]) (*connect.Response[v1.UnmuteResponse], error) {
+	return c.unmute.CallUnary(ctx, req)
+}
+
+// GetMute calls chat.v1.AdminService.GetMute.
+func (c *adminServiceClient) GetMute(ctx context.Context, req *connect.Request[v1.GetMuteRequest]) (*connect.Response[v1.GetMuteResponse], error) {
+	return c.getMute.CallUnary(ctx, req)
+}
+
+// RemoveMessage calls chat.v1.AdminService.RemoveMessage.
+func (c *adminServiceClient) RemoveMessage(ctx context.Context, req *connect.Request[v1.RemoveMessageRequest]) (*connect.Response[v1.RemoveMessageResponse], error) {
+	return c.removeMessage.CallUnary(ctx, req)
+}
+
+// GetMessage calls chat.v1.AdminService.GetMessage.
+func (c *adminServiceClient) GetMessage(ctx context.Context, req *connect.Request[v1.GetMessageRequest]) (*connect.Response[v1.GetMessageResponse], error) {
+	return c.getMessage.CallUnary(ctx, req)
+}
+
+// ListMessages calls chat.v1.AdminService.ListMessages.
+func (c *adminServiceClient) ListMessages(ctx context.Context, req *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {
+	return c.listMessages.CallUnary(ctx, req)
+}
+
+// ListModeration calls chat.v1.AdminService.ListModeration.
+func (c *adminServiceClient) ListModeration(ctx context.Context, req *connect.Request[v1.ListModerationRequest]) (*connect.Response[v1.ListModerationResponse], error) {
+	return c.listModeration.CallUnary(ctx, req)
+}
+
+// SetRaidMode calls chat.v1.AdminService.SetRaidMode.
+func (c *adminServiceClient) SetRaidMode(ctx context.Context, req *connect.Request[v1.SetRaidModeRequest]) (*connect.Response[v1.SetRaidModeResponse], error) {
+	return c.setRaidMode.CallUnary(ctx, req)
+}
+
+// GetRaidMode calls chat.v1.AdminService.GetRaidMode.
+func (c *adminServiceClient) GetRaidMode(ctx context.Context, req *connect.Request[v1.GetRaidModeRequest]) (*connect.Response[v1.GetRaidModeResponse], error) {
+	return c.getRaidMode.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the chat.v1.AdminService service.
 type AdminServiceHandler interface {
+	// Takes a player's chat away and leaves it the map: its account, and its network (the /64 of its latest message, or
+	// the address over IPv4), are refused posts and reactions until the mute ends. The chat announces it. Of the kind
+	// asked: the whole chat, or its GIFs alone. Each kind is a mute of its own, and neither ends the other. With
+	// account_only, the account alone: its network keeps the chat.
 	Mute(context.Context, *connect.Request[v1.MuteRequest]) (*connect.Response[v1.MuteResponse], error)
+	// Ends now every mute of the kind given to the account, with the network each holds. A mute given to another account on its network still holds it. NotFound when none runs.
+	Unmute(context.Context, *connect.Request[v1.UnmuteRequest]) (*connect.Response[v1.UnmuteResponse], error)
+	// The mute of the kind that holds the account now, given to it or to another account on the network it last posted from; the one that ends last. Nothing set when none holds it.
+	GetMute(context.Context, *connect.Request[v1.GetMuteRequest]) (*connect.Response[v1.GetMuteResponse], error)
+	// Its text and reactions go for everyone, at once, and nobody reacts to it or answers it; it keeps its place, and the row is kept as evidence. NotFound for a message older than 30 days, which players are no longer shown.
+	RemoveMessage(context.Context, *connect.Request[v1.RemoveMessageRequest]) (*connect.Response[v1.RemoveMessageResponse], error)
+	// A message as it was sent, removed or not, however old. A deleted account's messages stay, with no account. NotFound for an id never kept.
+	GetMessage(context.Context, *connect.Request[v1.GetMessageRequest]) (*connect.Response[v1.GetMessageResponse], error)
+	// Every message kept, as it was sent, removed or not, however old, a page at a time. A message's id is a cursor: the page just before it, or just after it. NotFound for a cursor never kept. With an account, that account's messages alone. A deleted account's messages stay, with no account.
+	ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error)
+	// The moderation history: every mute, unmute and removal an operator made, with the reason given and who made it,
+	// newest first. Never deleted by age; forgotten with the account. One account's, or every account's. An operator's
+	// renames are player.v1.AdminService/ListRenames.
+	ListModeration(context.Context, *connect.Request[v1.ListModerationRequest]) (*connect.Response[v1.ListModerationResponse], error)
+	// Starts raid mode, for a raid of guest accounts: while it runs, a guest's post is refused (PermissionDenied), and a
+	// signed-in player posts as before. Everyone still reads and reacts. It ends by itself after the duration, 24 hours
+	// at most. Set again while it runs, it starts again from now, with the new duration and reason. A duration of 0, or
+	// none, ends it now; ending it when none runs changes nothing.
+	SetRaidMode(context.Context, *connect.Request[v1.SetRaidModeRequest]) (*connect.Response[v1.SetRaidModeResponse], error)
+	// Whether raid mode runs now: since when, until when, and why. Nothing set when it does not.
+	GetRaidMode(context.Context, *connect.Request[v1.GetRaidModeRequest]) (*connect.Response[v1.GetRaidModeResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -90,10 +262,79 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("Mute")),
 		connect.WithHandlerOptions(opts...),
 	)
+	adminServiceUnmuteHandler := connect.NewUnaryHandler(
+		AdminServiceUnmuteProcedure,
+		svc.Unmute,
+		connect.WithSchema(adminServiceMethods.ByName("Unmute")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetMuteHandler := connect.NewUnaryHandler(
+		AdminServiceGetMuteProcedure,
+		svc.GetMute,
+		connect.WithSchema(adminServiceMethods.ByName("GetMute")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceRemoveMessageHandler := connect.NewUnaryHandler(
+		AdminServiceRemoveMessageProcedure,
+		svc.RemoveMessage,
+		connect.WithSchema(adminServiceMethods.ByName("RemoveMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetMessageHandler := connect.NewUnaryHandler(
+		AdminServiceGetMessageProcedure,
+		svc.GetMessage,
+		connect.WithSchema(adminServiceMethods.ByName("GetMessage")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceListMessagesHandler := connect.NewUnaryHandler(
+		AdminServiceListMessagesProcedure,
+		svc.ListMessages,
+		connect.WithSchema(adminServiceMethods.ByName("ListMessages")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceListModerationHandler := connect.NewUnaryHandler(
+		AdminServiceListModerationProcedure,
+		svc.ListModeration,
+		connect.WithSchema(adminServiceMethods.ByName("ListModeration")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceSetRaidModeHandler := connect.NewUnaryHandler(
+		AdminServiceSetRaidModeProcedure,
+		svc.SetRaidMode,
+		connect.WithSchema(adminServiceMethods.ByName("SetRaidMode")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetRaidModeHandler := connect.NewUnaryHandler(
+		AdminServiceGetRaidModeProcedure,
+		svc.GetRaidMode,
+		connect.WithSchema(adminServiceMethods.ByName("GetRaidMode")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/chat.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdminServiceMuteProcedure:
 			adminServiceMuteHandler.ServeHTTP(w, r)
+		case AdminServiceUnmuteProcedure:
+			adminServiceUnmuteHandler.ServeHTTP(w, r)
+		case AdminServiceGetMuteProcedure:
+			adminServiceGetMuteHandler.ServeHTTP(w, r)
+		case AdminServiceRemoveMessageProcedure:
+			adminServiceRemoveMessageHandler.ServeHTTP(w, r)
+		case AdminServiceGetMessageProcedure:
+			adminServiceGetMessageHandler.ServeHTTP(w, r)
+		case AdminServiceListMessagesProcedure:
+			adminServiceListMessagesHandler.ServeHTTP(w, r)
+		case AdminServiceListModerationProcedure:
+			adminServiceListModerationHandler.ServeHTTP(w, r)
+		case AdminServiceSetRaidModeProcedure:
+			adminServiceSetRaidModeHandler.ServeHTTP(w, r)
+		case AdminServiceGetRaidModeProcedure:
+			adminServiceGetRaidModeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -105,4 +346,36 @@ type UnimplementedAdminServiceHandler struct{}
 
 func (UnimplementedAdminServiceHandler) Mute(context.Context, *connect.Request[v1.MuteRequest]) (*connect.Response[v1.MuteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chat.v1.AdminService.Mute is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) Unmute(context.Context, *connect.Request[v1.UnmuteRequest]) (*connect.Response[v1.UnmuteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chat.v1.AdminService.Unmute is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetMute(context.Context, *connect.Request[v1.GetMuteRequest]) (*connect.Response[v1.GetMuteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chat.v1.AdminService.GetMute is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) RemoveMessage(context.Context, *connect.Request[v1.RemoveMessageRequest]) (*connect.Response[v1.RemoveMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chat.v1.AdminService.RemoveMessage is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetMessage(context.Context, *connect.Request[v1.GetMessageRequest]) (*connect.Response[v1.GetMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chat.v1.AdminService.GetMessage is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListMessages(context.Context, *connect.Request[v1.ListMessagesRequest]) (*connect.Response[v1.ListMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chat.v1.AdminService.ListMessages is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListModeration(context.Context, *connect.Request[v1.ListModerationRequest]) (*connect.Response[v1.ListModerationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chat.v1.AdminService.ListModeration is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SetRaidMode(context.Context, *connect.Request[v1.SetRaidModeRequest]) (*connect.Response[v1.SetRaidModeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chat.v1.AdminService.SetRaidMode is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetRaidMode(context.Context, *connect.Request[v1.GetRaidModeRequest]) (*connect.Response[v1.GetRaidModeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("chat.v1.AdminService.GetRaidMode is not implemented"))
 }

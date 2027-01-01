@@ -1,1269 +1,491 @@
-# Production deploy: one DigitalOcean droplet + Cloudflare Pages
-
-Replaces the old DigitalOcean stack (droplet + managed Redis + load balancer +
-container registry, ~$50/month). The droplet was never the expensive part — the
-managed add-ons were, and none of them are needed. Target cost is **~$6/month**.
-
-| Piece | Where | Cost |
-|---|---|---|
-| Frontend (static bundle + textures) | Cloudflare Pages | free |
-| API (`cmd/api`)             | DigitalOcean droplet, Docker Compose | ~$6/mo |
-| TLS | Caddy, automatic Let's Encrypt over DNS-01 | free |
-| Images | GitHub Container Registry | free |
-| DNS | Cloudflare | free |
-
-Prices are from late 2025 — check before you commit.
-
-## Why DigitalOcean and not something cheaper
-
-Hetzner is roughly 4x the resources for 60% of the price, and its API is good.
-But it has no managed Postgres, Redis, Kubernetes or registry: the moment
-another project needs a managed data service, that's a new vendor to stack on.
-(This app needs none of them — but the next one might.)
-DigitalOcean sits at the deliberate middle — enough managed services to grow
-into, few enough to stay legible, an API and console that are already familiar.
-The delta is about $3/month, which is noise next to the ~$44/month saved by
-deleting the add-ons.
-
-Nothing here is DO-specific, though. The stack is Docker Compose plus a
-Caddyfile; it moves to any provider that rents a Linux box.
-
-## Layout
-
-- `bootstrap.sh` — provisions a fresh droplet end to end. Run it from your
-  laptop with `--host`; it copies itself over and re-runs there as root.
-- `docker-compose.yaml` — Caddy + backend, plus a small metrics poller that
-  keeps a history the API's in-process counters cannot (see
-  [Evidence has to outlive a deploy](#evidence-has-to-outlive-a-deploy-and-by-default-it-does-not)),
-  and the postgres that holds the tile map and the chat (see [9. Postgres](#9-postgres)).
-- `caddy/Caddyfile` — TLS via DNS-01, reverse proxy, CORS. Compose mounts the
-  whole `caddy/` directory, so a deploy can reload it (see
-  [7. CI and the image registry](#7-ci-and-the-image-registry))
-- `caddy/Dockerfile` — Caddy built with `caddy-dns/cloudflare`. The stock image
-  has no DNS provider module and cannot solve the DNS-01 challenge.
-- `backend.yaml` — API config. Each secret is an `env://NAME` anchor, so the
-  file names the variable and never holds the value.
-- `env.public` — the settings that are not secret (`API_DOMAIN`,
-  `FRONTEND_ORIGIN`), in git so a change to either shows up in a diff
-- `render-env.sh` — writes the three env files the stack reads, from the
-  repository's Actions secrets plus `env.public`. Every deploy runs it, and so
-  does `bootstrap.sh` (see [Where the secrets live](#where-the-secrets-live)).
-- `.env.example` — documentation of what each secret is for. Nothing copies it.
-
-`deploy/docker-compose.yaml` (one level up) stays as the *local* full-stack
-compose. This directory is only for the production box.
-
-## 1. The Cloudflare API token
-
-Caddy issues its TLS certificate with the ACME **DNS-01** challenge: it proves
-control of the domain by writing a `_acme-challenge` TXT record through the
-Cloudflare API, rather than by answering an inbound request on port 80. That is
-what lets the origin stay hidden — the A record can be proxied and port 80 never
-has to be reachable from the public internet, at renewal as well as at first
-issuance.
-
-Create the token at **dash.cloudflare.com → My Profile → API Tokens → Create
-Token → Create Custom Token**.
-
-### Permissions
-
-Exactly two, both required:
-
-| Type | Resource | Level | Why |
-|---|---|---|---|
-| Zone | **DNS** | **Edit** | Create and delete the `_acme-challenge` TXT record |
-| Zone | **Zone** | **Read** | Look up the zone ID that owns the domain |
-
-`Zone / Zone / Read` is easy to miss and the failure is opaque — without it the
-plugin cannot resolve which zone `api.clickplanet.lol` belongs to, and issuance
-fails before any TXT record is attempted.
-
-### Zone resources
-
-| Field | Value |
-|---|---|
-| Include | **Specific zone** → `clickplanet.lol` |
-
-Scope it to the single zone. "All zones" grants DNS edit over every domain on
-the account, and this token lives in a file on a $6 box.
-
-### The rest
-
-- **Client IP filtering** — optional, and if you use it the allowed address is
-  the **droplet's**, not your laptop's. Caddy is the only thing that ever uses
-  this token and it runs on the box, so a filter set from the machine where you
-  created the token fails with `[9109] Cannot use the access token from
-  location: <droplet ip>` and nothing else. Pinning it to the droplet is good
-  hardening — a leaked token is then useless anywhere else — but remember to
-  update it if you rebuild the box on a new address, and note that you will no
-  longer be able to test the token from your laptop.
-- **TTL / expiry** — leave it unset, or set a calendar reminder. Certificates
-  renew roughly every 60 days with no human involved; an expired token turns
-  that into a silent failure that surfaces as an outage two months later.
-
-Copy the token when it is shown — Cloudflare will not display it again. It goes
-to `bootstrap.sh --cf-token`, which puts it in `.env.caddy` (mode 600) on the
-box as `CLOUDFLARE_API_TOKEN`. Set it as an Actions secret of the same name as
-well — that is where every later deploy reads it from, and `bootstrap.sh`
-finishes by printing the command that pushes it and the rest of the box's
-secrets up. See [Where the secrets live](#where-the-secrets-live).
-
-To check it works before deploying:
-
-```bash
-curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-  https://api.cloudflare.com/client/v4/user/tokens/verify
-```
-
-`"status": "active"` means the token is valid — though that endpoint does not
-confirm the two permissions above, only that the token exists.
-
-## 2. DNS
-
-Both records on `clickplanet.lol` are **proxied**:
-
-| Name | Type | Value | Proxy |
-|---|---|---|---|
-| `api` | A | Droplet IPv4 | **Proxied (orange cloud)** |
-| `@` / `www` | CNAME | Pages target | Proxied (orange) |
-
-The orange cloud on `api` is load-bearing here, not cosmetic. `bootstrap.sh`
-restricts ports 80 and 443 to Cloudflare's published IP ranges, so a grey-clouded
-record means visitors reach the box directly and get refused by ufw — and it
-publishes the origin IP into DNS, which is the thing this setup avoids.
-
-Set the zone's SSL/TLS mode to **Full (strict)**. Caddy presents a real
-Let's Encrypt certificate, so strict verification passes; the Flexible mode
-talks plain HTTP to the origin, which Caddy redirects to HTTPS, giving a
-redirect loop.
-
-Long-lived server-streaming responses pass through the proxy on the free plan, provided they are never silent — see `httpServer.streamHeartbeat`.
-
-## 3. The droplet
-
-A **Basic / Regular $6 droplet** (1 vCPU, 1 GB RAM, 25 GB SSD, 1 TB transfer) is
-enough: the Go API holds the whole tile grid in a few MB and there is no
-database beside it. Pick the Ubuntu LTS image and a region near your players,
-and attach your SSH key at creation.
-
-That 1 GB is enough at rest but has no swap by default, so a transient spike —
-an apt upgrade, docker unpacking layers — is an OOM kill rather than a slow
-moment, and the killer picks the biggest process, which is the API holding the
-game state. `bootstrap.sh` adds a 2 GB swap file with `vm.swappiness=10` (an
-emergency buffer, not somewhere to page the working set); `--swap none` skips
-it.
-
-`apps/backend/Dockerfile` pins `GOARCH=amd64`, so stay on a **regular Intel/AMD**
-droplet — the backend image will not run on an ARM one, and `bootstrap.sh`
-refuses to continue if it finds itself on `aarch64`.
-
-Everything else is one command from your laptop:
-
-```bash
-./deploy/vps/bootstrap.sh \
-  --host YOUR_DROPLET_IP \
-  --api-domain api.clickplanet.lol \
-  --frontend-origin https://clickplanet.lol \
-  --cf-token 'YOUR_CLOUDFLARE_TOKEN'
-```
-
-It copies itself to the box over SSH and re-runs there as root, then: installs
-Docker and turns off its userland proxy (see below), creates the `deploy` user, generates and installs a CI keypair
-(`~/.ssh/clickplanet_ci`, private half never leaves your laptop), restricts ufw
-to SSH plus Cloudflare's ranges on 80/443, clones the repo to
-`/opt/clickplanet`, renders the three env files, builds
-Caddy with the Cloudflare DNS plugin, and starts the stack. It finishes by
-printing the `gh secret set` commands for step 5.
-
-It is idempotent — re-running after a failure skips whatever is already done —
-and it stops with a specific message rather than a confusing one when something
-is not ready: the wrong CPU architecture, a token you did not pass, a
-grey-clouded DNS record, or a backend image that is not pullable yet.
-
-On first boot the API finds no tiles in postgres and starts from an empty map,
-logging `loaded the tile map` with `ownedTiles=0`. Check it:
-
-```bash
-curl -sS 'https://api.clickplanet.lol/planet.v1.ClickService/MapDensity?connect=v1&encoding=json&message=%7B%7D'
-```
-
-If the certificate does not appear within a few minutes, the DNS-01 challenge is
-where to look:
-
-```bash
-ssh deploy@YOUR_IP 'cd /opt/clickplanet/deploy/vps && docker compose logs caddy | grep -i -e acme -e cloudflare -e certificate'
-```
-
-An `unauthorized` or zone-lookup error there almost always means the token is
-missing one of the two permissions in step 1.
-
-### Docker's userland proxy is off, and must stay off
-
-With it on, every request on some Cloudflare connections reaches the API as the
-same caller, `172.18.0.1`. `docker-proxy` starts listening on 80/443 slightly
-before the NAT rule that forwards to Caddy exists. A connection that lands in
-that gap stays on `docker-proxy` for its whole life, and Caddy sees the bridge
-gateway as its peer. That is not a Cloudflare range, so Caddy ignores
-`Cf-Connecting-Ip`. Cloudflare keeps origin connections open for hours and
-shares them between visitors. On 2026-09-14 one connection, opened 1.8 s after a
-Caddy restart, carried 78% of all clicks. It merged a bot into a crowd, so no
-watchdog could see it, and it put the crowd one metronome flag away from a
-persistent ban. Every deploy restarts Caddy.
-
-`bootstrap.sh` sets `"userland-proxy": false` in `/etc/docker/daemon.json` and
-restarts Docker once when it changes. Re-running it on an existing box applies
-the fix, with a few seconds of downtime. To check a running box:
-
-```bash
-ssh root@YOUR_IP 'docker info | grep EnableUserlandProxy; ss -tn src 172.18.0.1 dport = :443'
-```
-
-`false` and an empty socket list means every request keeps its real address.
-
-## 4. Frontend on Cloudflare Pages
-
-Create a Pages project from the GitHub repo:
-
-| Setting | Value |
-|---|---|
-| Root directory | `apps/frontend` |
-| Build command | `npm ci && npm run build` |
-| Output directory | `dist` |
-| Env var | `VITE_API_BASE_URL=https://api.clickplanet.lol` |
-| Env var | `VITE_TURNSTILE_SITEKEY=0x4AAAAAAEuFCQwAVFUYug8z` (see [§5](#5-turnstile-and-the-click-session)) |
-
-Generated protobuf code is committed, so the build needs no `buf`.
-
-`npm run build` also copies `static/` into `dist/static/` and deletes the 24 MB
-`coordinates.json` from it — that file is the human-readable generator output,
-kept in the repo but never served. The viewer fetches
-`static/coordinates-<hash>.bin` at runtime instead (~5 MB, no JSON parse), so
-the coordinates are no longer in the JS bundle and Cloudflare's 25 MiB
-per-file limit is no longer close. `copy:static` fails the build if that
-`.bin` is missing — run `npm run coordinates:convert` if you hit that.
-
-The `.bin` name carries a content hash, and `public/_headers` caches it
-`immutable` for a year: regenerating the tile map ships a new file name, so a
-stale blob can never be served. If you regenerate it, `gameMap.maxIndex` in
-`backend.yaml` must be updated to match the new tile count.
-
-## 5. Turnstile and the click session
-
-The API refuses a `Click` that carries no session token it minted, and the only
-way to get one is to pass Turnstile. Without this configured on both sides the
-game still runs — `auth.enabled: false` keeps the old address-only
-behaviour — but the anti-bot floor is back to what a blocklist can do.
-
-### The widget
-
-Already created, as **clickplanet click session**:
-
-| | |
-|---|---|
-| Sitekey | `0x4AAAAAAEuFCQwAVFUYug8z` — public, goes in the Pages build |
-| Secret key | dash.cloudflare.com → Turnstile → the widget → *Settings*; an Actions secret, `TURNSTILE_SECRET` |
-| Hostnames | `clickplanet.lol`, `www.clickplanet.lol` |
-| Mode | Managed |
-| Pre-clearance | none |
-
-To recreate it, or to make a separate one for development:
-dash.cloudflare.com → **Turnstile** → *Add widget manually* (**not** *Configure
-with Spin* — that path rewrites the frontend and backend integration, which this
-repo already has):
-
-| Setting | Value |
-|---|---|
-| Domains | `clickplanet.lol`, `www.clickplanet.lol` |
-| Widget mode | Managed |
-
-**Do not add `localhost`.** The widget's domain list and the backend's
-`auth.turnstile.hostnames` are checked against the hostname siteverify
-reports, and a production allowlist that admits localhost admits a token minted
-from a page an attacker controls locally. Use a second, separate widget for
-development if you want one.
-
-It gives you two keys:
-
-- the **sitekey**, public — it is read straight off the page — which goes in the
-  Pages build as `VITE_TURNSTILE_SITEKEY`
-- the **secret key**, which becomes the `TURNSTILE_SECRET` Actions secret and
-  reaches the box only in `.env.backend`
-
-### Set it
-
-`bootstrap.sh` generates `SESSION_SECRET` and leaves `TURNSTILE_SECRET` empty.
-Set it where every deploy reads it, from your laptop — `gh` sends the value
-straight to GitHub and prints nothing back:
-
-```bash
-read -rsp 'Turnstile secret: ' s && echo && printf '%s' "$s" | gh secret set TURNSTILE_SECRET --repo raphoester/clickplanet && unset s
-```
-
-Then redeploy, or run the *deploy backend* workflow by hand. Editing the file on
-the box works until the next deploy overwrites it.
-
-To check a secret is the right one before trusting it, without a browser:
-
-```bash
-read -rsp 'Turnstile secret: ' s && echo && curl -s \
-  https://challenges.cloudflare.com/turnstile/v0/siteverify \
-  -d "secret=$s" -d 'response=dummy'; unset s; echo
-```
-
-`"error-codes":["invalid-input-response"]` means the **secret is valid** and only
-the dummy token was rejected. `invalid-input-secret` means it is not.
-
-If you ever need to regenerate `SESSION_SECRET`:
-
-```bash
-openssl rand -hex 32
-```
-
-The click token is an **Ed25519 signature**, not a MAC, so the key that mints and
-the key that checks are different halves. `SESSION_SECRET` is the **seed**, 32
-bytes as 64 hex characters — which is what that command already gives you — and
-only the auth module is handed it. The planet module asks auth for the public
-half over the loopback internal listener, once per boot, and builds a `Verifier`
-that has no `Mint` on it: the part of the server that checks a click cannot
-issue one.
-
-**There is one key to set.** The public half is never configured and never
-travels outside the box, so there is no second value to keep in step with this
-one and nothing to rotate twice.
-
-It **cannot be left empty** while `auth.enabled` is true, and it cannot be a
-passphrase: a value that is not 32 bytes of hex fails the start, naming the
-variable. Rotating it deliberately is cheap — every client mints again on its
-next click.
-
-The env files on the box are gitignored. `.env.example` beside them is
-documentation of what each secret is for, and holds no value — see
-[Where the secrets live](#where-the-secrets-live).
-
-### Roll it out in three steps
-
-`backend.yaml` ships `auth.enabled: false`, and `auth.enforce: false`
-under it. Nothing below breaks a running site at any point: the API starts
-minting before anything requires a session, and starts requiring one only once
-the clients that can mint are the overwhelming majority.
-
-1. Set `auth.enabled: true` in `backend.yaml` (leave `enforce` false) and
-   deploy the backend. Then watch:
-
-   ```bash
-   docker compose exec backend wget -qO- localhost:8080/metrics | grep click_session_checks
-   ```
-
-   `verdict="missing"` is every click from a client that sends no token —
-   at this point, all of them.
-
-2. Deploy the frontend with `VITE_TURNSTILE_SITEKEY` set. `verdict="valid"`
-   should climb and `missing` should fall away as caches expire.
-
-3. Once `valid` is the overwhelming majority, set `auth.enforce: true` in
-   `backend.yaml` and redeploy.
-
-Flipping `enforce` before step 2 has settled refuses real players with a 401.
-The number to watch is `missing`, not the clock.
-
-### If clicks start failing with 401
-
-- **Every click, right after enabling** — the frontend build has no sitekey, or
-  Pages was not rebuilt after the env var was added.
-- **Every click, in the browser only** — check the preflight. `caddy/Caddyfile` must
-  list `X-Session-Token` in `Access-Control-Allow-Headers`; a custom header on a
-  cross-origin POST is what makes it preflighted, and a preflight that omits it
-  fails the click before the API ever sees it.
-- **Only some players** — an ad blocker or privacy extension blocking
-  `challenges.cloudflare.com`. That is what `SessionUnavailableModal` tells them
-  to fix; there is nothing to do server-side.
-- **`CreateSession` itself answering 403** — the API log says which check
-  tripped (the caller is never told). Usually `hostnames` not matching the
-  origin the widget is actually embedded on.
-
-
-### Sign-in with Google and Discord
-
-Off in `backend.yaml` (`auth.signIn.enabled: false`). Keep it off until the
-frontend has the button and the privacy policy page is live: we store email.
-
-1. Create an OAuth client in each provider. Google: Cloud console > APIs &
-   Services > Credentials, type "Web application", scopes `openid email`.
-   Discord: developer portal > your application > OAuth2, scopes
-   `identify email`. In both, register the redirect URI
-   `https://clickplanet.lol/auth/callback` exactly.
-2. Put each client id in `backend.yaml` (`auth.google.clientId`,
-   `auth.discord.clientId`). A provider with no client id is not offered.
-3. Put each client secret in the Actions secrets, the same way as the Turnstile
-   one:
-
-   ```bash
-   read -rsp 'Google client secret: ' s && echo && printf '%s' "$s" | gh secret set GOOGLE_CLIENT_SECRET --repo raphoester/clickplanet && unset s
-   read -rsp 'Discord client secret: ' s && echo && printf '%s' "$s" | gh secret set DISCORD_CLIENT_SECRET --repo raphoester/clickplanet && unset s
-   ```
-
-4. Set `auth.signIn.enabled: true` and deploy. A client id with no secret
-   refuses the boot.
-
-### Sign-in by email
-
-Off in `backend.yaml` (`auth.email.enabled: false`). The server sends a
-six-digit code through Cloudflare Email Sending, so there is no SMTP server to
-run. It needs the Workers Paid plan: 3,000 emails a month are included.
-
-1. Onboard the domain, which adds its SPF, DKIM and DMARC records:
-
-   ```bash
-   npx wrangler email sending enable clickplanet.lol
-   ```
-
-2. Create an API token with **Email Sending: Edit** and nothing else. Not the
-   Caddy token: that one edits DNS.
-3. Put the token in the Actions secrets. `backend.yaml` already names it
-   (`env://CLOUDFLARE_EMAIL_TOKEN`), so the next deploy writes it to
-   `.env.backend` with no other edit. The account id is not a secret and is
-   written in `backend.yaml` as it is:
-
-   ```bash
-   read -rsp 'Email Sending token: ' s && echo && printf '%s' "$s" | gh secret set CLOUDFLARE_EMAIL_TOKEN --repo raphoester/clickplanet && unset s
-   ```
-
-4. Set `auth.email.enabled: true` and deploy. An empty token refuses the
-   boot.
-
-## 6. Watching for bots
-
-Sessions raise the floor to "drive a real browser". What gets through that is a
-userscript in a real browser, holding a genuine session — and the only thing
-left that separates it from a player is behaviour.
-
-`antiBot` watches eight behaviours, one per watchdog:
-
-- **`retaker`** — takes a tile back moments after losing it, over and over, in a
-  band no hand holds.
-- **`sequencer`** — walks the tile ids rather than the map: 1, 2, 3, 4, on and on
-  until a continent is painted.
-- **`metronome`** — never varies and never stops. Timed between clicks *tried*,
-  429s included, so the throttle cannot hide a steady loop.
-- **`defender`** — nearly every take wins back a tile its country just lost.
-  **Measuring only**: it sets no verdict until `minShare`/`certainShare` are set.
-- **`catcher`** — catches every bonus box, at once.
-- **`cohort`** — starts, paces and stops in step with other scopes, group after group.
-- **`scraper`** — reads the whole map again and again. The web app reads it once
-  per page load and opens one stream with it; a map read beyond one per stream
-  is a client that is not the web app.
-- **`churner`** — sheds its guest account for a fresh 60-click bank: many new
-  accounts on one /64 (`churn`), or one fresh account after another on new /64s
-  of one carrier, each starting as the last one stops (`relay`). IPv4 has its own,
-  higher bounds, because one address is often a carrier's NAT.
-
-Each returns `certain` or `suspect`. **`certain` bans on its own; `suspect` is a
-reading that would ban real players if it were trusted alone**, and counts only
-alongside a second watchdog. `jury.minSuspects` (2) is how many it takes.
-
-A flagged caller's clicks are answered `OK` and dropped. That is deliberately not
-a refusal — a 403 names the check that tripped, and a silent no-op names nothing,
-so working around it is guesswork instead of a diff. It is not permanent: the
-caller reads the map back over the same stream and will notice eventually.
-
-`backend.yaml` now runs with `shadowBan.enforce: true`. It spent 2026-09-11 in
-observe mode (`enforce: false`, which judges and logs without dropping anything)
-and the bounds below were set from what that pass recorded — see "What the
-measuring pass found". **Anything you widen here, widen back in observe mode
-first.**
-
-### The histogram says where the line is
-
-```bash
-docker compose exec backend wget -qO- localhost:8080/metrics | grep click_reaction
-```
-
-Every click that takes a tile another caller just took is timed into
-`click_reaction_seconds`. Read the bucket counts directly: a reflex bot driven
-by the update stream piles up under 150 ms, while a bot on a timer sits in a
-narrow band wherever its timer is — one seen in production answered at almost
-exactly 1 s. Human reactions spread out broadly and do neither.
-
-The buckets step evenly to 2 s for that reason. An earlier set jumped 0.5 → 1 →
-2, and a ~1 s bot was invisible in it: every reaction landed in two enormous
-buckets that could not tell a tight timer from a broad human.
-
-**The histogram is global.** It mixes the bot, the players reacting to the bot,
-and everyone else, so it tells you *that* there is a band and roughly where —
-never which caller owns it. It also only sees `retaker`; the other two watchdogs
-have no histogram, because a sweep has no delay to time. Per-caller numbers come
-from the log below.
-
-### Setting the defender's shares
-
-```bash
-docker compose exec backend wget -qO- localhost:8080/metrics | grep click_retake_share
-```
-
-Once a minute, every caller with `minClicks` takes in the last `trackWindow` adds
-its retake share to `click_retake_share`. The poller keeps it. A defence loop sits
-at the top bucket for as long as it runs; a painter sits low. **Two people fighting
-over one tile also sit at the top**, for as long as the fight lasts — so read how
-long callers stay there, not only that they get there, and set `certainClicks`
-past what a fight lasts.
-
-### The log says who
-
-The address is never a metric label — that is unbounded cardinality, and it
-would put personal data in every scrape. It goes to the log instead:
-
-```bash
-docker compose logs backend | grep "antibot ban"
-```
-
-```
-level=WARN msg="antibot ban" scope=198.51.100.20 flags=2 clicks=41022
-  activeFor=11h20m2s longestGap=1.9s topCountry=fr topCountryClicks=41022
-  tiles="[184430 184431 184432 ...]"
-  retaker="clear"
-  sequencer="certain stride share=0.991 steps=200 stride=1"
-  metronome="certain cadence clicks=900 median=1.002s spread=11ms sustained=6h2m"
-```
-
-**Every watchdog is on the line, including the ones that said `clear`.** What did
-not fire is half of reading a ban that did. The line above is the overnight
-sweep: it never fought anyone for a tile, so `retaker` has nothing to say about
-it, and under the old single-behaviour rule it would have run all night unseen.
-
-**Read `spread`, not `median`.** A caller clicking at almost exactly one second,
-nine hundred times, within 11 ms of itself, is running a timer — the delay is
-human-looking on purpose and only the regularity gives it away. The same is true
-of `retaker`: its `maxSpread` is the bound that does the work.
-
-**`share` is `sequencer`'s equivalent.** 0.991 of two hundred steps sitting at
-`stride=1` is a loop over an integer. Tile ids follow the icosahedron's vertex
-order, so a hand filling in a shape does not produce that, whatever shape it is
-filling.
-
-**`flags` is how many times this caller has crossed the bar.** At
-`reflagInterval` ≥ the watchdog's `trackWindow`, each flag rests on evidence the
-previous one never saw, so `flags=6` is six independent judgements agreeing. A
-caller that flags once and never again was probably a bad five minutes; one whose
-count keeps climbing is a standing pattern.
-
-**`activeFor` and `longestGap` are the persistence signal, and the one a
-randomised delay cannot beat.** A bot author who reads this can jitter the delay
-until `spread` looks human — and `metronome` will then say `clear`, which is
-exactly why there is more than one watchdog. What costs them something real is
-stopping. Eleven hours of `activeFor` with `longestGap` under two seconds is
-nobody's evening. Neither number feeds a rule on its own, because deciding on
-them would ban the genuinely obsessed.
-
-`topCountry` is the country the caller painted with most. It is **context, not
-evidence** — the client declares it in the request, so it is changed by editing
-one string, and plenty of real players paint the same flags a bot does. Read it
-to understand what a caller was doing; never widen a rule to act on it.
-
-Before loosening any of these bounds, get into a tile war yourself and confirm
-your own line's numbers sit clearly outside the ones you are about to set.
-
-### What the measuring pass found
-
-The observe pass on 2026-09-11 flagged six times, all one caller on one IPv6
-/64. Reading those six lines changed two of the three watchdogs' bounds.
-
-**`sequencer` was the only one whose evidence held, and its shipped bounds were
-already right.** The caller tracked tile id N+1 for 150 of 200 steps. Walking
-the ids is walking a geodesic: the id path turns **0.2° per step**, so following
-it draws a ruler-straight line across the map, and with ~6 neighbours per tile a
-hand choosing freely holds that for a few clicks rather than a hundred and fifty.
-Simulating a perfectly straight human sweep — better than a person manages, one
-click at a time with no drag to help — lands on N+1 a median **0.000** of the
-time. Forty steps at a constant stride is past anything a hand produces; two
-hundred is not arguable.
-
-Note what this is *not*: N+1 being spatially adjacent to N proves nothing on its
-own, and the ids are laid out so it nearly always is. The signal is holding one
-stride, not the stride being small.
-
-**`retaker.maxMedian: 2s` was letting the retaker ban alone, and four of the six
-flags were that.** A median above `maxMedian` only demotes `certain` to
-`suspect` — and 2s is slower than any human reaction, so it could never fail.
-Every retaker suspicion arrived as `certain`, `certain` bans without a second
-watchdog, and `jury.minSuspects` was never consulted. The four lines it produced
-were humans in a tile war, at spreads of 689–879ms. Now `maxSpread: 300ms` /
-`maxMedian: 250ms`, which sits between those humans and the 138ms bot above.
-
-**`metronome.maxSpread` stays at 400ms on purpose.** The caller read 248ms, but
-a player spam-clicking into the 1 click/s throttle has its surviving clicks
-handed back at the refill rate — the rate limiter runs *before* the antibot
-interceptor, so this number partly measures the limiter. That is tolerable at
-`suspect`, which needs a second watchdog to mean anything. `certainFor: 30m` and
-`certainClicks: 900` are the ones that ban alone here, and the claim they rest on
-is the absence of any pause past `maxGap`, not the spread.
-
-Then `shadowBan.enforce: true` and redeploy.
-
-`shadowban_flagged` is how many callers are inside a ban and **counts while
-`enforce` is false too** — a non-zero gauge in observe mode means the rules are
-biting, not that anything was dropped. `shadowbanned_clicks` is the one that
-stays at 0 until you enforce.
-
-`shadowban_flags` counts flags rather than callers, **labelled by watchdog**, so
-the two read together: `shadowban_flags{watchdog="sequencer"} 40` against
-`shadowban_flagged 2` is two callers flagged twenty times each, which is a very
-different picture from forty callers caught once. The labels also tell you which
-watchdog is earning its keep before you enforce. All of them are readable with
-the `wget` line above.
-
-**A ban is the only thing those two count, so a day with no ban reads as
-nothing.** On 2026-09-14 a bot attack produced zero bans and no sign of how
-close the watchdogs came. Two series fill that gap, both labelled
-`{watchdog, level}` with `level` `suspect` or `certain`:
-
-```bash
-docker compose exec backend wget -qO- localhost:8080/metrics | grep antibot_opinions
-```
-
-- `antibot_opinions_total` counts **rises**: a watchdog's reading of a caller
-  reaching a level it has not held within `jury.suspicionWindow` (10m). A
-  reading flapping across a bound counts once a window, not once a click; one
-  that lapses and comes back counts again.
-- `antibot_opinions_standing` is how many callers each watchdog reads at that
-  level right now, set once a minute by the jury's sweep.
-
-**Levels are cumulative**: `suspect` includes every `certain`, so
-`suspect − certain` is the near misses. `antibot_opinions_total{watchdog="sequencer",level="suspect"} 30`
-with `shadowban_flags` still at 0 is thirty suspicions nobody corroborated — look
-at what the other watchdogs were reading on the same callers before loosening
-`jury.minSuspects`. The poller keeps both.
-
-Bans escalate: 24h for a first offence, 7 days for a second, 3 years from the
-third. A caller that keeps going while banned only extends the ban it has. Bans
-are kept in postgres only, in `antibot.bans` and `antibot.account_bans`: each
-ban is written when it is passed and read on every click, so a deploy keeps
-them. What the watchdogs are tracking is kept beside them, in
-`antibot.evidence`, so a restart does not start their windows again; it keeps
-three days at most, and is written every minute and once more on a clean
-shutdown.
-
-See every running ban:
-
-```bash
-docker compose exec postgres psql -U clickplanet -c "select * from antibot.bans where expires_at > now() order by expires_at"
-```
-
-To lift a ban that was a mistake, use `UnbanPlayer`: see
-[Unban a player](#unban-a-player). The backend reads the table on every click,
-so a hand edit of it counts at once too, but the call keeps the offence count
-right and is logged.
-
-Set `enforce` back to false to stop dropping clicks for everyone at once.
-### Evidence has to outlive a deploy, and by default it does not
-
-Everything above is in-process. A deploy pulls a new image and **recreates** the
-container, which resets every counter and histogram to zero — and, less
-obviously, deletes the log too: Docker's default `json-file` driver stores logs
-per container id, so the old container taking its `antibot ban` lines
-with it is the bigger loss of the two. Two pieces of the compose file exist for
-this.
-
-**The backend logs to journald**, which is stored on the host rather than under
-the container:
-
-```bash
-journalctl CONTAINER_NAME=cp-backend --since '2 days ago' | grep "antibot ban"
-```
-
-`docker compose logs backend` still works and still shows only the current
-container, which is usually what you want; `journalctl` is how you read across a
-deploy. This needs a persistent journal — check `journalctl --disk-usage`, and
-if `/var/log/journal` does not exist the journal is memory-only and this buys
-nothing.
-
-**`cp-metrics-poller` scrapes `/metrics` every `POLL_INTERVAL` seconds** and
-appends the shadowban and click series to the `metrics_history` volume, one
-file per UTC day, pruned after `POLL_RETENTION_DAYS`:
-
-```bash
-docker compose exec -T metrics-poller ls /history
-docker compose exec -T metrics-poller cat /history/metrics-2026-09-11.prom
-```
-
-Each block is stamped with the time it was taken. The values are cumulative
-since the API started, so **you read this by subtracting two blocks**, not by
-looking at one:
-
-```bash
-docker compose exec -T metrics-poller sh -c \
-  "grep -A22 '^# 2026-09-11T06' /history/metrics-2026-09-11.prom | head -23"
-```
-
-A block whose numbers are *lower* than the block above it is where a deploy
-happened and the counters restarted. Subtract within a run, never across one.
-
-It is not a Prometheus, deliberately: a real one is 80–150 MB resident beside a
-1 GB droplet already holding the tile map, and the job here is comparing two
-samples a day apart. If this ever needs `histogram_quantile` and proper
-reset-aware `rate()`, that is the moment to spend the memory — the poller is
-then deleted, not extended.
-
-### Reading the access log
-
-On 2026-09-14 a bot attack came through Cloudflare VPN addresses. Then `cp-caddy`
-was recreated, and `docker logs` kept 16 lines. There was no record of who sent
-what. So Caddy now writes every request as one JSON line to
-`/var/log/caddy/access.log` on the `caddy_logs` volume. A recreated container
-keeps it.
-
-- Caddy rolls the file at 100 MiB and gzips the old one. It deletes rolls older
-  than **14 days**, or past 150 rolls (about 1.5 GB) if an attack writes more.
-- The same lines still go to `docker logs cp-caddy`. That copy is lost on
-  recreate.
-- **The access log holds personal data**: client IPs, user agents, countries.
-  Like the chat messages, 14 days is a policy decision. Shorten `roll_keep_for` in the
-  `caddy/Caddyfile` to hold less. Nothing backs up this volume.
-- `X-Session-Token` is written as `REDACTED`. It is a bearer token. You can see
-  if a request had one, not what it was.
-
-Useful fields:
-
-| Field | What |
-|---|---|
-| `ts` | Unix seconds |
-| `request.client_ip` | The visitor, from `Cf-Connecting-Ip` (trusted only from Cloudflare ranges) |
-| `request.uri` | `/planet.v1.ClickService/Click`, etc. |
-| `status`, `duration` | HTTP status, seconds |
-| `request.headers["User-Agent"][0]` | User agent |
-| `request.headers["Cf-Ray"][0]` | Cloudflare request id |
-| `request.headers["Cf-Ipcountry"][0]` | Country Cloudflare placed the visitor in |
-
-Run these on the box, in the stack directory (`bootstrap.sh` installs `jq`).
-Every command starts with the same line, which reads the old rolls then the
-current file:
+# Production: one droplet and Cloudflare
+
+The API, postgres, Redis, Caddy and Country Clicker's API run on one DigitalOcean droplet with Docker Compose. The
+pages are Cloudflare Workers. Cloudflare is in front of everything. The deploy files beside this README
+(`docker-compose.yaml`, `bootstrap.sh`, `render-env.sh`, `caddy/`, `backend.yaml`, `env.public`) and
+`.github/workflows/deploy-backend.yml` say what runs and how. This page holds what they do not say.
+
+## Holding backend deployments
+
+For a coordinated release, run `touch "$HOME/.clickplanet-deploy-hold"` as the VPS deploy user before pushing.
+Both backend workflows check it once when reading the running revision. A held run warns, checks migrations and
+publishes images, including `latest`, but skips the entire VPS deploy job, including env uploads. It does not stop a
+run that already passed the check or pause Cloudflare Workers. A failed check blocks deployment.
+
+To resume, remove your hold with `rm "$HOME/.clickplanet-deploy-hold"`. Only new runs see that change. To ship a
+skipped update, use **Run workflow** on `main` for each affected backend, one at a time.
+
+## Why this setup
+
+- **One droplet, no managed services.** The old stack cost ~$50 a month, and the managed Redis, load balancer and
+  registry were most of it. The app needs none of them. Compose and a Caddyfile move to any Linux box.
+- **DigitalOcean, not Hetzner.** Hetzner gives more for less, but it has no managed Postgres, Redis or registry. The next
+  project may need one, and DigitalOcean has them. The difference is about $3 a month.
+- **GHCR holds the images.** It adds no account, vendor or bill, and the push uses the built-in `GITHUB_TOKEN`. The
+  packages are public, so the box pulls with no credentials.
+- **CI builds both images, the box only pulls.** Caddy with the Cloudflare DNS plugin takes minutes of CPU to link, and
+  enough memory to kill a small box in the middle of a deploy.
+- **The origin is hidden.** Caddy gets its certificate by DNS-01 (a TXT record through the Cloudflare API), so port 80
+  never has to answer the internet. The `api` record is proxied, and the box takes 80/443 from Cloudflare's ranges
+  alone.
+- **No Prometheus.** It holds 80–150 MB, and the job is to compare two samples a day apart. `cp-metrics-poller` appends
+  the series to a volume. If you need `histogram_quantile` or a reset-aware `rate()`, delete the poller and run a real
+  Prometheus. Do not extend the poller.
+- **A deploy waits up to 8 minutes for the clashes in `locking`, `locked` or `playing`.** A restart ends every running
+  match and so cancels its clash. The wait fails open: when postgres cannot answer, the deploy goes at once.
+
+## Traps
+
+- **Docker's userland proxy must stay off.** With it on, a connection that lands in the gap between `docker-proxy`
+  and the NAT rule stays on `docker-proxy` for its life. Caddy then sees `172.18.0.1`, which is not a Cloudflare range,
+  and ignores `Cf-Connecting-Ip`. Cloudflare shares its connections between visitors for hours: on 2026-09-14 one of
+  them carried 78% of the clicks under one address and hid a bot in the crowd. `bootstrap.sh` sets
+  `"userland-proxy": false`. Check: `docker info | grep EnableUserlandProxy`.
+- **A published port skips ufw.** Docker forwards it before ufw sees the packet. So `bootstrap.sh` also filters 80/443
+  in a `clickplanet-origin` chain jumped to from `DOCKER-USER` (in `/etc/ufw/after.rules`), and postgres is published
+  on `127.0.0.1` only. Check from a non-Cloudflare address: `nc -z -w 5 <box ip> 443` must say nothing is open.
+- **Caddy listens with plain TCP** (`net.mptcp.enabled=0`): Cloudflare connects with TCP, so MPTCP only adds kernel
+  code to attack.
+- **Compose mounts the `caddy/` directory, not the Caddyfile.** A single-file mount keeps the old inode after
+  `git pull`. And `up -d` does not recreate Caddy for a Caddyfile change, so the deploy runs `caddy reload`. On
+  2026-09-16 a CORS fix stayed out of production until a manual `--force-recreate`.
+- **A deploy starts `cp-backend` once.** A second recreate killed the first boot while it migrated, left
+  `schema_migrations` dirty, and the backend looped on restart.
+- **An `env://` that names no secret refuses the boot, and the deploy does not check the boot.** Set the secret before
+  you merge the config that names it, or the backend restarts in a loop.
+- **Never change `POSTGRES_PASSWORD`.** Postgres reads it only when `pg_data` is empty, so a new value locks the API
+  out. `REDIS_PASSWORD` can change: Redis reads it at each start.
+- **A deploy that changes postgres's `max_connections` recreates postgres.** Every module's writes fail for a few
+  seconds. Do it at a quiet time.
+- **The SSL/TLS mode is Full (strict).** Flexible talks HTTP to the origin, Caddy redirects to HTTPS, and the page
+  loops.
+- **A silent stream dies at ~125 s** behind Cloudflare (524). `httpServer.streamHeartbeat` keeps each one talking.
+- **The live streams pass Caddy unbuffered, and must stay so.** connect-go flushes after each `Send`. A stream has no
+  Content-Length, so `reverse_proxy` flushes each write at once without `flush_interval`. `encode`'s default types skip
+  `application/connect+proto`, so it never holds a tick. Measured with Caddy 2.11, 300 streams at 30 Hz: Chrome read
+  each tick on its own, with no bursts. The gaps were the same with or without `encode`, and with or without
+  `flush_interval -1`. So never add `application/connect+proto` to an `encode` match, and never add
+  `buffer_responses` or a positive `flush_interval` to a block that carries streams.
+- **Caddy keeps only 32 idle connections to the backend.** In a burst of unary calls, it opens and closes the rest. At
+  1,500 calls a second it opened about 150 connections a second. A pool of 1,024, or h2c to the backend, cut that to
+  almost none but did not change the round trip. So the default stays.
+- **The backend image is amd64 only.** On an ARM droplet it does not run, and `bootstrap.sh` refuses `aarch64`.
+- **A droplet has no swap.** A spike (apt, Docker unpacking layers) is then an OOM kill, and the killer picks the
+  biggest process: the API with the game. `bootstrap.sh` adds 2 GB of swap at `vm.swappiness=10`, as a buffer only.
+- **Limit the backend to one page of swap.** Paging the Go heap back in during garbage collection stalled inputs
+  for 190 to 430 ms. Docker's `memswap_limit` includes the 2800 MiB of RAM. With equal limits on this host,
+  the kernel initially sets zero swap but systemd records `MemorySwapMax=infinity`. A manager reload can then
+  remove the cap. Adding 4096 bytes makes both keep the same limit. Check the running container with
+  `systemctl show "docker-$(docker inspect -f '{{.Id}}' cp-backend).scope" -p MemorySwapMax` and
+  `cat "/sys/fs/cgroup/system.slice/docker-$(docker inspect -f '{{.Id}}' cp-backend).scope/memory.swap.max"`.
+  Both should report 4096. Inside the limit, `GOMEMLIMIT=2200MiB` makes the GC work harder before the hard limit kills the
+  container, and `GOGC=50` lets the heap grow 1.5 times its live size between cycles, not 2 times. The cost is about
+  twice the GC cycles (measured: 8 to 16 cycles in 30 s, 1,371 to about 1,070 MB from the OS, about 12% more CPU,
+  no slower input calls). The backend normally uses 500 to 1,300 MiB. A live heap that nears 2.8 GB is an OOM kill of
+  the backend alone: find what holds it (a read that loads a whole table) before you raise the limit.
+
+## Secrets
+
+**The repository's Actions secrets are the only copy.** The box used to be: `.env` edited over SSH, nobody else knew
+what was set, and a rebuild started from nothing. Now every deploy runs `render-env.sh`, which writes the box's env
+files from the secrets and `env.public`.
+
+- **One env file per reader** (`.env` for compose, `.env.caddy`, `.env.backend`, `.env.countryclicker`). `env_file` is
+  all or nothing, and one shared file would give the TLS proxy the key that mints click sessions.
+- **Each file is derived from the config that reads it** (`env://NAME` in a YAML, `{env.NAME}` in the Caddyfile,
+  `${NAME}` in compose). So a new secret is two steps: create it in the repository's Actions secrets, and name it in the
+  one config line that uses it. Nothing else learns about it.
+- **A secret cannot be read back.** Keep a copy in a password manager. The deploy also keeps the outgoing files as
+  `.env.previous` on the box. `.env.example` says what each secret is for, with no value.
+- **`VPS_HOST`, `VPS_USER` and `VPS_SSH_KEY` reach no file on the box**: a container breakout would get the machine.
+- **To set one without showing it:**
+
+  ```bash
+  read -rsp 'Value: ' s && echo && printf '%s' "$s" | gh secret set NAME --repo raphoester/clickplanet && unset s
+  ```
+
+  A secret-only change takes effect at the next deploy. Run the *deploy backend* workflow by hand.
+
+## A new box
+
+1. **Make the Cloudflare API token** (My Profile → API Tokens → Create Custom Token). Two permissions: Zone / DNS /
+   Edit and Zone / Zone / Read. Without Zone Read the DNS plugin cannot find the zone, and the issue fails with an
+   unclear error. Scope it to the game's zones alone (`clickplanet.lol`, `countryclicker.com`, `countryclicker.lol`).
+   Give it no expiry: a token that expires turns a renewal 60 days later into an outage. An IP filter, if any, names
+   the droplet's address, not your laptop's.
+2. **DNS**: `api` is an A record to the droplet, **proxied**. A grey record sends visitors straight to the box, where
+   ufw refuses them, and publishes its address. `@` and `www` are the custom domains of the Worker `clickplanet`.
+3. **The droplet**: Basic, Regular Intel/AMD, 4 GB (1 GB stopped holding the load), Ubuntu LTS, your SSH key.
+4. **Run** `./deploy/vps/bootstrap.sh --host <ip> --api-domain api.clickplanet.lol --frontend-origin
+   https://clickplanet.lol --cf-token '<token>'` from your laptop. It is idempotent: run it again after a failure. It
+   makes the CI key pair (`~/.ssh/clickplanet_ci`), generates `SESSION_SECRET`, `POSTGRES_PASSWORD`, `REDIS_PASSWORD`
+   and `CHAT_TAG_SALT`, and prints the `gh secret set` commands. Run them before the first deploy, then set every other
+   secret `.env.example` lists.
+5. **After the first build, make both GHCR packages public** (`clickplanet-backend` and `clickplanet-caddy`, in the
+   package's settings). A new package is private even in a public repository. Link each to the repository.
+6. **Check**: `curl -sS 'https://api.clickplanet.lol/planet.v1.ClickService/MapDensity?connect=v1&encoding=json&message=%7B%7D'`.
+   No certificate after a few minutes: read `docker compose logs caddy | grep -i -e acme -e cloudflare`. An
+   `unauthorized` or zone-lookup error is a missing token permission.
+
+### The game's Worker
+
+Workers Builds deploys the Worker `clickplanet` on a push. Its settings live in the dashboard: root `apps/frontend`,
+build `npm ci && npm run build`, deploy `npx wrangler deploy`, and the build variables `VITE_API_BASE_URL`
+(`https://api.clickplanet.lol`), `VITE_TURNSTILE_SITEKEY` and `VITE_KLIPY_KEY` (the chat's GIFs, ads off for the key;
+public, since the page shows it).
+
+## Turnstile and the click session
+
+- **The widget**: "clickplanet click session", Managed mode, hostnames `clickplanet.lol` and `www.clickplanet.lol`.
+  Make one with *Add widget manually*. *Configure with Spin* rewrites the integration the repo already has. Its sitekey
+  is public and goes in the Worker's build. Its secret is `TURNSTILE_SECRET`.
+- **Never add `localhost` to the production widget.** It would admit a token minted on a page an attacker runs
+  locally. Make a second widget for development.
+- **Check a Turnstile secret** without a browser: post it to
+  `https://challenges.cloudflare.com/turnstile/v0/siteverify` with `response=dummy`. `invalid-input-response` means the
+  secret is good. `invalid-input-secret` means it is not.
+- **`SESSION_SECRET` is an Ed25519 seed**: 32 bytes as 64 hex characters (`openssl rand -hex 32`). It is the one key:
+  planet asks auth for the public half at boot. Rotating it is cheap: every client mints again on its next click.
+- **When clicks fail with 401**:
+  - Every click: the Worker was built with no sitekey.
+  - Every click, in the browser only: the Caddyfile lost `X-Session-Token` in `Access-Control-Allow-Headers`, so the
+    preflight fails before the API sees the click.
+  - Some players: an ad blocker blocks `challenges.cloudflare.com`. Nothing to do on the server.
+  - `CreateSession` answers 403: the API log names the check. Usually the hostnames.
+
+## Sign-in
+
+- **Google and Discord**: each OAuth client registers the redirect URI `https://clickplanet.lol/auth/callback`
+  exactly. Google's scopes are `openid email`, Discord's `identify email`. The client id goes in `backend.yaml`, the
+  secret in the Actions secrets.
+- **The admin page has its own Google client**, "ClickPlanet admin", in the same Google Cloud project, with the redirect
+  URI `https://backoffice.clickplanet.lol/auth/callback`. Its secret is `ADMIN_GOOGLE_CLIENT_SECRET`.
+- **Email codes go through Cloudflare Email Sending**, so there is no SMTP server. It needs the Workers Paid plan. The
+  domain is onboarded with `npx wrangler email sending enable clickplanet.lol`. `CLOUDFLARE_EMAIL_TOKEN` has Email
+  Sending: Edit and nothing else. It is not the Caddy token, which edits DNS.
+
+## Discord pings
+
+What the backend does is in [Discord pings](../../apps/backend/docs/alerts.md). What Discord must hold:
+
+- **The bot is the sign-in's own application** (client id `1549822806420885616`). There is no second application and
+  no second redirect URI.
+- **The bot's settings**: no install link (the portal refuses a private bot that has one), Public Bot off, Requires
+  OAuth2 Code Grant off, every privileged intent off. The bot only calls the API and never connects to the gateway.
+- **Its six permissions**: Manage Roles (a role per flag), Manage Nicknames (the game's username in the server),
+  Create Instant Invite (Discord needs it to add a player), View Channels, Send Messages, and Mention @everyone, @here
+  and All Roles (without it a battle pings nobody). Add it with the OAuth2 URL Generator, scope **bot** only.
+- **Keep the bot's role above every role players get.** The roles it makes go below its own, and it renames only
+  members below it. Nobody can rename the server's owner.
+- **Lock the nicknames**: `@everyone` has Change Nickname off, so a name in the server is the name in the game.
+- **`#alerts` and `#battles`**: `@everyone` cannot send, the bot's role can.
+- **The staff's channel is private and made by hand.** The bot has no Manage Channels. Its id is
+  `alerts.discord.staffChannelId`. Empty, the warnings wait in Redis.
+- **Quote the ids in `backend.yaml`.** They are long numbers, and YAML would read them as numbers.
+- **`Missing Permissions` (50013)** in the log is a missing permission, a role above the bot's, or the owner.
+
+## Web push
+
+**Make the VAPID key once.** Each browser subscribed with the public key, so a new key unsubscribes every browser.
+
+1. `npx --yes web-push@3.6.7 generate-vapid-keys --json` on your laptop. Keep only `privateKey`: the server derives the
+   public key.
+2. Store it as `PUSH_VAPID_PRIVATE_KEY`, then name it in `alerts.push.vapidPrivateKey`.
+3. Check: `alerts.v1.AlertsService/GetPushOffer` answers `offered: true` and that public key.
+
+## Watching the box
+
+- **Logs go to journald on the host**, because a recreated container takes its `json-file` log with it.
+  `journalctl CONTAINER_TAG=cp-backend` reads across deploys. `docker compose logs backend` shows the current container
+  only. The journal must be persistent: `/var/log/journal` must exist.
+- **The metrics** are on `localhost:8080/metrics` inside the backend:
+  `docker compose exec backend wget -qO- localhost:8080/metrics`.
+
+### cp-metrics-poller
+
+It appends the metrics the API cannot keep across a deploy to the `metrics_history` volume, one file per UTC day
+(`/history/metrics-<day>.prom`, and `metrics-countryclicker-<day>.prom`), and deletes them after
+`POLL_RETENTION_DAYS`. **Each value is cumulative since the API started, so subtract two blocks of one run.** A block
+lower than the one above is a restart.
+
+### The access log
+
+Caddy writes every request as a JSON line to `/var/log/caddy/access.log` on the `caddy_logs` volume. It holds personal
+data (addresses, user agents, countries), so **14 days is a policy** (`roll_keep_for` in the Caddyfile). Nothing backs
+it up. `X-Session-Token`, `Cookie` and `Authorization` are written as `REDACTED`. To read it, copy it out on the box,
+and delete the copy when you are done:
 
 ```bash
 docker compose exec -T caddy sh -c 'zcat /var/log/caddy/*.gz 2>/dev/null; cat /var/log/caddy/access.log' > /tmp/access.jsonl
 ```
 
-Top callers by `Click` count:
+### The antibot
 
-```bash
-jq -r 'select(.request.uri == "/planet.v1.ClickService/Click") | .request.client_ip' /tmp/access.jsonl | sort | uniq -c | sort -rn | head -20
-```
+How to read a ban line and its metrics is in [Anti-bot](../../apps/backend/docs/antibot.md). Two rules for the
+operator:
 
-Status by path (query string cut off):
+- **Widen a bound in observe mode first** (`bans.enforce` false in the set). Before you loosen one, fight a tile war
+  yourself and check that your own numbers sit clearly outside the new bound.
+- **Lift a ban with `UnbanPlayer`, never with SQL.** Planet refuses from its own table, which the antibot's commands
+  keep. A hand edit of `antibot.bans` reaches planet only at the next boot.
 
-```bash
-jq -r '"\(.status) \(.request.uri | sub("\\?.*"; ""))"' /tmp/access.jsonl | sort | uniq -c | sort -rn
-```
+## Postgres
 
-Every request of one scope in a time range (UTC). For an IPv6 /64, change
-`.request.client_ip == $ip` to `(.request.client_ip | startswith($ip))` and give
-the prefix, `2001:db8:1:2:`:
+Every module keeps its tables in a schema of its own on the one postgres (`pg_data`). Country Clicker has its own
+database there. A psql shell: `docker compose exec postgres psql -U clickplanet`. From your laptop, tunnel with
+`ssh -N -L 5432:127.0.0.1:5432 deploy@<box ip>` and write `127.0.0.1`, not `localhost`: only IPv4 is published, and
+`localhost` can resolve to `::1`.
 
-```bash
-jq -c --arg ip 203.0.113.7 --arg from 2026-09-14T06:00:00Z --arg to 2026-09-14T09:00:00Z 'select(.request.client_ip == $ip and .ts >= ($from | fromdate) and .ts < ($to | fromdate)) | {time: (.ts | todate), status, uri: .request.uri, ua: .request.headers["User-Agent"][0], ray: .request.headers["Cf-Ray"][0], country: .request.headers["Cf-Ipcountry"][0]}' /tmp/access.jsonl
-```
-
-`/tmp/access.jsonl` is a copy of the personal data. Delete it when you are done.
-
-## 7. CI and the image registry
-
-`.github/workflows/deploy-backend.yml` builds the image to GHCR and rolls the
-container over SSH. GHCR rather than a dedicated registry because it adds no
-account, no vendor and no bill: the code is already on GitHub, CI already runs
-there, and the push authenticates with the built-in `GITHUB_TOKEN`.
-
-### Where the secrets live
-
-**The repository's Actions secrets, and nowhere else.** The box used to be the
-only copy: `.env` was edited over ssh, nothing else knew what was set, a rebuild
-started from a blank file, and a typo was found by the stack failing to come up.
-
-Every deploy now renders the box's env files with `render-env.sh` and copies
-them over. Three files, because `env_file` is all-or-nothing and a shared one
-would hand the TLS proxy the secret that mints click sessions:
-
-| File | Who reads it | Which secrets |
-|---|---|---|
-| `.env` | compose itself, to fill `docker-compose.yaml` | the `${NAME}` values there |
-| `.env.caddy` | Caddy | the `{env.NAME}` values in the Caddyfile |
-| `.env.backend` | the backend | the `env://NAME` anchors in `backend.yaml` |
-
-Each file is derived from the file that reads it, so **adding a secret is two
-steps**: create it in *Settings → Secrets and variables → Actions*, and name it
-in the one config line that uses it. Nothing in the workflow, the script or the
-Makefile learns about it, and no secret is named anywhere in the workflow.
-
-Two things follow from Actions secrets being write-only:
-
-- **A name is all the GitHub UI shows.** What each one is for is written in
-  `.env.example`, which holds no values.
-- **They cannot be read back.** Keep a copy in a password manager. The deploy
-  also leaves the outgoing files as `.env.previous` on the box, which is what
-  gets a dropped secret back.
-
-`make env-preview` renders all three from invented values, to check their shape
-without holding a real secret.
-
-The deploy itself needs three more, which no service config names and which
-therefore reach no file on the box — `render-env.sh` excludes them:
-
-- `VPS_HOST` — the droplet's IP
-- `VPS_USER` — `deploy`
-- `VPS_SSH_KEY` — private key whose public half is in `deploy`'s `authorized_keys`.
-  Excluded by name as well: writing it into a file a container reads would hand
-  a container breakout the machine.
-
-`bootstrap.sh` generates that keypair at `~/.ssh/clickplanet_ci`, installs the
-public half on the box, and prints the exact commands to set all three:
-
-```bash
-gh secret set VPS_HOST    --body 'YOUR_DROPLET_IP'
-gh secret set VPS_USER    --body 'deploy'
-gh secret set VPS_SSH_KEY < ~/.ssh/clickplanet_ci
-```
-
-The workflow builds **two** images: the backend, and Caddy with the
-`caddy-dns/cloudflare` plugin from `caddy/Dockerfile`. Both go to GHCR and the
-droplet only ever pulls — linking Caddy with that plugin pulls in certmagic,
-quic-go, smallstep, otel and the AWS SDK, which is minutes of CPU and enough
-memory to OOM a 1 GB box mid-deploy.
-
-Both GHCR packages must be set to **Public** after their first build, not just
-the backend one.
-
-`caddy/Caddyfile` is read from the checkout, so editing it needs no rebuild.
-The deploy does this after `git pull`:
-
-1. `caddy validate` on the new file, in a throwaway container. A bad file fails
-   the deploy here, and the live Caddy keeps its old config.
-2. `docker compose up -d`.
-3. `caddy reload` in `cp-caddy`. This keeps open connections. It does nothing
-   if the config did not change.
-
-The reload is needed because `up -d` does not recreate Caddy when only the
-Caddyfile changed. Compose mounts the `caddy/` directory, not the file: `git
-pull` writes the file as a new inode, and a single-file mount keeps the old one
-until the container is recreated. On 2026-09-16 that kept a CORS fix out of
-production until someone ran `--force-recreate` by hand.
-
-To apply a Caddyfile edit by hand on the box:
-
-```bash
-docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-```
-
-Changing `caddy/Dockerfile` means waiting for CI to publish a new image.
-
-**One-time after the first successful build:** a new GHCR package is created
-private even when the repo is public. Open
-`https://github.com/users/raphoester/packages/container/clickplanet-backend/settings`,
-set visibility to **Public**, and link it to the repo. The droplet can then
-`docker pull` anonymously — no registry credentials on the box at all. If you'd
-rather keep the package private, generate a read-only PAT with `read:packages`
-and run `docker login ghcr.io` once as `deploy`.
-
-Pages deploys itself on push; no workflow needed.
-
-## 8. Live chat
-
-Chat is always on. The API serves `/chat.v1.ChatService/`, `ListenForEvents`
-included, and Caddy already forwards it. `SendMessage` needs a
-click token that names an account, so a sender first passes Turnstile, and the
-server picks the name: a username, or `guest_` and the account's code. The
-things that keep it usable are all config:
-
-| Knob | Where | Default here |
-|---|---|---|
-| Per-IP throttle | `chat.rateLimiter` | one message per 3s, 5 in hand |
-| Cutting someone off | `chat.blockedIPs` | CIDRs, `203.0.113.7/32` for one address |
-| Message log retention | `chat.storage.retention` | 30 days |
-| Address hash salt | the `CHAT_TAG_SALT` Actions secret | generated by `bootstrap.sh` on a fresh box |
-
-**The salt no longer names anybody.** A sender is shown by its username, or by
-`guest_` and a random code its account keeps, never by its address. The salt
-only hashes an address in memory, so the roster can cap how many accounts one
-address shows; the hash never leaves the server. `bootstrap.sh` still writes
-one on a fresh box, and leaving it empty is harmless: the API generates one at
-boot. To set it:
-
-```bash
-openssl rand -hex 16 | gh secret set CHAT_TAG_SALT --repo raphoester/clickplanet
-```
-
-Then redeploy. The deploy recreates the backend by itself when `backend.yaml`
-changed; for a secret-only change, run the *deploy backend* workflow by hand.
-
-**The chat messages hold personal data.** One row per message in `chat.messages`,
-with the sender's IP beside their text. `chat.storage.retention` (30 days) is a
-policy decision, not a cache size: an hourly prune deletes older rows. Shorten
-it if you would rather hold less. A message that cannot be written to postgres
-is refused, not broadcast: the table is the audit trail.
-
-Anything in `backend.yaml` can also be overridden from the `environment:` block
-instead — `cfgutil` reads env vars with `.` as the nesting delimiter, so the key
-is the config path verbatim, which is how `CHAT_TAG_SALT` reaches
-`player.tagSalt`. The variable kept the chat's name when the tag moved to the
-player module.
-
-## 9. Postgres
-
-The tile map, the ledger and the chat are kept in the `postgres` service, on the
-`pg_data` volume, and so are the antibot's bans and evidence. The API loads them
-at boot, writes what changed every second (the evidence every minute), and
-once more on a clean shutdown; each chat message is written before it is
-broadcast, and each ban before the call that passed it returns. It is published on `127.0.0.1:5432` only: the backend and the box
-itself reach it, the internet does not. Each backend module keeps its tables in a schema of its own (`planet`
-for the tile map and the ledger, `antibot` for bans and evidence, `chat` for the
-messages) and migrates it at boot. The API refuses to start without postgres.
-
-**The password is the `POSTGRES_PASSWORD` Actions secret**, which reaches both
-`.env` and `.env.backend`. `bootstrap.sh` generates one on a fresh box; push it
-to the Actions secrets before the first deploy.
-Without it, `docker compose up` refuses to start. Never change it: postgres reads it only when `pg_data` is empty, so a
-new value locks the API out of the existing data.
-
-How many tiles it holds, and how many of each act the ledger keeps (take, strike, spread, enclose, bomb, shield):
-
-```bash
-docker compose exec postgres psql -U clickplanet -c "select count(*) from planet.tiles"
-docker compose exec postgres psql -U clickplanet -c "select kind, count(*) from planet.ledger_events group by kind"
-```
-
-A psql shell: `docker compose exec postgres psql -U clickplanet`.
-
-From the box itself, any client reaches it at `127.0.0.1:5432` with the
-`POSTGRES_PASSWORD` from `.env`. Write `127.0.0.1`, not `localhost`: only IPv4
-is published, and `localhost` can resolve to `::1` first. From your laptop,
-through an SSH tunnel:
-
-```bash
-ssh -N -L 5432:127.0.0.1:5432 deploy@YOUR_IP
-```
-
-### Backups
-
-**Nothing is backed up yet.** All state is in postgres. For a copy by hand:
+**Nothing is backed up yet.** A copy by hand, one schema at a time:
 
 ```bash
 docker compose exec postgres pg_dump -U clickplanet -n planet clickplanet > planet-$(date +%F).sql
-docker compose exec postgres pg_dump -U clickplanet -n antibot clickplanet > antibot-$(date +%F).sql
-docker compose exec postgres pg_dump -U clickplanet -n chat clickplanet > chat-$(date +%F).sql
 ```
 
-DigitalOcean's droplet backups (+20% of the droplet price, so ~$1.20/mo) cover
-the whole disk if you would rather not think about it.
+DigitalOcean's droplet backups (+20% of the droplet's price) would cover the whole disk.
 
-A droplet set up before 2026-09-15 still has the `vps_tile_state` volume, with
-the `.imported` files of the first postgres boot, and a nightly cron that tars
-it. Nothing reads them. `chat.log.imported` holds personal data. To remove both,
-as `deploy`, once the backend runs without the mount:
+**A box set up before 2026-09-15** may still hold the `vps_tile_state` volume, which nothing reads, and a nightly cron
+that tars it. Its `chat.log.imported` holds personal data. As `deploy`:
+`crontab -l | grep -v 'vps_tile_state\|tiles-\*' | crontab -`, `docker volume rm vps_tile_state`,
+`rm -f ~/backups/tiles-*.tar.gz`.
+
+## Redis: the events between modules
+
+Only the backend reaches it, over the compose network. **`noeviction`**: a full Redis refuses new events rather than
+drop ones nobody read.
+
+- **A subscriber renamed or removed in a release leaves its consumer group behind**, and that group holds its stream at
+  `redis.maxLen`. Once the release is out:
+  `docker compose exec redis redis-cli XGROUP DESTROY events:<type> <old subscriber>`.
+- **The dead letters are read by hand**: `docker compose exec redis redis-cli XRANGE events:dead - +`. No alert watches
+  `events_dead_total` yet.
+
+## Operator tools
+
+**The console listener** serves every `AdminService` on `127.0.0.1:8081` inside the container, with no session.
+Loopback is its whole protection, so it is not behind Caddy. Every call is a JSON POST:
 
 ```bash
-crontab -l | grep -v 'vps_tile_state\|tiles-\*' | crontab -
-docker volume rm vps_tile_state
-rm -f ~/backups/tiles-*.tar.gz
+docker compose exec -T backend wget -qO- --header 'Content-Type: application/json' --post-data '{}' http://127.0.0.1:8081/<package>.v1.AdminService/<Method>
 ```
 
-## 10. Operator tools
+Scripts and jobs use it: the clips job's `fetch` sends `GetReplay` this way over SSH. A person uses the backoffice or
+Claude's connector, which reach the same services on the admin listener, behind the admin gate. Each call and its rules
+are in [Operator tools](../../apps/backend/docs/admin.md). The admin session is in
+[Operators](../../apps/backend/docs/auth.md#operators).
 
-`httpServer.adminBindAddress` serves the backend's operator services
-(`planet.v1.AdminService`, `player.v1.AdminService`, `chat.v1.AdminService`) on `127.0.0.1:8081`, inside the container. They are
-not behind Caddy and have **no authentication**: loopback is their whole
-protection, so a non-loopback address refuses the boot. Reach them from the box
-with `docker compose exec`. They are ordinary Connect RPCs, so a request is a
-JSON POST to `/<package>.<Service>/<Method>`.
+### Connect Claude
 
-### Give one country's tiles to another
+The setup is in [Claude as a connector](../../apps/backend/docs/connector.md). To cut every connection of an account at
+once, take its operator flag away, or delete its tokens:
+`DELETE FROM auth.admin_tokens WHERE account_id = '<account_id>'`.
 
-Dry run first. It changes nothing and says how many tiles each side holds:
+### Make an account an operator
+
+Sign in on clickplanet.lol with the Google account you will use on the admin page. Then, by account id and never by
+name (a name can change hands):
 
 ```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"fromCountryId":"dz","toCountryId":"fr","dryRun":true}' http://127.0.0.1:8081/planet.v1.AdminService/ReassignCountry
+docker compose exec postgres psql -U clickplanet -c "SELECT account_id, name FROM player.profiles WHERE name = 'YourUsername'"
+docker compose exec postgres psql -U clickplanet -c "UPDATE auth.accounts SET operator = true WHERE id = '<account_id>'"
 ```
 
-Then the same without `"dryRun":true`. There is no restart:
+`operator = false` takes it back and ends any admin session at once.
 
-- It moves every tile `from` holds, 256 at a time every 50ms — about 4.5s for
-  22,000 tiles.
-- Each tile goes out on the live stream as an ordinary update, so open tabs
-  repaint, the toll sees the new counts, and the next flush writes it to postgres.
-- A tile `from` takes back while it runs stays theirs. `fromAfter` in the answer
-  says how many; run it again.
-- **A count of zero is left out of the answer** — that is how protobuf JSON
-  writes it. `{"fromBefore":22040,"moved":22040,"toAfter":22040}` means `fromAfter` is 0.
-- A refusal (unknown or identical country) shows as `server returned error: HTTP/1.1 400`.
-- Every call is logged: `journalctl CONTAINER_NAME=cp-backend | grep "admin country reassignment"`.
+### Delete an account at once
 
-**Reassigning back does not undo it**: it would also move the tiles `to` held
-before. Copy the table first if you may want to return:
+The privacy policy promises it when a player emails from the address the account signed in with. Check that the player
+asked first (`deletion_requested_at` is set; if not, ask them to press Delete account), then move the mark past the
+30 days. The hourly purge deletes it everywhere, as on day 30:
 
 ```bash
-docker compose exec postgres psql -U clickplanet -c "create table planet.tiles_before_reassign as table planet.tiles"
+docker compose exec postgres psql -U clickplanet -c \
+  "SELECT account_id, provider, deletion_requested_at FROM auth.identities
+   JOIN auth.accounts ON accounts.id = identities.account_id WHERE lower(email) = lower('player@example.com')"
+docker compose exec postgres psql -U clickplanet -c \
+  "UPDATE auth.accounts SET deletion_requested_at = now() - interval '31 days'
+   WHERE id = '<account_id>' AND deletion_requested_at IS NOT NULL"
 ```
 
-To go back: stop the backend (its last flush runs on the way down), then
-`truncate planet.tiles; insert into planet.tiles select * from planet.tiles_before_reassign;` in psql,
-then start it.
+## The media bucket
 
-### Reconcile the players' titles
+**One R2 bucket, `clickplanet-media`, holds every module's files**, with one key: the notes' photos and videos at its
+root, and the clip videos, the teasers' backgrounds, the flags' pictures, the ledger's archive and the season replays
+under their own prefixes. R2 is free up to 10 GB, has no download fee, and is on the account that serves the site. Any
+S3 bucket works: change `endpoint` and `region`.
 
-Makes every player's titles what the rules give it, no more and no less. Run
-it **after a deploy that adds a title or changes a rule**: it grants what is
-now earned and revokes what no longer is. Between such deploys there is
-nothing to run, since titles are granted as players take tiles.
+### Photos and videos on a note
 
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{}' http://127.0.0.1:8081/player.v1.AdminService/ReconcileTitles
-```
+1. The bucket's CORS lets the pages upload. Without it the browser blocks every upload:
 
-- The answer is `{"granted":N,"revoked":M}`, in titles. `{}` means nothing changed.
-- **Guests hold no title**: only a signed-in account earns one, so a run
-  revokes any title a guest still holds.
-- **Running it twice is harmless**: the second run changes nothing. A title
-  kept keeps the date it was first earned. A failed run is simply run again.
-- It reads 500 players at a time and asks auth about each page at once.
-- Every call is logged: `journalctl CONTAINER_NAME=cp-backend | grep "admin title reconciliation"`.
+   ```bash
+   printf '%s' '{"rules":[{"allowed":{"origins":["https://clickplanet.lol","https://backoffice.clickplanet.lol"],"methods":["PUT"],"headers":["content-type"]},"maxAgeSeconds":3600}]}' > /tmp/cors.json && npx wrangler r2 bucket cors set clickplanet-media --file /tmp/cors.json
+   ```
 
-### Name the signed-in players who have no username
+2. An **Object Read & Write** token for that bucket alone (R2 → Manage API tokens). Its secret is
+   `MEDIA_BUCKET_SECRET`. Its key id is in every signed link, so it is not a secret: it goes in every
+   `bucket.accessKeyId` of `backend.yaml`. A new token changes them all.
 
-Gives a generated username to every signed-in account that took a tile or
-sent a message and has none. Run it **once after the deploy that brought
-generated names**: an account signing in since then is named at once.
+- **The backoffice loads each file straight from the bucket**, so its Content-Security-Policy names the bucket's host.
+  Another bucket is a change there too.
+- **The request fees are the one cost the app cannot cap.** R2 has no spending limit. `maxStoredBytes` (9 GiB) keeps
+  storage under the free 10 GB, but writes past a million a month are paid. Watch the bucket's operations if the bill
+  moves.
+- **Turn attachments off only once no note carries a file**: with no bucket, `ListNotes` fails on a note that does.
+- **This was tested on an S3 server, not on R2.** If every upload answers 403, compare `region` and the key with the
+  token.
+- **The privacy page says Cloudflare stores these files.** Another provider changes that line.
+- **Not done**: a lifecycle rule that deletes what is under `flags/uploads/` a day after it is written. An upload never
+  submitted stays there.
 
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{}' http://127.0.0.1:8081/player.v1.AdminService/NameAccounts
-```
+### Battle teasers
 
-- The answer is `{"named":N}`. `{}` means nobody was named.
-- **Running it twice is harmless**: a name, chosen or given, is never replaced.
-- Every call is logged: `journalctl CONTAINER_NAME=cp-backend | grep "admin account naming"`.
+Players load the teasers' backgrounds and the sold flags' pictures by plain URL on `https://media.clickplanet.lol`.
+Every other prefix stays private, read only through links the backend signs.
 
-### Paint random tiles of a country with a flag
+1. **A WAF custom rule on the `clickplanet.lol` zone, made before the domain**, so the bucket is never public for a
+   minute: block
+   `(lower(http.host) eq "media.clickplanet.lol" and (not (starts_with(http.request.uri.path, "/promo/") or starts_with(http.request.uri.path, "/flags/pictures/")) or not http.request.method in {"GET" "HEAD"}))`.
+2. **Connect `media.clickplanet.lol` to the bucket** (Settings → Custom Domains). **Leave the `r2.dev` URL off**: the
+   zone's rules do not apply to it, so it would serve every file.
+3. **A cache rule**: edge and browser TTL of a year. A file's name never changes, so a removed one may still be served
+   from the cache.
 
-Paints `count` tiles with `flagCountryId`, starting on `areaCountryId`'s ground.
-Leave out `areaCountryId` to start anywhere on the map.
-Dry run first; it says how many tiles of the area do not wear the flag yet:
+Check: `curl -sI https://media.clickplanet.lol/promo/does-not-exist` answers 404 (it reached the bucket), and
+`.../anything-else` and `.../clips/videos/x` answer 403.
 
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"flagCountryId":"dz","areaCountryId":"fr","count":500,"proximity":0.8,"dryRun":true}' http://127.0.0.1:8081/planet.v1.AdminService/PaintRandomTiles
-```
+### Sold flags' pictures
 
-- `proximity` goes from 0 to 1. 0 scatters the tiles over the whole country;
-  1 grows one patch. Between the two you get a few patches.
-- A patch can grow past the country's border. `outsideArea` says how many
-  tiles it took there.
-- A tile somebody takes while it runs stays theirs: `painted` can be below `picked`.
-- It is not undone by anything. Copy the table first, as for a reassign.
-- Every call is logged: `journalctl CONTAINER_NAME=cp-backend | grep "admin random paint"`.
+**A response header transform rule on the zone sets `Access-Control-Allow-Origin: *`** for
+`media.clickplanet.lol` under `/flags/pictures/`. The globe draws each picture into a WebGL texture, which needs CORS,
+and the cache keeps one copy whatever page asks: so the header must come from the zone, on every answer. Check:
+`curl -sI https://media.clickplanet.lol/flags/pictures/does-not-exist.png` answers 404 with that header, and
+`.../flags/uploads/x` answers 403.
 
-### Give a player charges
+## Answering notes by email
 
-Gives one account a refill, a bomb, enclosures or spread clicks, as a box
-would. Send any of them together:
+The operator answers a note from the backoffice, and the player's reply comes back to it (see
+[Support](../../apps/backend/docs/support.md#answering-a-note)). A mail no note keeps goes to the operator's mailbox.
 
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"accountId":"0b7e5b6c-8f3a-4d2e-9c1a-2f6d8e4b7a10","refill":true,"bomb":true,"enclosures":3,"spreadClicks":8}' http://127.0.0.1:8081/planet.v1.AdminService/GrantCharges
-```
+1. **Sending** uses Email Sending from `support@clickplanet.lol` with `CLOUDFLARE_EMAIL_TOKEN`. The domain is onboarded,
+   so any sender on it works.
+2. **The Worker's secret**, the same on both sides, drawn here and shown nowhere:
 
-- The account id of a username is in postgres:
-  `docker compose exec postgres psql -U clickplanet -c "SELECT account_id FROM player.profiles WHERE name = 'TheUsername'"`
-- **The caps hold**: one refill, one bomb, 3 enclosures and 8 spread clicks at
-  most. `before` and `after` in the answer say what the account holds, so you see
-  what fit.
-- The player sees it when the page loads again.
-- A bad account id or a grant of nothing shows as `server returned error: HTTP/1.1 400`.
-- Every call is logged: `journalctl CONTAINER_NAME=cp-backend | grep "admin charge grant"`.
+   ```bash
+   s=$(openssl rand -hex 32) && printf '%s' "$s" | gh secret set MAILROOM_SECRET --repo raphoester/clickplanet && (cd apps/mailroom && printf '%s' "$s" | npx wrangler@4 secret put MAILROOM_SECRET) && unset s
+   ```
 
-### Get a replay for a clip
+3. **The operator's mailbox** is a verified destination address of Email Routing, kept as the Worker's secret
+   `OPERATOR_ADDRESS` so the public repository does not show it (`npx wrangler@4 secret put OPERATOR_ADDRESS` in
+   `apps/mailroom`). Unverified, the forward fails and the sender retries until it gives up.
+4. **The Worker**: `make deploy` in `apps/mailroom` ([The mailroom](../../apps/mailroom/docs/mailroom.md)).
+5. **Email Routing on `clickplanet.lol`**: Subaddressing on (so `support+<note id>@` reaches `support@`'s rule), and the
+   rules `support@clickplanet.lol` and `news@clickplanet.lol` → Send to a Worker → `clickplanet-mailroom`. An address
+   with no rule is refused at once, and the sender does not retry.
 
-The map as it was at `since`, and every act on it until `until` (unset: now). The
-frontend's `npm run clip:fetch` sends this over SSH and saves the answer, which
-`npm run clip` turns into a video:
+**The order**: the secrets, the Worker, then the backend and the rules. A reply that comes before the backend can take
+it is retried by the sender. The Worker goes before a backend that answers a stray mail 200, since an older Worker takes
+any 2xx as done.
 
-```bash
-docker compose exec -T backend wget -qO- --header 'Content-Type: application/json' --post-data '{"since":"2026-10-06T00:00:00Z","until":"2026-10-07T00:00:00Z"}' http://127.0.0.1:8081/planet.v1.AdminService/GetReplay > replay.json
-```
+## The shop
 
-- **It reads the ledger in memory**: no further back than 72 hours.
-- A day is a few MB. It names no player.
-- A `since` that is not before `until` shows as `server returned error: HTTP/1.1 400`.
+**Live Shekels.** Standard Checkout uses one EUR quote per top-up. Stripe Tax is included in the quoted
+price (`shop.wallet.taxCode: txcd_10000000`). Each top-up disables Managed Payments for that session.
+Wallet mode blocks new and resumed direct checkouts for flags and cosmetics. Keep the existing Managed
+Payments products, price IDs and amounts below for earlier receipts, open pages and subscriptions.
 
-### Find, ban and revert one player
+**Deploy the game client first.** If the same release changes both services, [hold the backend deployment](#holding-backend-deployments)
+until the new client is available. Complete the [wallet checks](../../apps/backend/docs/wallet.md#operating-the-wallet)
+and verify that recorded payment modes agree with the live key. Start one Shop writer.
+Verify the [wallet catalog](../../apps/backend/docs/wallet.md#prices-and-retries) and check
+the logs for `wallet recovery failed`. Every rollback image must include Shop migrations through
+`20261222205034_wallet_gifts` and Progression's `20261222164253_streak_repair`.
 
-For a pattern you see on the map and no watchdog catches. A player is a
-**scope**: the address over IPv4, the /64 over IPv6.
+**Local payments** are enabled here with `shop.wallet.localPayments`. Check the active payment
+methods in Stripe's live configuration and read access to balance transactions. Test a localized
+checkout, a refund, and a card-only retry with the previous settings. Only Stripe Checkout chooses
+which eligible methods to show. To stop offering them on new orders, set the switch to false.
+Retain the [original payment settings](../../apps/backend/docs/wallet.md#local-payment-methods)
+on existing orders for settlement and refunds.
 
-Who painted the `ps` flag on Israel's ground, held or painted over since,
-latest take first (`limit` is 20 when left out; leave out `areaCountryId` for
-the whole map):
+**Card-free top-ups** (vouchers, phone credit, E-PIN) are sold by Xsolla, behind `shop.wallet.xsolla.enabled`, off.
+Its secrets are `XSOLLA_API_KEY` and `XSOLLA_WEBHOOK_SECRET`; Caddy sends `/xsolla/*` to the admin listener. The steps
+are the [wallet's runbook](../../apps/backend/docs/wallet.md#runbook).
 
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"flagCountryId":"ps","areaCountryId":"il"}' http://127.0.0.1:8081/planet.v1.AdminService/FindPlayers
-```
+**Pause new funding** with `shop.wallet.pauseTopUps: true`. Leave the wallet enabled for spending and keep
+the live key, webhook and [recovery worker](../../apps/backend/docs/wallet.md#recovery-limits) running.
+Existing pages can settle. Delivery, revocations, refunds and disputes still need processing.
 
-Who took the most tiles, over every flag and the whole map: most takes first,
-then most tiles held (`limit` is 20 when left out):
+### Stripe settings for the wallet and earlier direct orders
 
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{}' http://127.0.0.1:8081/planet.v1.AdminService/TopPlayers
-```
+1. **Managed Payments on** (Settings → Managed Payments), after a business profile that describes the game.
+2. **One product per plan or cosmetic offer**, each with one price, **tax included** (Managed Payments uses the price's tax behavior):
 
-Each player has:
+   | product | tax code | price |
+   |---|---|---|
+   | Regional flag, 1 week | `txcd_10201003` (video games, streamed, not a subscription) | 4.00 EUR, one-off |
+   | Regional flag, 1 month | `txcd_10201004` (video games, streamed, subscription) | 10.00 EUR, monthly |
+   | Regional flag, 1 year | `txcd_10201004` | 60.00 EUR, yearly |
+   | Sunwing, Polar ice, Tidal or Orbit frame for the map and profile | `txcd_10000000` | 2.99 EUR each, one-off |
+   | Rivals emotes | `txcd_10000000` | 1.99 EUR, one-off |
+   | Poland or Palau set with one frame, four chat emotes and a capture effect | `txcd_10000000` | 5.00 EUR each, one-off |
 
-- `scope`, `firstAt`, `lastAt`, `activeFor` (`lastAt` minus `firstAt`)
-- `accountId`: the account its click token named. Each account behind one address
-  is a row of its own; a row with no `accountId` is the takes made with no account
-- `tiles`: tiles it still holds — its take is the tile's latest and the paint is
-  still there
-- `takes`: every act that took or cleared a tile, held or painted over since; a
-  tile taken twice counts twice, a bomb counts once, and a click with a spread or
-  an enclose counts twice (the click, then the bonus). A click a shield stopped
-  and a shield placed count nothing
-- `tilesPerMinute` and `takesPerMinute`: each over `activeFor`, 0 for a single take
-- `banned`/`bannedUntil`/`offence` when a ban is running
+   In `backend.yaml`, `shop.stripe.plans` and `shop.cosmetics.offers` name the active price for each direct offer.
+   Each amount must match its Stripe price. Keep past prices available for outstanding orders.
+   The Void set has `walletOnly: true`, costs 125 Shekels and has no Stripe price.
+3. **The terms on Stripe's page**: `https://clickplanet.lol/sale` and `https://clickplanet.lol/privacy`.
+4. **A restricted key** (`STRIPE_SECRET_KEY`) needs write access to Checkout Sessions, Subscriptions and Refunds
+   and read access to Invoices, Invoice Payments, Prices, Products, Payment Intents, Charges and Disputes.
+   Verify that the key can retrieve a charge and list its refunds.
+5. **The webhook** to `https://api.clickplanet.lol/stripe/webhook`, **API version `2026-10-28.endive`** (stripe-go's:
+   an event of another version is refused), with `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `invoice.paid`,
+   `charge.refunded`, `charge.dispute.closed` and `customer.subscription.created`, `.updated` and `.deleted`. Its
+   signing secret is `STRIPE_WEBHOOK_SECRET`.
+6. **Check**: Stripe's "Send test event" answers 200, and journald shows `Stripe event heard`.
 
-**High `takes` and `tiles` near zero is a bot being painted over as fast as it
-paints.** These tools read the takes of the last 72h (`ledger.retention`), held
-in memory, and they survive a restart. Memory holds at most 4M takes
-(`ledgerStorage.maxTakes`); a busier stretch drops the oldest first and logs
-`the ledger is full`. Postgres keeps every act for good in
-`planet.ledger_events`, but drops its address once it leaves memory.
+**Expiry reporting** uses `checkout.session.expired` on the webhook above. The checkout return feature
+does not change live webhook settings. Without that event an abandoned checkout can stay pending until the buyer
+checks it. The shop can verify expiry directly against the original session. A redirect or elapsed time alone
+cannot establish that it expired.
 
-Ban first, or the player repaints behind the revert. Leave out `duration` to
-take the ladder's step (24h, 7 days, 3 years); it counts as an offence either
-way. An address is banned as its scope, which drops every account behind it. An
-`accountId` is banned alone, from any address; send `scope` or `accountId`, not
-both:
+**Storefront rollout.** Follow the [release gates](../../docs/storefront.md#decisions-and-release) before the
+first upgrade. Reconcile and drain flag grants before migrating existing receipts. The API and game page switch
+together for that upgrade. The [permanent catalog](../../apps/backend/docs/cosmetics.md) uses separate
+`shop.cosmetics.offers` in the same file. Production uses a live key and `liveMode: true`. Test with a
+separate database and test key. To pause new cosmetic sales set only `shop.cosmetics.enabled` to false.
+Keep the live server and mode in place to deliver open orders and process refunds.
 
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"scope":"203.0.113.7"}' http://127.0.0.1:8081/planet.v1.AdminService/BanPlayer
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"scope":"2001:db8:1:2::/64","duration":"3600s"}' http://127.0.0.1:8081/planet.v1.AdminService/BanPlayer
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"accountId":"0b7e5b6c-8f3a-4d2e-9c1a-2f6d8e4b7a10"}' http://127.0.0.1:8081/planet.v1.AdminService/BanPlayer
-```
+**A direct flag sale** is a Stripe coupon (percent off, duration once, redeemable until the sale's end, limited to the three
+products, in test and live mode), then `shop.stripe.sale` in `backend.yaml` with the same percent. The server's clock
+starts and ends it, with no deploy.
 
-Ban the scope when the player is on a guest account: a guest drops its account
-with a new cookie.
+## Country Clicker
 
-`"enforced":false` in the answer means `antiBot.shadowBan.enforce` is off: the
-ban is kept but drops nothing. To lift a ban, see [Unban a player](#unban-a-player).
+A second game on the box: the compose service `countryclicker` (`cc-backend`), in a profile so ClickPlanet's deploy
+neither pulls nor starts it, its own database on the same postgres, and the Caddy site `api.countryclicker.com`.
+`deploy-countryclicker-backend.yml` rolls `cc-backend` alone and never restarts postgres or ClickPlanet. See
+[its deploy doc](../../apps/countryclicker-backend/docs/deploy.md).
 
-Then revert, dry run first:
+What Cloudflare must hold:
 
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"scope":"203.0.113.7","dryRun":true}' http://127.0.0.1:8081/planet.v1.AdminService/RevertPlayer
-```
-
-- `accountId` instead of `scope` reverts that account's takes from every address,
-  and leaves the other accounts on its address alone.
-- `touched` is every tile the player took; `held` is those it still holds. Only
-  `held` tiles change. A tile somebody took since stays theirs.
-- Each goes back to what it held before the player's current run on it, or to
-  nobody. When another player retook the tile in between, it goes back to that
-  player's paint, not further: player il→ps, other ps→de, player de→ps gives
-  `de`.
-- Its bombs are undone too: each tile a bomb of the player cleared goes back to
-  the flag it wore, while it is still empty. They count in `touched`. So are the
-  tiles its spreads and enclosures took. Its shields and the shields it struck
-  are not put back.
-- Paced like the reassign, each tile an ordinary update on the live stream.
-- A second run answers zeros: a reverted player has nothing left to revert.
-- Every ban and revert is logged: `journalctl CONTAINER_NAME=cp-backend | grep "admin ban\|admin player revert"`.
-
-### Unban a player
-
-For a ban that was a mistake: a rule read a person as a bot, or you banned the
-wrong player. It ends the ban now. There is no restart and no SQL:
-
-```bash
-docker exec cp-backend wget -qO- --header 'Content-Type: application/json' --post-data '{"accountId":"0b7e5b6c-8f3a-4d2e-9c1a-2f6d8e4b7a10"}' http://127.0.0.1:8081/planet.v1.AdminService/UnbanPlayer
-docker exec cp-backend wget -qO- --header 'Content-Type: application/json' --post-data '{"scope":"203.0.113.7"}' http://127.0.0.1:8081/planet.v1.AdminService/UnbanPlayer
-```
-
-- **Fix the rule first.** The unban does not change what the watchdogs hold. If
-  a rule still reads the player `certain`, the jury bans it again on its next
-  click, at the earliest 5 minutes after the last ban
-  (`antiBot.shadowBan.reflagInterval`).
-  [`InspectPlayer`](#see-how-close-the-antibot-is-to-one-player) shows which
-  rule it was. Change the rule and deploy, then unban.
-- **The ban's offence is forgotten**: the next ban takes the same step of the
-  ladder (24h for a first offence). An older offence still counts.
-- **A guest that the jury banned is banned on its account and on its scope.**
-  Send two calls, one with `accountId` and one with `scope`. `InspectPlayer` with
-  the `accountId` gives the scope of its latest take. A signed-in player is
-  banned on its account only. Send `scope` or `accountId` in one call, not both.
-- The answer is the ban that was lifted: `offence`, and `bannedUntil`, when it
-  would have ended.
-- A player with no running ban is refused: `server returned error: HTTP/1.1 404`.
-  A bad scope or account is refused with `400`, and so is any call while
-  `antiBot.enabled` is off.
-- It is in postgres when the answer comes, so a restart keeps the player
-  unbanned.
-- Every call is logged: `journalctl CONTAINER_NAME=cp-backend | grep "admin unban"`.
-
-### See how close the antibot is to one player
-
-The `antibot ban` log line is only written when a ban fires. To see where a
-player stands before that, inspect its scope (an address is read as its scope),
-or its `accountId`, which is read on the address of its latest take. It changes
-nothing and is not logged:
-
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"scope":"203.0.113.7"}' http://127.0.0.1:8081/planet.v1.AdminService/InspectPlayer
-```
-
-- `readings` has one entry per watchdog: `level` is `clear`, `suspect` or
-  `certain`, and `evidence` is the rule and its numbers, as the ban line writes
-  them. A `clear` watchdog has no evidence. A verdict older than
-  `antiBot.jury.suspicionWindow` reads `clear`.
-- `suspects` against `minSuspects`, and `guilty`: what the jury would decide if
-  the player clicked now. One `certain` is enough alone.
-- `clicks`, `activeFor`, `longestGap`, `lastClickAt`, `topCountry`: the same
-  summary the ban line carries.
-- `banned`, `bannedUntil`, `offence`, `flags` when a ban is running, enforced or not.
-- `"tracked":false` means the jury has not seen the scope in
-  `antiBot.jury.trackWindow`: it is not clicking now, or not from this scope.
-- With `antiBot.enabled` off it is refused: `server returned error: HTTP/1.1 400`. A bad scope is refused the same way.
-
-### Mute a player in the chat
-
-A muted player keeps playing the map but can neither post nor react. Find its
-account in the last messages, with the name the chat shows:
-
-```bash
-docker compose exec postgres psql -U clickplanet -c "select m.account_id, coalesce(p.name, 'guest_' || g.code) as name, m.text from chat.messages m left join player.profiles p using (account_id) left join player.guest_codes g using (account_id) order by m.seq desc limit 20"
-```
-
-Then mute it. Leave out `duration` for one hour:
-
-```bash
-docker compose exec backend wget -qO- --header 'Content-Type: application/json' --post-data '{"accountId":"<account_id>","duration":"3600s"}' http://127.0.0.1:8081/chat.v1.AdminService/Mute
-```
-
-- **The network is muted too**: the address of the player's latest message, as
-  its /64 over IPv6 and exactly over IPv4. A new guest from the same network is
-  muted, so a private tab does not get around it. The answer is that network,
-  `scope`, and `mutedUntil`. `scope` is empty when the player never posted, and
-  then only the account is muted.
-- An IPv4 address can be a carrier's, shared by strangers: they are muted for
-  as long too.
-- Everyone in the chat sees "<name> has been muted for one hour", with the
-  real duration, a moment after the answer. If the line does not come, the mute
-  still holds: `journalctl CONTAINER_NAME=cp-backend | grep AccountMuted` shows why.
-- A muted player's post or reaction is refused with the time the mute ends.
-- A second mute does not shorten the first: the one that ends last holds.
-- `duration` is whole seconds (`"86400s"` is a day). A bad account or duration
-  is refused: `server returned error: HTTP/1.1 400`.
-- Every call is logged: `journalctl CONTAINER_NAME=cp-backend | grep "admin chat mute"`.
-- To end a mute early, delete it:
-
-```bash
-docker compose exec postgres psql -U clickplanet -c "delete from chat.mutes where account_id = '<account_id>'"
-```
+- The zones `countryclicker.com` and `countryclicker.lol`, SSL/TLS Full (strict), in the Caddy token's zones.
+- **Always Use HTTPS on both zones.** The API's CORS allows only the `https://` origins, so a page opened over
+  `http://` gets no guest.
+- `api.countryclicker.com`: an A record to the box, proxied.
+- The Worker `countryclicker` in Workers Builds (root `apps/countryclicker-frontend`, build `npm ci && npm run build`,
+  deploy `npx wrangler deploy`, `VITE_API_BASE_URL=https://api.countryclicker.com`), with the four apex and `www`
+  domains as its custom domains.
+- If the box's first pull of `countryclicker-backend` is refused, make that GHCR package public.
 
 ## Rollback
 
-- **Bad backend build:** `BACKEND_IMAGE=ghcr.io/raphoester/clickplanet-backend:<sha>` appended to `.env` on the box, then `docker compose up -d backend`. The next deploy renders `.env` again and drops the pin, so fix forward rather than leaving it.
-- **Lost or corrupt tile state:** stop the backend, restore the `planet` schema from a dump (`drop schema planet cascade`, then `psql -U clickplanet clickplanet < planet-DATE.sql`), start it again.
-- **Lost or corrupt chat messages:** the same, with the `chat` schema and `chat-DATE.sql`.
-- **Backend rolled back below the chat mute:** that build refuses a history holding an announcement kind it does not know, so the chat is hidden until `delete from chat.announcements where kind = 'mute'` in psql.
-- **In-process storage misbehaving:** there is no config switch back to Redis — that code is gone. Roll the backend image back to a pre-migration `<sha>` and restore the matching Redis stack from git history.
-- **Frontend:** roll back the deployment in the Pages dashboard.
+- **A bad backend build**: append `BACKEND_IMAGE=ghcr.io/raphoester/clickplanet-backend:<sha>` to `.env` on the box,
+  then `docker compose up -d backend`. The next deploy renders `.env` again and drops the pin, so fix forward. **Roll
+  back no further than the build that added the newest migration**: an image that lacks the version the database is at
+  refuses the boot.
+- **Country Clicker**: the same with `COUNTRYCLICKER_IMAGE`, then
+  `docker compose --profile countryclicker up -d --no-deps countryclicker`. Its matches are kept, so the older image
+  resumes them.
+- **Lost or corrupt data**: stop the backend, `drop schema <name> cascade`, restore that schema's dump, start it again.
+- **A page**: roll back the Worker's deployment in the Cloudflare dashboard.

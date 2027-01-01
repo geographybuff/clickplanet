@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { CompleteEmailSignInRequest, CompleteEmailSignInResponse, CompleteSignInRequest, CompleteSignInResponse, CreateSessionRequest, CreateSessionResponse, DeleteAccountRequest, DeleteAccountResponse, GetMeRequest, GetMeResponse, GetSignInOptionsRequest, GetSignInOptionsResponse, ResumeSessionRequest, ResumeSessionResponse, SignOutEverywhereRequest, SignOutEverywhereResponse, SignOutRequest, SignOutResponse, StartEmailSignInRequest, StartEmailSignInResponse, StartSignInRequest, StartSignInResponse } from "./auth_pb.js";
+import { AnswerPermissionRequest, AnswerPermissionResponse, AnswerPushRequest, AnswerPushResponse, AskPushRequest, AskPushResponse, CompleteEmailSignInRequest, CompleteEmailSignInResponse, CompleteSignInRequest, CompleteSignInResponse, CreateSessionRequest, CreateSessionResponse, DeleteAccountRequest, DeleteAccountResponse, GetMeRequest, GetMeResponse, GetSignInOptionsRequest, GetSignInOptionsResponse, ResumeSessionRequest, ResumeSessionResponse, SignOutEverywhereRequest, SignOutEverywhereResponse, SignOutRequest, SignOutResponse, StartEmailSignInRequest, StartEmailSignInResponse, StartSignInRequest, StartSignInResponse } from "./auth_pb.js";
 import { MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -107,12 +107,55 @@ export const AuthService = {
       kind: MethodKind.Unary,
     },
     /**
+     * Signs the account out everywhere and hides it from the other players. It is erased after a grace period, unless a
+     * sign-in to it brings it back first.
+     *
      * @generated from rpc auth.v1.AuthService.DeleteAccount
      */
     deleteAccount: {
       name: "DeleteAccount",
       I: DeleteAccountRequest,
       O: DeleteAccountResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Whether the page may ask the caller if it wants alerts on its phone, and the ask kept as shown when it may: an
+     * account made on an earlier UTC day, never answered, shown at most twice and never twice on one UTC day. An account
+     * whose yes the browser's answer never followed (a yes to the fake door, before any alert was sent, or a prompt
+     * closed) is asked once more, a single time and on a later UTC day: that ask and its answers are kept as a re-ask. The page asks only while alerts.v1.AlertsService/GetPushOffer offers
+     * push. Unauthenticated with no session.
+     *
+     * @generated from rpc auth.v1.AuthService.AskPush
+     */
+    askPush: {
+      name: "AskPush",
+      I: AskPushRequest,
+      O: AskPushResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * The caller's yes or no to the ask it was shown. FailedPrecondition for an account never shown it, or one that
+     * answered already. Unauthenticated with no session.
+     *
+     * @generated from rpc auth.v1.AuthService.AnswerPush
+     */
+    answerPush: {
+      name: "AnswerPush",
+      I: AnswerPushRequest,
+      O: AnswerPushResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * The browser's answer to its own notification prompt, which the page shows after a yes to the ask: granted or
+     * denied. FailedPrecondition for an account whose last answer is not a yes, or that told this answer already.
+     * Unauthenticated with no session.
+     *
+     * @generated from rpc auth.v1.AuthService.AnswerPermission
+     */
+    answerPermission: {
+      name: "AnswerPermission",
+      I: AnswerPermissionRequest,
+      O: AnswerPermissionResponse,
       kind: MethodKind.Unary,
     },
   }

@@ -1,0 +1,32 @@
+/* A clip's moment: a gold play disc lands where a title's medal would. */
+.moment-frame.clip-notice {
+    --medal: min(200px, 24vh, 50vw);
+}
+
+.clip-notice-disc {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--medal);
+    height: var(--medal);
+    box-sizing: border-box;
+    padding-left: 6%;
+    border: var(--outline) solid var(--ink);
+    border-radius: 50%;
+    color: var(--cream);
+    background: var(--gold);
+    box-shadow: var(--drop-l), inset 0 0 0 10px var(--gold-shade), inset 0 0 0 13px var(--ink);
+    animation: moment-spin-in 750ms cubic-bezier(0.3, 0.6, 0.4, 1) calc(var(--impact) - 600ms) both;
+}
+
+.clip-notice-disc svg {
+    width: 46%;
+    height: auto;
+    stroke: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .clip-notice-disc {
+        animation: moment-appear 400ms ease-out calc(var(--impact) - 300ms) both;
+    }
+}

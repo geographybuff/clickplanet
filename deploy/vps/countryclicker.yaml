@@ -1,0 +1,76 @@
+# Country Clicker's API (apps/countryclicker-backend), a second process on the box: its own database, countryclicker,
+# on the same postgres. Each secret is an env:// anchor, rendered into .env.countryclicker.
+httpServer:
+  bindAddress: 0.0.0.0:8080
+  startupTimeout: 1m
+  streamHeartbeat: 5s
+  allowedOrigins:
+    - https://countryclicker.com
+    - https://www.countryclicker.com
+    - https://countryclicker.lol
+    - https://www.countryclicker.lol
+
+guests:
+  rateLimiter:
+    perSecond: 0.2
+    burst: 30
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: countryclicker
+    sslMode: disable
+    schema: guests
+    pool:
+      maxOpenConns: 2
+
+matches:
+  rateLimiter:
+    perSecond: 20
+    burst: 100
+  clickLimiter:
+    perSecond: 100
+    burst: 1000
+  maxRooms: 200
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: countryclicker
+    sslMode: disable
+    schema: matches
+    pool:
+      maxOpenConns: 2
+
+funnel:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: countryclicker
+    sslMode: disable
+    schema: funnel
+    pool:
+      maxOpenConns: 2
+
+chat:
+  database:
+    host: postgres
+    password: env://POSTGRES_PASSWORD
+    port: "5432"
+    user: clickplanet
+    dbName: countryclicker
+    sslMode: disable
+    schema: chat
+    pool:
+      maxOpenConns: 2
+  storage:
+    historySize: 200
+    retention: 720h
+    pruneInterval: 1h
+  rateLimiter:
+    perSecond: 0.33
+    burst: 5

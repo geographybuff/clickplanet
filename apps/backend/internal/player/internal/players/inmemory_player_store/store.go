@@ -3,11 +3,8 @@
 package inmemory_player_store
 
 import (
-	"bytes"
 	"context"
-	"slices"
 	"sync"
-	"time"
 
 	"github.com/raphoester/clickplanet.lol-backend/internal/player/internal/players"
 )
@@ -16,7 +13,6 @@ type Store struct {
 	mu       sync.Mutex
 	profiles map[players.AccountID]players.Profile
 	codes    map[players.AccountID]players.GuestCode
-	stats    map[players.AccountID]players.Stats
 	failWith error
 }
 
@@ -26,7 +22,6 @@ func New() *Store {
 	return &Store{
 		profiles: map[players.AccountID]players.Profile{},
 		codes:    map[players.AccountID]players.GuestCode{},
-		stats:    map[players.AccountID]players.Stats{},
 	}
 }
 
@@ -58,13 +53,15 @@ func (s *Store) SaveProfile(_ context.Context, profile players.Profile) error {
 	if s.failWith != nil {
 		return s.failWith
 	}
+	saved := profile.TakeSnapshot()
 	for account, held := range s.profiles {
-		if account != profile.Account() && held.Name().Folded() == profile.Name().Folded() {
+		if account != saved.Account && held.TakeSnapshot().Name.Folded() == saved.Name.Folded() {
 			return players.ErrNameTaken
 		}
 	}
-	held := s.profiles[profile.Account()]
-	s.profiles[profile.Account()] = players.ProfileOf(profile.Account(), profile.Name(), profile.UpdatedAt(), held.Admin(), held.Color())
+	held := s.profiles[saved.Account].TakeSnapshot()
+	saved.Admin, saved.Color = held.Admin, held.Color
+	s.profiles[saved.Account] = saved.Restore()
 	return nil
 }
 
@@ -75,15 +72,16 @@ func (s *Store) CreateProfile(_ context.Context, profile players.Profile) error 
 	if s.failWith != nil {
 		return s.failWith
 	}
-	if _, ok := s.profiles[profile.Account()]; ok {
+	created := profile.TakeSnapshot()
+	if _, ok := s.profiles[created.Account]; ok {
 		return players.ErrProfileExists
 	}
 	for _, held := range s.profiles {
-		if held.Name().Folded() == profile.Name().Folded() {
+		if held.TakeSnapshot().Name.Folded() == created.Name.Folded() {
 			return players.ErrNameTaken
 		}
 	}
-	s.profiles[profile.Account()] = profile
+	s.profiles[created.Account] = profile
 	return nil
 }
 
@@ -98,7 +96,9 @@ func (s *Store) SaveColor(_ context.Context, account players.AccountID, color pl
 	if !ok {
 		return players.ErrNoProfile
 	}
-	s.profiles[account] = players.ProfileOf(profile.Account(), profile.Name(), profile.UpdatedAt(), profile.Admin(), color)
+	colored := profile.TakeSnapshot()
+	colored.Color = color
+	s.profiles[account] = colored.Restore()
 	return nil
 }
 
@@ -139,69 +139,9 @@ func (s *Store) MakeAdmin(account players.AccountID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	profile := s.profiles[account]
-	s.profiles[account] = players.ProfileOf(profile.Account(), profile.Name(), profile.UpdatedAt(), true, profile.Color())
-}
-
-func (s *Store) Stats(_ context.Context, account players.AccountID) (players.Stats, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.failWith != nil {
-		return players.Stats{}, s.failWith
-	}
-	stats, ok := s.stats[account]
-	if !ok {
-		return players.Stats{}, players.ErrNoStats
-	}
-	return stats, nil
-}
-
-func (s *Store) RecordTake(_ context.Context, account players.AccountID, at time.Time) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.failWith != nil {
-		return s.failWith
-	}
-	stats, ok := s.stats[account]
-	if !ok {
-		stats = players.NewStats(account)
-	}
-	s.stats[account] = stats.WithTake(at)
-	return nil
-}
-
-func (s *Store) RecordMessage(_ context.Context, account players.AccountID) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.failWith != nil {
-		return s.failWith
-	}
-	stats, ok := s.stats[account]
-	if !ok {
-		stats = players.NewStats(account)
-	}
-	s.stats[account] = stats.WithMessage()
-	return nil
-}
-
-func (s *Store) StatsAfter(_ context.Context, after players.AccountID, limit int) ([]players.Stats, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.failWith != nil {
-		return nil, s.failWith
-	}
-	var page []players.Stats
-	for account, stats := range s.stats {
-		if bytes.Compare(account[:], after[:]) > 0 {
-			page = append(page, stats)
-		}
-	}
-	slices.SortFunc(page, func(a, b players.Stats) int { return bytes.Compare(accountBytes(a), accountBytes(b)) })
-	return page[:min(limit, len(page))], nil
+	admin := s.profiles[account].TakeSnapshot()
+	admin.Admin = true
+	s.profiles[account] = admin.Restore()
 }
 
 func (s *Store) DeleteAccount(_ context.Context, account players.AccountID) error {
@@ -213,27 +153,5 @@ func (s *Store) DeleteAccount(_ context.Context, account players.AccountID) erro
 	}
 	delete(s.profiles, account)
 	delete(s.codes, account)
-	delete(s.stats, account)
 	return nil
-}
-
-func (s *Store) Names(_ context.Context, accounts []players.AccountID) (map[players.AccountID]players.Name, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.failWith != nil {
-		return nil, s.failWith
-	}
-	names := make(map[players.AccountID]players.Name, len(accounts))
-	for _, account := range accounts {
-		if profile, ok := s.profiles[account]; ok {
-			names[account] = profile.Name()
-		}
-	}
-	return names, nil
-}
-
-func accountBytes(stats players.Stats) []byte {
-	account := stats.Account()
-	return account[:]
 }

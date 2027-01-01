@@ -1,52 +1,45 @@
-import {Code, ConnectError, createPromiseClient, PromiseClient} from "@connectrpc/connect"
-import {createConnectTransport} from "@connectrpc/connect-web"
+import {absent} from "./clientTransport.ts"
+import {Code, ConnectError, PromiseClient} from "@connectrpc/connect"
 import {PlayerService} from "../gen/grpc/player/v1/player_connect.ts"
 import {
-    CountryTiles as CountryTilesPb,
-    Player as PlayerPb,
+    GetPlayerResponse,
     PlayerEvent as PlayerEventPb,
     Profile as ProfilePb,
+    RenameRefusal,
     RosterEntry as RosterEntryPb,
-    Track as TrackPb,
 } from "../gen/grpc/player/v1/player_pb.ts"
+import {AccountNameplate, NameplatesBackend} from "./nameplates.ts"
 import {
     ColoredProfile,
-    CountryTiles,
-    Fronts,
+    KeptLanguage,
     NameColor,
+    Player,
     PlayerBackend,
     PlayerError,
     PlayerFailure,
-    PlayerInfo,
-    PlayerInfoBackend,
-    PlayerTitle,
+    PlayerReader,
     Presence,
     PresenceBackend,
     Profile,
+    RenameTooSoonError,
     RosterEntry,
     RosterEvent,
-    TitleDashboard,
-    TitleTrack,
 } from "./player.ts"
-import {SESSION_HEADER, SessionProvider} from "./session.ts"
-import {titleOf} from "./title.ts"
-import {Config, NO_TIMEOUT, openStream, retrying} from "./transport.ts"
+import {SESSION_HEADER, SessionProvider, withClickSession} from "./session.ts"
+import {NO_TIMEOUT, openStream, retrying} from "@clickplanet/net/transport.ts"
+import {Recruiters} from "../domain/landing.ts"
 
-export function newPlayerServiceClient(config: Config): PromiseClient<typeof PlayerService> {
-    return createPromiseClient(PlayerService, createConnectTransport({
-        baseUrl: config.baseUrl,
-        useBinaryFormat: true,
-        useHttpGet: true,
-        defaultTimeoutMs: config.timeoutMs ?? 5000,
-    }))
-}
-
-export function newKeepalivePlayerServiceClient(config: Config): PromiseClient<typeof PlayerService> {
-    return createPromiseClient(PlayerService, createConnectTransport({
-        baseUrl: config.baseUrl,
-        useBinaryFormat: true,
-        fetch: (input, init) => fetch(input, {...init, keepalive: true}),
-    }))
+// A public read, with no session: the landing that asks it goes with the call that mints the first one.
+export function nameHolder(client: PromiseClient<typeof PlayerService>): Recruiters {
+    return async (name) => {
+        try {
+            const res = await client.getPlayerByName({name})
+            return res.player?.accountId || undefined
+        } catch (e) {
+            if (e instanceof ConnectError && e.code === Code.NotFound) return undefined
+            throw e
+        }
+    }
 }
 
 const FAILURES: Partial<Record<Code, PlayerFailure>> = {
@@ -57,7 +50,7 @@ const FAILURES: Partial<Record<Code, PlayerFailure>> = {
     [Code.FailedPrecondition]: "unnamed",
 }
 
-export class ConnectPlayerBackend implements PlayerBackend, PresenceBackend, PlayerInfoBackend {
+export class ConnectPlayerBackend implements PlayerBackend, PresenceBackend, PlayerReader, NameplatesBackend {
     constructor(
         private readonly client: PromiseClient<typeof PlayerService>,
         private readonly session: SessionProvider,
@@ -68,7 +61,8 @@ export class ConnectPlayerBackend implements PlayerBackend, PresenceBackend, Pla
     public async profile(): Promise<ColoredProfile> {
         const res = await this.authenticated((headers) =>
             retrying(() => this.client.getProfile({}, {headers}), "GetProfile"))
-        return {...profileOf(res.profile), color: res.color}
+        const language = res.language && {language: res.language.tag, picked: res.language.picked}
+        return {...profileOf(res.profile), color: res.color, language}
     }
 
     public async setName(name: string): Promise<Profile> {
@@ -81,33 +75,16 @@ export class ConnectPlayerBackend implements PlayerBackend, PresenceBackend, Pla
         return res.color
     }
 
-    public async titles(): Promise<TitleDashboard> {
-        const res = await this.authenticated((headers) =>
-            retrying(() => this.client.getTitles({}, {headers}), "GetTitles"))
-        return {
-            worn: titleOf(res.worn),
-            wearable: res.wearable.flatMap((title) => titleOf(title) ?? []),
-            tracks: res.tracks.map(trackOf),
-        }
-    }
-
-    public async fronts(): Promise<Fronts> {
-        const res = await this.authenticated((headers) =>
-            retrying(() => this.client.getFronts({}, {headers}), "GetFronts"))
-        return {playsFor: res.playsFor.map(countryTilesOf), playsAgainst: res.playsAgainst.map(countryTilesOf)}
-    }
-
-    public async wearTitle(id: string): Promise<PlayerTitle | undefined> {
-        const res = await this.authenticated((headers) => this.client.wearTitle({titleId: id}, {headers}))
-        return titleOf(res.worn)
+    // The identity token is enough: it writes the caller's own state alone.
+    public async setLanguage(told: KeptLanguage): Promise<void> {
+        const token = await this.session.identity()
+        const headers = new Headers()
+        if (token) headers.set(SESSION_HEADER, token)
+        await this.client.setLanguage({language: {tag: told.language, picked: told.picked}}, {headers})
     }
 
     public heldSession(): string | undefined {
         return this.session.held()
-    }
-
-    public heldIdentity(): string | undefined {
-        return this.session.heldIdentity()
     }
 
     public async announce(presence: Presence): Promise<boolean> {
@@ -119,7 +96,7 @@ export class ConnectPlayerBackend implements PlayerBackend, PresenceBackend, Pla
             await this.client.announce({countryId: presence.countryCode}, {headers})
             return true
         } catch (e) {
-            if (e instanceof ConnectError && e.code === Code.Unauthenticated) this.session.invalidate()
+            if (e instanceof ConnectError && e.code === Code.Unauthenticated) this.session.invalidate(token)
             const failure = e instanceof ConnectError ? FAILURES[e.code] : undefined
             throw new PlayerError(failure ?? "failed", {cause: e})
         }
@@ -133,96 +110,65 @@ export class ConnectPlayerBackend implements PlayerBackend, PresenceBackend, Pla
             .catch((e) => console.error("Leave failed", e))
     }
 
-    public listenForRoster(
-        onEvent: (event: RosterEvent) => void,
-        onUnavailable: () => void,
-        onTitleEarned: (title: PlayerTitle) => void,
-    ): () => void {
-        const client = this.client
-        const session = this.session
-        let unavailable = false
-        let stop = () => {}
-        stop = openStream(
-            async function* (signal) {
-                const token = session.heldIdentity()
-                const headers = new Headers()
-                if (token) headers.set(SESSION_HEADER, token)
-                try {
-                    yield* client.listenForEvents({}, {signal, timeoutMs: NO_TIMEOUT, headers})
-                } catch (e) {
-                    if (e instanceof ConnectError && (e.code === Code.Unimplemented || e.code === Code.NotFound)) {
-                        unavailable = true
-                        onUnavailable()
-                        stop()
-                        return
-                    }
-                    throw e
-                }
-            },
+    public listenForRoster(onEvent: (event: RosterEvent) => void, onUnavailable: () => void): () => void {
+        return openStream(
+            (signal) => this.client.listenForEvents({}, {signal, timeoutMs: NO_TIMEOUT}),
             (event) => {
-                if (unavailable) return
-                if (event.event.case === "titleEarned") {
-                    const title = titleOf(event.event.value.title)
-                    if (title) onTitleEarned(title)
-                    return
-                }
                 const rosterEvent = rosterEventOf(event)
                 if (rosterEvent) onEvent(rosterEvent)
             },
             "roster",
+            {stopsOn: absent, onStopped: onUnavailable},
         )
-        return () => stop()
     }
 
-    public async playerInfo(name: string): Promise<PlayerInfo | undefined> {
+    public async player(accountId: string): Promise<Player | undefined> {
         try {
-            const res = await retrying(() => this.client.getPlayer({name}), "GetPlayer")
-            return playerInfoOf(res.player)
+            const res = await retrying(() => this.client.getPlayer({accountId}), "GetPlayer")
+            return playerOf(res)
         } catch (e) {
             if (e instanceof ConnectError && e.code === Code.NotFound) return undefined
             throw e
         }
     }
 
+    public async nameplates(accountIds: readonly string[]): Promise<AccountNameplate[]> {
+        const res = await this.client.getNameplates({accountIds: [...accountIds]})
+        return res.nameplates.map((nameplate) => ({
+            accountId: nameplate.accountId,
+            name: nameplate.name,
+            color: nameplate.color,
+            admin: nameplate.admin,
+            guest: nameplate.guest,
+        }))
+    }
+
     private async authenticated<T>(call: (headers: Headers) => Promise<T>): Promise<T> {
         try {
-            try {
-                return await call(await this.headers())
-            } catch (e) {
-                if (!(e instanceof ConnectError) || e.code !== Code.Unauthenticated) throw e
-
-                this.session.invalidate()
-                return await call(await this.headers())
-            }
+            return await withClickSession(this.session, call)
         } catch (e) {
+            const tooSoon = e instanceof ConnectError ? e.findDetails(RenameRefusal)[0] : undefined
+            if (tooSoon) throw new RenameTooSoonError(Number(tooSoon.renamableAtUnixMs), {cause: e})
             const failure = e instanceof ConnectError ? FAILURES[e.code] : undefined
             throw new PlayerError(failure ?? "failed", {cause: e})
         }
     }
-
-    private async headers(): Promise<Headers> {
-        const token = await this.session.token()
-
-        const headers = new Headers()
-        if (token) headers.set(SESSION_HEADER, token)
-        return headers
-    }
 }
 
 function profileOf(profile: ProfilePb | undefined): Profile {
-    return {accountId: profile?.accountId ?? "", name: profile?.name ?? ""}
+    const renamableAt = Number(profile?.renamableAtUnixMs ?? 0)
+    return {accountId: profile?.accountId ?? "", name: profile?.name ?? "", renamableAt: renamableAt > 0 ? renamableAt : undefined}
 }
 
 function rosterEntryOf(entry: RosterEntryPb): RosterEntry {
     return {
         key: entry.key,
+        accountId: entry.accountId,
         name: entry.name,
         countryCode: entry.countryId,
         guest: entry.guest,
         admin: entry.admin,
         color: entry.color,
-        streak: entry.streak,
-        wornTitle: titleOf(entry.wornTitle),
     }
 }
 
@@ -239,35 +185,15 @@ function rosterEventOf(event: PlayerEventPb): RosterEvent | undefined {
     }
 }
 
-function playerInfoOf(player: PlayerPb | undefined): PlayerInfo {
+function playerOf({player, pastNames, lastSeenAtUnixMs}: GetPlayerResponse): Player {
     const createdAt = Number(player?.createdAtUnixMs ?? 0)
     return {
         name: player?.name ?? "",
-        tilesTaken: Number(player?.stats?.tilesTaken ?? 0),
-        streakCurrent: player?.stats?.streakCurrent ?? 0,
-        streakBest: player?.stats?.streakBest ?? 0,
+        guest: player?.guest ?? false,
         createdAt: createdAt > 0 ? createdAt : undefined,
         admin: player?.admin ?? false,
         color: player?.color ?? NameColor.UNSPECIFIED,
-        titles: (player?.titles ?? []).flatMap((title) => titleOf(title) ?? []),
-        wornTitle: titleOf(player?.wornTitle),
-        playsFor: (player?.playsFor ?? []).map(countryTilesOf),
-        playsAgainst: (player?.playsAgainst ?? []).map(countryTilesOf),
-    }
-}
-
-function countryTilesOf(country: CountryTilesPb): CountryTiles {
-    return {countryCode: country.countryId, tiles: Number(country.tiles)}
-}
-
-function trackOf(track: TrackPb): TitleTrack {
-    return {
-        id: track.id,
-        name: track.name,
-        progress: Number(track.progress),
-        steps: track.steps.flatMap((step) => {
-            const title = titleOf(step.title)
-            return title ? [{title, threshold: Number(step.threshold), earned: step.earned}] : []
-        }),
+        pastNames: pastNames.map((past) => ({name: past.name, leftAt: Number(past.leftAtUnixMs)})),
+        lastSeenAt: lastSeenAtUnixMs === undefined ? undefined : Number(lastSeenAtUnixMs),
     }
 }

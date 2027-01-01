@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package missions.v1;
+
+import "google/protobuf/timestamp.proto";
+import "missions/v1/kind.proto";
+import "missions/v1/rules.proto";
+
+// The rules a player's missions run by, and the missions the game gave and how far the players took them, to tune their
+// goals. No authentication of
+// its own: served on the console listener, and on the admin listener behind its gate. Never the public router.
+service AdminService {
+  // Every rule set the missions keep, and the one they play now: whether missions run, how many an account finishes in
+  // 24 hours and how many it has open. SaveRuleSet changes one.
+  rpc GetRules(GetRulesRequest) returns (GetRulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Makes a set, or replaces its values. A save of the set that plays now takes over at once. A save of default is
+  // refused while another set could not play over it.
+  rpc SaveRuleSet(SaveRuleSetRequest) returns (SaveRuleSetResponse);
+
+  // Each UTC day that started in the window, oldest first, with the players' missions drawn that day counted: how many
+  // accounts were drawn one and how many finished one of them, and by kind how many missions were drawn, started,
+  // done and paid, with their goals and progress summed. A mission is drawn at a read or a take, once one before it is
+  // done or lapsed, so it does not prove the player saw it. A guest's mission done is paid only once it signs in, within
+  // two days. Until 2026-12-02 a day was the gamemaster's, which ran from 21:00 UTC. A window of 31 days at most:
+  // InvalidArgument otherwise.
+  rpc GetMissionTotals(GetMissionTotalsRequest) returns (GetMissionTotalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Tells MissionsDone for every account that has done a mission: how many in all and, by kind, how many and their
+  // goals summed, as a fact that finishes a mission tells them, so the listeners hear the missions done before
+  // MissionsDone was told. Run once after that deploy, dry_run first. Players see nothing: nothing is granted, and a
+  // listener keeps the highest totals it heard, so a second run changes nothing.
+  rpc RetellMissionsDone(RetellMissionsDoneRequest) returns (RetellMissionsDoneResponse);
+}
+
+message GetRulesRequest {}
+
+message GetRulesResponse {
+  // Every set postgres keeps, "default" first, as kept: one that cannot play too, so it can be mended.
+  repeated RuleSet sets = 1;
+  // The set the missions play now: the one the schedule played last, or "default".
+  string playing = 2;
+}
+
+message RuleSet {
+  string name = 1;
+  Rules rules = 2;
+}
+
+message SaveRuleSetRequest {
+  RuleSet set = 1;
+}
+
+message SaveRuleSetResponse {}
+
+// A UTC day.
+message Day {
+  // Its date, as "2026-12-02".
+  string id = 1;
+  google.protobuf.Timestamp starts_at = 2;
+  google.protobuf.Timestamp ends_at = 3;
+}
+
+message GetMissionTotalsRequest {
+  // The days that started at or after it.
+  google.protobuf.Timestamp since = 1;
+  // The days that started before it. Unset is now.
+  google.protobuf.Timestamp until = 2;
+}
+
+message GetMissionTotalsResponse {
+  repeated DayTotals days = 1;
+}
+
+message DayTotals {
+  Day day = 1;
+  reserved 4;
+  reserved "finished_all";
+  // Accounts drawn a mission that day.
+  uint32 briefs = 2;
+  // Of them, the ones that finished at least one of the missions drawn that day.
+  uint32 finished_any = 3;
+  // Every kind drawn that day, in the order of MissionKind.
+  repeated KindTotals kinds = 5;
+}
+
+message KindTotals {
+  MissionKind kind = 1;
+  // Missions of the kind drawn that day.
+  uint32 drawn = 2;
+  // Of them, the ones with some progress.
+  uint32 started = 3;
+  // Of them, the ones done.
+  uint32 done = 4;
+  // Of them, the ones paid.
+  uint32 paid = 5;
+  // Their goals, summed.
+  uint64 goals = 6;
+  // Their progress, summed: a mission's progress stops at its goal.
+  uint64 progress = 7;
+}
+
+message RetellMissionsDoneRequest {
+  // Counts the accounts it would tell, and tells nothing.
+  bool dry_run = 1;
+}
+
+message RetellMissionsDoneResponse {
+  // The accounts told: every one with a mission done, guests included. With dry_run, the ones it would tell.
+  uint32 accounts = 1;
+}

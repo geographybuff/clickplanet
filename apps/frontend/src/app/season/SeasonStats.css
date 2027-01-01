@@ -1,0 +1,354 @@
+.season-stats {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    text-align: start;
+}
+
+.season-stats-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.season-stats-dates {
+    font-family: var(--font-text);
+    font-weight: var(--weight-text);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+/* A slide's width is rarely whole pixels: its padding takes the pixel the scroll falls short of. */
+.season-stats-track {
+    display: flex;
+    margin: 0 calc(-1 * var(--space-1));
+    padding: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    list-style: none;
+}
+
+.season-stats-track::-webkit-scrollbar {
+    display: none;
+}
+
+.season-stats-slide {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 460px;
+    padding: 0 var(--space-1);
+    box-sizing: border-box;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+
+.season-stats-title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 var(--space-2);
+}
+
+.season-stats-kicker {
+    flex-basis: 100%;
+    margin-bottom: var(--space-1);
+    font-family: var(--font-text);
+    font-weight: var(--weight-text);
+    font-size: var(--text-s);
+    color: var(--gold);
+}
+
+.season-stats-kicker--battle {
+    color: var(--war);
+}
+
+.season-stats-head-line {
+    flex-grow: 1;
+    margin: 0;
+    text-align: start;
+    font-family: var(--font-display);
+    font-weight: normal;
+    font-size: var(--display-xl);
+    color: var(--text);
+    -webkit-text-stroke: var(--stroke-m) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-m);
+}
+
+.season-stats-unit {
+    font-family: var(--font-text);
+    font-weight: var(--weight-text);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+/* Every country: it scrolls inside the slide, so the other slides keep their height. */
+.season-stats-ranking {
+    /* Down to the pager on a phone: the sheet's head, the title and the podium take about 474px. */
+    max-height: max(300px, calc(100dvh - 474px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-mask-image: linear-gradient(to bottom, var(--ink) calc(100% - var(--space-5)), transparent);
+    mask-image: linear-gradient(to bottom, var(--ink) calc(100% - var(--space-5)), transparent);
+}
+
+/* The unit stays over its column while the list scrolls. */
+.season-stats-ranking .season-stats-columns {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+}
+
+.season-stats-none {
+    margin: auto;
+    font-family: var(--font-text);
+    color: var(--text-muted);
+}
+
+/* The rows and the unit over them share their columns, so a table's values and its unit have one centre line. */
+.season-stats-table {
+    display: grid;
+    grid-template-columns: minmax(28px, auto) minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-2);
+}
+
+/* As inset as a row, so its column has a row's edges. */
+.season-stats-columns {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    padding-inline: var(--space-2) var(--space-3);
+}
+
+.season-stats-columns .season-stats-unit {
+    grid-column: 3;
+    justify-self: center;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.season-stats-rows {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    row-gap: 0;
+    margin: 0;
+    padding: 0 0 var(--space-1);
+    list-style: none;
+}
+
+.season-stats-row {
+    position: relative;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding-inline: var(--space-2) var(--space-3);
+    overflow: hidden;
+    border-block-start: 1px solid var(--line);
+    animation: season-stats-enter 0.32s ease-out calc(var(--enter) * 40ms) both;
+}
+
+/* The bar against the first row's value. */
+.season-stats-row::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: calc(var(--share) * 100%);
+    background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+
+.season-stats-row > * {
+    position: relative;
+}
+
+.season-stats-row .coin,
+.season-stats-row .leaderboard-rank {
+    justify-self: center;
+}
+
+.season-stats-row {
+    --coin: 28px;
+    --coin-text: var(--display-s);
+}
+
+.season-stats-who .country-flag-sprite {
+    box-shadow: 0 0 0 1px var(--line);
+}
+
+.season-stats-who {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.season-stats-who .country-flag {
+    margin: 0;
+}
+
+.season-stats-name {
+    overflow-x: clip;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-top: 0.14em;
+    font-family: var(--font-display);
+    font-size: var(--display-s);
+    color: var(--text);
+    /* On the row's centre line: Luckiest Guy's capitals ride above it, the other faces less by their sink. */
+    translate: 0 calc(0.09em - var(--display-sink));
+}
+
+/* In the text face: the display face's lift raised it 1.6px to 2px off the row's centre line. */
+.season-stats-player {
+    translate: none;
+    font-family: var(--font-text);
+    font-weight: var(--weight-text);
+    font-size: var(--text-m);
+    padding-top: 0;
+    color: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-name-lightness));
+}
+
+.season-stats-aside {
+    flex-shrink: 0;
+    font-family: var(--font-text);
+    font-weight: var(--weight-text);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.season-stats-value {
+    justify-self: center;
+    padding-top: 0.12em;
+    font-family: var(--font-display);
+    font-size: var(--display-l);
+    line-height: 1;
+    color: var(--gold);
+    /* On the row's centre line: Luckiest Guy's digits ride 0.12em above it, the other faces' less by their digits' sink
+       and, measured in ru, ar and ja at this size, a third of their words' sink. */
+    translate: 0 calc(0.12em - var(--display-sink-digits) - 0.35 * var(--display-sink));
+}
+
+.season-stats-numbers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+}
+
+/* A figure over its name, on one centre line. */
+.season-stats-number {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border-block-start: 1px solid var(--line);
+    animation: season-stats-enter 0.32s ease-out calc(var(--enter) * 60ms) both;
+}
+
+.season-stats-number--hero {
+    grid-column: 1 / -1;
+}
+
+.season-stats-number dt {
+    font-family: var(--font-text);
+    font-weight: var(--weight-text);
+    font-size: var(--text-s);
+    color: var(--text-muted);
+}
+
+.season-stats-number dd {
+    margin: 0;
+    font-family: var(--font-display);
+    padding-top: 0.12em;
+    font-size: var(--display-l);
+    line-height: 1.1;
+    color: var(--text);
+    -webkit-text-stroke: var(--stroke-m) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
+    translate: var(--display-lift);
+}
+
+.season-stats-number--hero dd {
+    font-size: var(--display-xxl);
+    color: var(--gold);
+    -webkit-text-stroke-width: var(--stroke-l);
+    text-shadow: var(--display-drop-l);
+}
+
+/* The pager stays at the foot of the frame, over the scroll's fade, so a long slide never hides it. */
+.season-stats-nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) 0 var(--space-1);
+    background: var(--panel);
+}
+
+.season-stats-nav .icon-button:disabled {
+    cursor: default;
+    opacity: 0.4;
+    filter: none;
+}
+
+.season-stats-dots {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.season-stats-dot {
+    width: 12px;
+    height: 12px;
+    padding: 0;
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-pill);
+    background: var(--panel-sunk);
+    cursor: pointer;
+}
+
+.season-stats-dot--on {
+    background: var(--gold);
+    box-shadow: var(--drop-xs);
+}
+
+@keyframes season-stats-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .season-stats-row,
+    .season-stats-number {
+        animation: none;
+    }
+}
+
+@media (max-width: 768px), (max-height: 600px) {
+    .season-stats-slide {
+        min-height: 0;
+    }
+
+    .season-stats-head-line {
+        font-size: var(--display-l);
+    }
+}

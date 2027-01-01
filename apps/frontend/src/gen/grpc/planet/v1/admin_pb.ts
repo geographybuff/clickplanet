@@ -4,8 +4,380 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Duration, Message, proto3, Timestamp } from "@bufbuild/protobuf";
+import { Duration, Message, proto3, protoInt64, Timestamp } from "@bufbuild/protobuf";
 import { ChargesHeld, GetMapResponse, PlanetEvent } from "./planet_pb.js";
+import { BoardEra } from "./history_pb.js";
+import { Rules } from "./rules_pb.js";
+
+/**
+ * @generated from enum planet.v1.RevertState
+ */
+export enum RevertState {
+  /**
+   * @generated from enum value: REVERT_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * It waits its turn, or the world's map while an arena plays. A server stopped while it ran puts it back here.
+   *
+   * @generated from enum value: REVERT_STATE_WAITING = 1;
+   */
+  WAITING = 1,
+
+  /**
+   * It reads the season's ledger, then gives the tiles back.
+   *
+   * @generated from enum value: REVERT_STATE_RUNNING = 2;
+   */
+  RUNNING = 2,
+
+  /**
+   * @generated from enum value: REVERT_STATE_DONE = 3;
+   */
+  DONE = 3,
+
+  /**
+   * An error stopped it, which the server's log names. It forgot nothing: ask it again.
+   *
+   * @generated from enum value: REVERT_STATE_FAILED = 4;
+   */
+  FAILED = 4,
+
+  /**
+   * The server died while it ran, so it does not run again on its own: it may be what killed the server. It forgot
+   * nothing: ask it again.
+   *
+   * @generated from enum value: REVERT_STATE_STOPPED = 5;
+   */
+  STOPPED = 5,
+}
+// Retrieve enum metadata with: proto3.getEnumType(RevertState)
+proto3.util.setEnumType(RevertState, "planet.v1.RevertState", [
+  { no: 0, name: "REVERT_STATE_UNSPECIFIED" },
+  { no: 1, name: "REVERT_STATE_WAITING" },
+  { no: 2, name: "REVERT_STATE_RUNNING" },
+  { no: 3, name: "REVERT_STATE_DONE" },
+  { no: 4, name: "REVERT_STATE_FAILED" },
+  { no: 5, name: "REVERT_STATE_STOPPED" },
+]);
+
+/**
+ * @generated from message planet.v1.ArchiveLedgerRequest
+ */
+export class ArchiveLedgerRequest extends Message<ArchiveLedgerRequest> {
+  /**
+   * The reset as the gamemaster named it: "season-2" moves every row from before season 2's map.
+   *
+   * @generated from field: string reset_id = 1;
+   */
+  resetId = "";
+
+  /**
+   * Counts what would move, and changes nothing.
+   *
+   * @generated from field: bool dry_run = 2;
+   */
+  dryRun = false;
+
+  constructor(data?: PartialMessage<ArchiveLedgerRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.ArchiveLedgerRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "reset_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "dry_run", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ArchiveLedgerRequest {
+    return new ArchiveLedgerRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ArchiveLedgerRequest {
+    return new ArchiveLedgerRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ArchiveLedgerRequest {
+    return new ArchiveLedgerRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ArchiveLedgerRequest | PlainMessage<ArchiveLedgerRequest> | undefined, b: ArchiveLedgerRequest | PlainMessage<ArchiveLedgerRequest> | undefined): boolean {
+    return proto3.util.equals(ArchiveLedgerRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.ArchiveLedgerResponse
+ */
+export class ArchiveLedgerResponse extends Message<ArchiveLedgerResponse> {
+  /**
+   * The first position the reset's map kept: every row before it moves.
+   *
+   * @generated from field: uint64 before = 1;
+   */
+  before = protoInt64.zero;
+
+  /**
+   * The rows before it still in postgres.
+   *
+   * @generated from field: uint64 left = 2;
+   */
+  left = protoInt64.zero;
+
+  /**
+   * The rows before it in R2's files already.
+   *
+   * @generated from field: uint64 archived = 3;
+   */
+  archived = protoInt64.zero;
+
+  constructor(data?: PartialMessage<ArchiveLedgerResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.ArchiveLedgerResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "before", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 2, name: "left", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 3, name: "archived", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ArchiveLedgerResponse {
+    return new ArchiveLedgerResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ArchiveLedgerResponse {
+    return new ArchiveLedgerResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ArchiveLedgerResponse {
+    return new ArchiveLedgerResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ArchiveLedgerResponse | PlainMessage<ArchiveLedgerResponse> | undefined, b: ArchiveLedgerResponse | PlainMessage<ArchiveLedgerResponse> | undefined): boolean {
+    return proto3.util.equals(ArchiveLedgerResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.SwitchBoardRequest
+ */
+export class SwitchBoardRequest extends Message<SwitchBoardRequest> {
+  /**
+   * The map to move: "world", the one map that switches.
+   *
+   * @generated from field: string map = 1;
+   */
+  map = "";
+
+  /**
+   * The board to play, as /map/boards names it: "earth-2".
+   *
+   * @generated from field: string board = 2;
+   */
+  board = "";
+
+  /**
+   * Counts what the switch would carry, and changes nothing.
+   *
+   * @generated from field: bool dry_run = 3;
+   */
+  dryRun = false;
+
+  constructor(data?: PartialMessage<SwitchBoardRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.SwitchBoardRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "map", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "board", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "dry_run", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SwitchBoardRequest {
+    return new SwitchBoardRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SwitchBoardRequest {
+    return new SwitchBoardRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SwitchBoardRequest {
+    return new SwitchBoardRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SwitchBoardRequest | PlainMessage<SwitchBoardRequest> | undefined, b: SwitchBoardRequest | PlainMessage<SwitchBoardRequest> | undefined): boolean {
+    return proto3.util.equals(SwitchBoardRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.SwitchBoardResponse
+ */
+export class SwitchBoardResponse extends Message<SwitchBoardResponse> {
+  /**
+   * The board the map played, and the one it plays now (or would, on a dry run).
+   *
+   * @generated from field: string from = 1;
+   */
+  from = "";
+
+  /**
+   * @generated from field: string to = 2;
+   */
+  to = "";
+
+  /**
+   * The new board's tiles: carried are those with an old tile to come from, blank those with none (a new coast or
+   * island). carried + blank = tiles.
+   *
+   * @generated from field: uint32 tiles = 3;
+   */
+  tiles = 0;
+
+  /**
+   * @generated from field: uint32 carried = 4;
+   */
+  carried = 0;
+
+  /**
+   * @generated from field: uint32 blank = 5;
+   */
+  blank = 0;
+
+  /**
+   * Tiles held by a flag, on the old board before and on the new one after.
+   *
+   * @generated from field: uint32 held_before = 6;
+   */
+  heldBefore = 0;
+
+  /**
+   * @generated from field: uint32 held_after = 7;
+   */
+  heldAfter = 0;
+
+  /**
+   * Old tiles no new tile comes from (a coast the new board draws as sea), and how many of them a flag held.
+   *
+   * @generated from field: uint32 dropped = 8;
+   */
+  dropped = 0;
+
+  /**
+   * @generated from field: uint32 dropped_held = 9;
+   */
+  droppedHeld = 0;
+
+  /**
+   * Every shield on the map before and after: the same, but for the shields of the old tiles dropped.
+   *
+   * @generated from field: uint32 shields_before = 10;
+   */
+  shieldsBefore = 0;
+
+  /**
+   * @generated from field: uint32 shields_after = 11;
+   */
+  shieldsAfter = 0;
+
+  /**
+   * The mines moved to a new tile, and the ones on an old tile dropped.
+   *
+   * @generated from field: uint32 mines_moved = 12;
+   */
+  minesMoved = 0;
+
+  /**
+   * @generated from field: uint32 mines_lost = 13;
+   */
+  minesLost = 0;
+
+  /**
+   * The traps moved to a new tile, and the ones on an old tile dropped.
+   *
+   * @generated from field: uint32 traps_moved = 17;
+   */
+  trapsMoved = 0;
+
+  /**
+   * @generated from field: uint32 traps_lost = 18;
+   */
+  trapsLost = 0;
+
+  /**
+   * Live viruses, which end.
+   *
+   * @generated from field: uint32 viruses_ended = 14;
+   */
+  virusesEnded = 0;
+
+  /**
+   * Provinces locked on the old board, whose locks are dropped; the new board settles its own.
+   *
+   * @generated from field: uint32 locks_dropped = 15;
+   */
+  locksDropped = 0;
+
+  /**
+   * When the map switched; unset on a dry run.
+   *
+   * @generated from field: google.protobuf.Timestamp switched_at = 16;
+   */
+  switchedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<SwitchBoardResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.SwitchBoardResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "from", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "to", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "tiles", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 4, name: "carried", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 5, name: "blank", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 6, name: "held_before", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 7, name: "held_after", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 8, name: "dropped", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 9, name: "dropped_held", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 10, name: "shields_before", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 11, name: "shields_after", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 12, name: "mines_moved", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 13, name: "mines_lost", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 17, name: "traps_moved", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 18, name: "traps_lost", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 14, name: "viruses_ended", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 15, name: "locks_dropped", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 16, name: "switched_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SwitchBoardResponse {
+    return new SwitchBoardResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SwitchBoardResponse {
+    return new SwitchBoardResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SwitchBoardResponse {
+    return new SwitchBoardResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SwitchBoardResponse | PlainMessage<SwitchBoardResponse> | undefined, b: SwitchBoardResponse | PlainMessage<SwitchBoardResponse> | undefined): boolean {
+    return proto3.util.equals(SwitchBoardResponse, a, b);
+  }
+}
 
 /**
  * @generated from message planet.v1.GetReplayRequest
@@ -57,13 +429,15 @@ export class GetReplayRequest extends Message<GetReplayRequest> {
  */
 export class GetReplayResponse extends Message<GetReplayResponse> {
   /**
-   * The map as it was at `since`.
+   * The world's map as it was at `since`.
    *
    * @generated from field: planet.v1.GetMapResponse opening = 1;
    */
   opening?: GetMapResponse;
 
   /**
+   * What changed on the world's map: no take made on an arena's map.
+   *
    * @generated from field: repeated planet.v1.ReplayedEvent events = 2;
    */
   events: ReplayedEvent[] = [];
@@ -78,6 +452,22 @@ export class GetReplayResponse extends Message<GetReplayResponse> {
    */
   until?: Timestamp;
 
+  /**
+   * Each stretch of the window an arena's map played instead of the world's, whose takes are left out; the world's map
+   * came back as it was.
+   *
+   * @generated from field: repeated planet.v1.ReplayAside asides = 5;
+   */
+  asides: ReplayAside[] = [];
+
+  /**
+   * The eras of the world's map the window covers, oldest first: the one it played at since, then each that started
+   * in the window. An event's tile ids are the board of the era in force at its time.
+   *
+   * @generated from field: repeated planet.v1.BoardEra eras = 6;
+   */
+  eras: BoardEra[] = [];
+
   constructor(data?: PartialMessage<GetReplayResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -90,6 +480,8 @@ export class GetReplayResponse extends Message<GetReplayResponse> {
     { no: 2, name: "events", kind: "message", T: ReplayedEvent, repeated: true },
     { no: 3, name: "since", kind: "message", T: Timestamp },
     { no: 4, name: "until", kind: "message", T: Timestamp },
+    { no: 5, name: "asides", kind: "message", T: ReplayAside, repeated: true },
+    { no: 6, name: "eras", kind: "message", T: BoardEra, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetReplayResponse {
@@ -106,6 +498,51 @@ export class GetReplayResponse extends Message<GetReplayResponse> {
 
   static equals(a: GetReplayResponse | PlainMessage<GetReplayResponse> | undefined, b: GetReplayResponse | PlainMessage<GetReplayResponse> | undefined): boolean {
     return proto3.util.equals(GetReplayResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.ReplayAside
+ */
+export class ReplayAside extends Message<ReplayAside> {
+  /**
+   * @generated from field: google.protobuf.Timestamp opened_at = 1;
+   */
+  openedAt?: Timestamp;
+
+  /**
+   * Unset while the arena still plays.
+   *
+   * @generated from field: google.protobuf.Timestamp closed_at = 2;
+   */
+  closedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<ReplayAside>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.ReplayAside";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "opened_at", kind: "message", T: Timestamp },
+    { no: 2, name: "closed_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReplayAside {
+    return new ReplayAside().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReplayAside {
+    return new ReplayAside().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReplayAside {
+    return new ReplayAside().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ReplayAside | PlainMessage<ReplayAside> | undefined, b: ReplayAside | PlainMessage<ReplayAside> | undefined): boolean {
+    return proto3.util.equals(ReplayAside, a, b);
   }
 }
 
@@ -164,14 +601,18 @@ export class GrantChargesRequest extends Message<GrantChargesRequest> {
   accountId = "";
 
   /**
-   * @generated from field: bool refill = 2;
+   * Refills, up to what a hand holds.
+   *
+   * @generated from field: uint32 refills = 10;
    */
-  refill = false;
+  refills = 0;
 
   /**
-   * @generated from field: bool bomb = 3;
+   * Bombs, up to what a hand holds.
+   *
+   * @generated from field: uint32 bombs = 11;
    */
-  bomb = false;
+  bombs = 0;
 
   /**
    * @generated from field: uint32 enclosures = 4;
@@ -188,6 +629,34 @@ export class GrantChargesRequest extends Message<GrantChargesRequest> {
    */
   shields = 0;
 
+  /**
+   * Viruses, up to what a hand holds.
+   *
+   * @generated from field: uint32 viruses = 12;
+   */
+  viruses = 0;
+
+  /**
+   * Mines, up to what a hand holds.
+   *
+   * @generated from field: uint32 mines = 8;
+   */
+  mines = 0;
+
+  /**
+   * Rallies, up to what a hand holds.
+   *
+   * @generated from field: uint32 rallies = 9;
+   */
+  rallies = 0;
+
+  /**
+   * Traps, up to what a hand holds.
+   *
+   * @generated from field: uint32 traps = 13;
+   */
+  traps = 0;
+
   constructor(data?: PartialMessage<GrantChargesRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -197,11 +666,15 @@ export class GrantChargesRequest extends Message<GrantChargesRequest> {
   static readonly typeName = "planet.v1.GrantChargesRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "refill", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
-    { no: 3, name: "bomb", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 10, name: "refills", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 11, name: "bombs", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 4, name: "enclosures", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 5, name: "spread_clicks", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 6, name: "shields", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 12, name: "viruses", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 8, name: "mines", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 9, name: "rallies", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 13, name: "traps", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GrantChargesRequest {
@@ -271,349 +744,78 @@ export class GrantChargesResponse extends Message<GrantChargesResponse> {
 }
 
 /**
- * @generated from message planet.v1.PaintRandomTilesRequest
+ * @generated from message planet.v1.ReleaseAllegianceRequest
  */
-export class PaintRandomTilesRequest extends Message<PaintRandomTilesRequest> {
+export class ReleaseAllegianceRequest extends Message<ReleaseAllegianceRequest> {
   /**
-   * @generated from field: string flag_country_id = 1;
-   */
-  flagCountryId = "";
-
-  /**
-   * @generated from field: string area_country_id = 2;
-   */
-  areaCountryId = "";
-
-  /**
-   * @generated from field: uint32 count = 3;
-   */
-  count = 0;
-
-  /**
-   * @generated from field: double proximity = 4;
-   */
-  proximity = 0;
-
-  /**
-   * @generated from field: bool dry_run = 5;
-   */
-  dryRun = false;
-
-  constructor(data?: PartialMessage<PaintRandomTilesRequest>) {
-    super();
-    proto3.util.initPartial(data, this);
-  }
-
-  static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.PaintRandomTilesRequest";
-  static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "flag_country_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "area_country_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 3, name: "count", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 4, name: "proximity", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
-    { no: 5, name: "dry_run", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
-  ]);
-
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PaintRandomTilesRequest {
-    return new PaintRandomTilesRequest().fromBinary(bytes, options);
-  }
-
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PaintRandomTilesRequest {
-    return new PaintRandomTilesRequest().fromJson(jsonValue, options);
-  }
-
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PaintRandomTilesRequest {
-    return new PaintRandomTilesRequest().fromJsonString(jsonString, options);
-  }
-
-  static equals(a: PaintRandomTilesRequest | PlainMessage<PaintRandomTilesRequest> | undefined, b: PaintRandomTilesRequest | PlainMessage<PaintRandomTilesRequest> | undefined): boolean {
-    return proto3.util.equals(PaintRandomTilesRequest, a, b);
-  }
-}
-
-/**
- * @generated from message planet.v1.PaintRandomTilesResponse
- */
-export class PaintRandomTilesResponse extends Message<PaintRandomTilesResponse> {
-  /**
-   * @generated from field: uint32 eligible = 1;
-   */
-  eligible = 0;
-
-  /**
-   * @generated from field: uint32 picked = 2;
-   */
-  picked = 0;
-
-  /**
-   * @generated from field: uint32 painted = 3;
-   */
-  painted = 0;
-
-  /**
-   * @generated from field: uint32 outside_area = 4;
-   */
-  outsideArea = 0;
-
-  constructor(data?: PartialMessage<PaintRandomTilesResponse>) {
-    super();
-    proto3.util.initPartial(data, this);
-  }
-
-  static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.PaintRandomTilesResponse";
-  static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "eligible", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 2, name: "picked", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 3, name: "painted", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 4, name: "outside_area", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-  ]);
-
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): PaintRandomTilesResponse {
-    return new PaintRandomTilesResponse().fromBinary(bytes, options);
-  }
-
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): PaintRandomTilesResponse {
-    return new PaintRandomTilesResponse().fromJson(jsonValue, options);
-  }
-
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): PaintRandomTilesResponse {
-    return new PaintRandomTilesResponse().fromJsonString(jsonString, options);
-  }
-
-  static equals(a: PaintRandomTilesResponse | PlainMessage<PaintRandomTilesResponse> | undefined, b: PaintRandomTilesResponse | PlainMessage<PaintRandomTilesResponse> | undefined): boolean {
-    return proto3.util.equals(PaintRandomTilesResponse, a, b);
-  }
-}
-
-/**
- * @generated from message planet.v1.InspectPlayerRequest
- */
-export class InspectPlayerRequest extends Message<InspectPlayerRequest> {
-  /**
-   * @generated from field: string scope = 1;
-   */
-  scope = "";
-
-  /**
-   * @generated from field: string account_id = 2;
+   * @generated from field: string account_id = 1;
    */
   accountId = "";
 
-  constructor(data?: PartialMessage<InspectPlayerRequest>) {
+  constructor(data?: PartialMessage<ReleaseAllegianceRequest>) {
     super();
     proto3.util.initPartial(data, this);
   }
 
   static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.InspectPlayerRequest";
+  static readonly typeName = "planet.v1.ReleaseAllegianceRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): InspectPlayerRequest {
-    return new InspectPlayerRequest().fromBinary(bytes, options);
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReleaseAllegianceRequest {
+    return new ReleaseAllegianceRequest().fromBinary(bytes, options);
   }
 
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): InspectPlayerRequest {
-    return new InspectPlayerRequest().fromJson(jsonValue, options);
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReleaseAllegianceRequest {
+    return new ReleaseAllegianceRequest().fromJson(jsonValue, options);
   }
 
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): InspectPlayerRequest {
-    return new InspectPlayerRequest().fromJsonString(jsonString, options);
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReleaseAllegianceRequest {
+    return new ReleaseAllegianceRequest().fromJsonString(jsonString, options);
   }
 
-  static equals(a: InspectPlayerRequest | PlainMessage<InspectPlayerRequest> | undefined, b: InspectPlayerRequest | PlainMessage<InspectPlayerRequest> | undefined): boolean {
-    return proto3.util.equals(InspectPlayerRequest, a, b);
+  static equals(a: ReleaseAllegianceRequest | PlainMessage<ReleaseAllegianceRequest> | undefined, b: ReleaseAllegianceRequest | PlainMessage<ReleaseAllegianceRequest> | undefined): boolean {
+    return proto3.util.equals(ReleaseAllegianceRequest, a, b);
   }
 }
 
 /**
- * @generated from message planet.v1.InspectPlayerResponse
+ * @generated from message planet.v1.ReleaseAllegianceResponse
  */
-export class InspectPlayerResponse extends Message<InspectPlayerResponse> {
+export class ReleaseAllegianceResponse extends Message<ReleaseAllegianceResponse> {
   /**
-   * @generated from field: string scope = 1;
+   * The rules in force lock every flag: the change waits for them to end.
+   *
+   * @generated from field: bool locked = 1;
    */
-  scope = "";
+  locked = false;
 
-  /**
-   * @generated from field: string account_id = 17;
-   */
-  accountId = "";
-
-  /**
-   * @generated from field: optional bool tracked = 2;
-   */
-  tracked?: boolean;
-
-  /**
-   * @generated from field: optional bool banned = 3;
-   */
-  banned?: boolean;
-
-  /**
-   * @generated from field: google.protobuf.Timestamp banned_until = 4;
-   */
-  bannedUntil?: Timestamp;
-
-  /**
-   * @generated from field: uint32 offence = 5;
-   */
-  offence = 0;
-
-  /**
-   * @generated from field: uint32 flags = 6;
-   */
-  flags = 0;
-
-  /**
-   * @generated from field: repeated planet.v1.WatchdogReading readings = 7;
-   */
-  readings: WatchdogReading[] = [];
-
-  /**
-   * @generated from field: uint32 suspects = 8;
-   */
-  suspects = 0;
-
-  /**
-   * @generated from field: uint32 min_suspects = 9;
-   */
-  minSuspects = 0;
-
-  /**
-   * @generated from field: optional bool guilty = 10;
-   */
-  guilty?: boolean;
-
-  /**
-   * @generated from field: uint32 clicks = 11;
-   */
-  clicks = 0;
-
-  /**
-   * @generated from field: google.protobuf.Duration active_for = 12;
-   */
-  activeFor?: Duration;
-
-  /**
-   * @generated from field: google.protobuf.Duration longest_gap = 13;
-   */
-  longestGap?: Duration;
-
-  /**
-   * @generated from field: google.protobuf.Timestamp last_click_at = 14;
-   */
-  lastClickAt?: Timestamp;
-
-  /**
-   * @generated from field: string top_country = 15;
-   */
-  topCountry = "";
-
-  /**
-   * @generated from field: uint32 top_country_clicks = 16;
-   */
-  topCountryClicks = 0;
-
-  constructor(data?: PartialMessage<InspectPlayerResponse>) {
+  constructor(data?: PartialMessage<ReleaseAllegianceResponse>) {
     super();
     proto3.util.initPartial(data, this);
   }
 
   static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.InspectPlayerResponse";
+  static readonly typeName = "planet.v1.ReleaseAllegianceResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 17, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "tracked", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
-    { no: 3, name: "banned", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
-    { no: 4, name: "banned_until", kind: "message", T: Timestamp },
-    { no: 5, name: "offence", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 6, name: "flags", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 7, name: "readings", kind: "message", T: WatchdogReading, repeated: true },
-    { no: 8, name: "suspects", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 9, name: "min_suspects", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 10, name: "guilty", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
-    { no: 11, name: "clicks", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 12, name: "active_for", kind: "message", T: Duration },
-    { no: 13, name: "longest_gap", kind: "message", T: Duration },
-    { no: 14, name: "last_click_at", kind: "message", T: Timestamp },
-    { no: 15, name: "top_country", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 16, name: "top_country_clicks", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 1, name: "locked", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): InspectPlayerResponse {
-    return new InspectPlayerResponse().fromBinary(bytes, options);
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReleaseAllegianceResponse {
+    return new ReleaseAllegianceResponse().fromBinary(bytes, options);
   }
 
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): InspectPlayerResponse {
-    return new InspectPlayerResponse().fromJson(jsonValue, options);
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReleaseAllegianceResponse {
+    return new ReleaseAllegianceResponse().fromJson(jsonValue, options);
   }
 
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): InspectPlayerResponse {
-    return new InspectPlayerResponse().fromJsonString(jsonString, options);
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReleaseAllegianceResponse {
+    return new ReleaseAllegianceResponse().fromJsonString(jsonString, options);
   }
 
-  static equals(a: InspectPlayerResponse | PlainMessage<InspectPlayerResponse> | undefined, b: InspectPlayerResponse | PlainMessage<InspectPlayerResponse> | undefined): boolean {
-    return proto3.util.equals(InspectPlayerResponse, a, b);
-  }
-}
-
-/**
- * @generated from message planet.v1.WatchdogReading
- */
-export class WatchdogReading extends Message<WatchdogReading> {
-  /**
-   * @generated from field: string watchdog = 1;
-   */
-  watchdog = "";
-
-  /**
-   * @generated from field: string level = 2;
-   */
-  level = "";
-
-  /**
-   * @generated from field: string evidence = 3;
-   */
-  evidence = "";
-
-  /**
-   * @generated from field: google.protobuf.Timestamp at = 4;
-   */
-  at?: Timestamp;
-
-  constructor(data?: PartialMessage<WatchdogReading>) {
-    super();
-    proto3.util.initPartial(data, this);
-  }
-
-  static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.WatchdogReading";
-  static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "watchdog", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "level", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 3, name: "evidence", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 4, name: "at", kind: "message", T: Timestamp },
-  ]);
-
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): WatchdogReading {
-    return new WatchdogReading().fromBinary(bytes, options);
-  }
-
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): WatchdogReading {
-    return new WatchdogReading().fromJson(jsonValue, options);
-  }
-
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): WatchdogReading {
-    return new WatchdogReading().fromJsonString(jsonString, options);
-  }
-
-  static equals(a: WatchdogReading | PlainMessage<WatchdogReading> | undefined, b: WatchdogReading | PlainMessage<WatchdogReading> | undefined): boolean {
-    return proto3.util.equals(WatchdogReading, a, b);
+  static equals(a: ReleaseAllegianceResponse | PlainMessage<ReleaseAllegianceResponse> | undefined, b: ReleaseAllegianceResponse | PlainMessage<ReleaseAllegianceResponse> | undefined): boolean {
+    return proto3.util.equals(ReleaseAllegianceResponse, a, b);
   }
 }
 
@@ -622,16 +824,22 @@ export class WatchdogReading extends Message<WatchdogReading> {
  */
 export class FindPlayersRequest extends Message<FindPlayersRequest> {
   /**
+   * A country id: ISO 3166-1 alpha-2 in lower case, "fr".
+   *
    * @generated from field: string flag_country_id = 1;
    */
   flagCountryId = "";
 
   /**
+   * Empty is the whole map.
+   *
    * @generated from field: string area_country_id = 2;
    */
   areaCountryId = "";
 
   /**
+   * Unset is every player.
+   *
    * @generated from field: uint32 limit = 3;
    */
   limit = 0;
@@ -714,6 +922,8 @@ export class FindPlayersResponse extends Message<FindPlayersResponse> {
  */
 export class TopPlayersRequest extends Message<TopPlayersRequest> {
   /**
+   * Unset is every player.
+   *
    * @generated from field: uint32 limit = 1;
    */
   limit = 0;
@@ -829,11 +1039,6 @@ export class Player extends Message<Player> {
   bannedUntil?: Timestamp;
 
   /**
-   * @generated from field: uint32 offence = 7;
-   */
-  offence = 0;
-
-  /**
    * @generated from field: google.protobuf.Duration active_for = 8;
    */
   activeFor?: Duration;
@@ -853,6 +1058,11 @@ export class Player extends Message<Player> {
    */
   takesPerMinute = 0;
 
+  /**
+   * @generated from field: string flag_country_id = 13;
+   */
+  flagCountryId = "";
+
   constructor(data?: PartialMessage<Player>) {
     super();
     proto3.util.initPartial(data, this);
@@ -868,11 +1078,11 @@ export class Player extends Message<Player> {
     { no: 4, name: "last_at", kind: "message", T: Timestamp },
     { no: 5, name: "banned", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
     { no: 6, name: "banned_until", kind: "message", T: Timestamp },
-    { no: 7, name: "offence", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 8, name: "active_for", kind: "message", T: Duration },
     { no: 9, name: "tiles_per_minute", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
     { no: 10, name: "takes", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 11, name: "takes_per_minute", kind: "scalar", T: 1 /* ScalarType.DOUBLE */ },
+    { no: 13, name: "flag_country_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Player {
@@ -893,230 +1103,26 @@ export class Player extends Message<Player> {
 }
 
 /**
- * @generated from message planet.v1.BanPlayerRequest
- */
-export class BanPlayerRequest extends Message<BanPlayerRequest> {
-  /**
-   * @generated from field: string scope = 1;
-   */
-  scope = "";
-
-  /**
-   * @generated from field: string account_id = 3;
-   */
-  accountId = "";
-
-  /**
-   * @generated from field: google.protobuf.Duration duration = 2;
-   */
-  duration?: Duration;
-
-  constructor(data?: PartialMessage<BanPlayerRequest>) {
-    super();
-    proto3.util.initPartial(data, this);
-  }
-
-  static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.BanPlayerRequest";
-  static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 3, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "duration", kind: "message", T: Duration },
-  ]);
-
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BanPlayerRequest {
-    return new BanPlayerRequest().fromBinary(bytes, options);
-  }
-
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BanPlayerRequest {
-    return new BanPlayerRequest().fromJson(jsonValue, options);
-  }
-
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BanPlayerRequest {
-    return new BanPlayerRequest().fromJsonString(jsonString, options);
-  }
-
-  static equals(a: BanPlayerRequest | PlainMessage<BanPlayerRequest> | undefined, b: BanPlayerRequest | PlainMessage<BanPlayerRequest> | undefined): boolean {
-    return proto3.util.equals(BanPlayerRequest, a, b);
-  }
-}
-
-/**
- * @generated from message planet.v1.BanPlayerResponse
- */
-export class BanPlayerResponse extends Message<BanPlayerResponse> {
-  /**
-   * @generated from field: string scope = 1;
-   */
-  scope = "";
-
-  /**
-   * @generated from field: string account_id = 5;
-   */
-  accountId = "";
-
-  /**
-   * @generated from field: uint32 offence = 2;
-   */
-  offence = 0;
-
-  /**
-   * @generated from field: google.protobuf.Timestamp banned_until = 3;
-   */
-  bannedUntil?: Timestamp;
-
-  /**
-   * @generated from field: bool enforced = 4;
-   */
-  enforced = false;
-
-  constructor(data?: PartialMessage<BanPlayerResponse>) {
-    super();
-    proto3.util.initPartial(data, this);
-  }
-
-  static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.BanPlayerResponse";
-  static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 5, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "offence", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 3, name: "banned_until", kind: "message", T: Timestamp },
-    { no: 4, name: "enforced", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
-  ]);
-
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BanPlayerResponse {
-    return new BanPlayerResponse().fromBinary(bytes, options);
-  }
-
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BanPlayerResponse {
-    return new BanPlayerResponse().fromJson(jsonValue, options);
-  }
-
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BanPlayerResponse {
-    return new BanPlayerResponse().fromJsonString(jsonString, options);
-  }
-
-  static equals(a: BanPlayerResponse | PlainMessage<BanPlayerResponse> | undefined, b: BanPlayerResponse | PlainMessage<BanPlayerResponse> | undefined): boolean {
-    return proto3.util.equals(BanPlayerResponse, a, b);
-  }
-}
-
-/**
- * @generated from message planet.v1.UnbanPlayerRequest
- */
-export class UnbanPlayerRequest extends Message<UnbanPlayerRequest> {
-  /**
-   * @generated from field: string scope = 1;
-   */
-  scope = "";
-
-  /**
-   * @generated from field: string account_id = 2;
-   */
-  accountId = "";
-
-  constructor(data?: PartialMessage<UnbanPlayerRequest>) {
-    super();
-    proto3.util.initPartial(data, this);
-  }
-
-  static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.UnbanPlayerRequest";
-  static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-  ]);
-
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnbanPlayerRequest {
-    return new UnbanPlayerRequest().fromBinary(bytes, options);
-  }
-
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnbanPlayerRequest {
-    return new UnbanPlayerRequest().fromJson(jsonValue, options);
-  }
-
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnbanPlayerRequest {
-    return new UnbanPlayerRequest().fromJsonString(jsonString, options);
-  }
-
-  static equals(a: UnbanPlayerRequest | PlainMessage<UnbanPlayerRequest> | undefined, b: UnbanPlayerRequest | PlainMessage<UnbanPlayerRequest> | undefined): boolean {
-    return proto3.util.equals(UnbanPlayerRequest, a, b);
-  }
-}
-
-/**
- * The ban that was lifted. Its offence no longer counts.
- *
- * @generated from message planet.v1.UnbanPlayerResponse
- */
-export class UnbanPlayerResponse extends Message<UnbanPlayerResponse> {
-  /**
-   * @generated from field: string scope = 1;
-   */
-  scope = "";
-
-  /**
-   * @generated from field: string account_id = 2;
-   */
-  accountId = "";
-
-  /**
-   * @generated from field: uint32 offence = 3;
-   */
-  offence = 0;
-
-  /**
-   * @generated from field: google.protobuf.Timestamp banned_until = 4;
-   */
-  bannedUntil?: Timestamp;
-
-  constructor(data?: PartialMessage<UnbanPlayerResponse>) {
-    super();
-    proto3.util.initPartial(data, this);
-  }
-
-  static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.UnbanPlayerResponse";
-  static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 3, name: "offence", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 4, name: "banned_until", kind: "message", T: Timestamp },
-  ]);
-
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnbanPlayerResponse {
-    return new UnbanPlayerResponse().fromBinary(bytes, options);
-  }
-
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnbanPlayerResponse {
-    return new UnbanPlayerResponse().fromJson(jsonValue, options);
-  }
-
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnbanPlayerResponse {
-    return new UnbanPlayerResponse().fromJsonString(jsonString, options);
-  }
-
-  static equals(a: UnbanPlayerResponse | PlainMessage<UnbanPlayerResponse> | undefined, b: UnbanPlayerResponse | PlainMessage<UnbanPlayerResponse> | undefined): boolean {
-    return proto3.util.equals(UnbanPlayerResponse, a, b);
-  }
-}
-
-/**
  * @generated from message planet.v1.RevertPlayerRequest
  */
 export class RevertPlayerRequest extends Message<RevertPlayerRequest> {
   /**
+   * An address, read as its scope. Never with account_id.
+   *
    * @generated from field: string scope = 1;
    */
   scope = "";
 
   /**
+   * Never with scope.
+   *
    * @generated from field: string account_id = 3;
    */
   accountId = "";
 
   /**
+   * Counts what would go back, and changes nothing.
+   *
    * @generated from field: bool dry_run = 2;
    */
   dryRun = false;
@@ -1156,29 +1162,11 @@ export class RevertPlayerRequest extends Message<RevertPlayerRequest> {
  */
 export class RevertPlayerResponse extends Message<RevertPlayerResponse> {
   /**
-   * @generated from field: string scope = 1;
+   * The revert GetReverts lists.
+   *
+   * @generated from field: string revert_id = 7;
    */
-  scope = "";
-
-  /**
-   * @generated from field: string account_id = 5;
-   */
-  accountId = "";
-
-  /**
-   * @generated from field: uint32 touched = 2;
-   */
-  touched = 0;
-
-  /**
-   * @generated from field: uint32 held = 3;
-   */
-  held = 0;
-
-  /**
-   * @generated from field: uint32 restored = 4;
-   */
-  restored = 0;
+  revertId = "";
 
   constructor(data?: PartialMessage<RevertPlayerResponse>) {
     super();
@@ -1188,11 +1176,7 @@ export class RevertPlayerResponse extends Message<RevertPlayerResponse> {
   static readonly runtime: typeof proto3 = proto3;
   static readonly typeName = "planet.v1.RevertPlayerResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 5, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "touched", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 3, name: "held", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 4, name: "restored", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 7, name: "revert_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RevertPlayerResponse {
@@ -1213,112 +1197,402 @@ export class RevertPlayerResponse extends Message<RevertPlayerResponse> {
 }
 
 /**
- * @generated from message planet.v1.ReassignCountryRequest
+ * @generated from message planet.v1.GetRevertsRequest
  */
-export class ReassignCountryRequest extends Message<ReassignCountryRequest> {
+export class GetRevertsRequest extends Message<GetRevertsRequest> {
   /**
-   * @generated from field: string from_country_id = 1;
+   * An address, read as its scope. Never with account_id.
+   *
+   * @generated from field: string scope = 1;
    */
-  fromCountryId = "";
+  scope = "";
 
   /**
-   * @generated from field: string to_country_id = 2;
+   * Never with scope.
+   *
+   * @generated from field: string account_id = 2;
    */
-  toCountryId = "";
+  accountId = "";
 
-  /**
-   * @generated from field: bool dry_run = 3;
-   */
-  dryRun = false;
-
-  constructor(data?: PartialMessage<ReassignCountryRequest>) {
+  constructor(data?: PartialMessage<GetRevertsRequest>) {
     super();
     proto3.util.initPartial(data, this);
   }
 
   static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.ReassignCountryRequest";
+  static readonly typeName = "planet.v1.GetRevertsRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "from_country_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 2, name: "to_country_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 3, name: "dry_run", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 1, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReassignCountryRequest {
-    return new ReassignCountryRequest().fromBinary(bytes, options);
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRevertsRequest {
+    return new GetRevertsRequest().fromBinary(bytes, options);
   }
 
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReassignCountryRequest {
-    return new ReassignCountryRequest().fromJson(jsonValue, options);
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRevertsRequest {
+    return new GetRevertsRequest().fromJson(jsonValue, options);
   }
 
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReassignCountryRequest {
-    return new ReassignCountryRequest().fromJsonString(jsonString, options);
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRevertsRequest {
+    return new GetRevertsRequest().fromJsonString(jsonString, options);
   }
 
-  static equals(a: ReassignCountryRequest | PlainMessage<ReassignCountryRequest> | undefined, b: ReassignCountryRequest | PlainMessage<ReassignCountryRequest> | undefined): boolean {
-    return proto3.util.equals(ReassignCountryRequest, a, b);
+  static equals(a: GetRevertsRequest | PlainMessage<GetRevertsRequest> | undefined, b: GetRevertsRequest | PlainMessage<GetRevertsRequest> | undefined): boolean {
+    return proto3.util.equals(GetRevertsRequest, a, b);
   }
 }
 
 /**
- * @generated from message planet.v1.ReassignCountryResponse
+ * @generated from message planet.v1.GetRevertsResponse
  */
-export class ReassignCountryResponse extends Message<ReassignCountryResponse> {
+export class GetRevertsResponse extends Message<GetRevertsResponse> {
   /**
-   * @generated from field: uint32 from_before = 1;
+   * Newest first.
+   *
+   * @generated from field: repeated planet.v1.Revert reverts = 1;
    */
-  fromBefore = 0;
+  reverts: Revert[] = [];
 
-  /**
-   * @generated from field: uint32 to_before = 2;
-   */
-  toBefore = 0;
-
-  /**
-   * @generated from field: uint32 moved = 3;
-   */
-  moved = 0;
-
-  /**
-   * @generated from field: uint32 from_after = 4;
-   */
-  fromAfter = 0;
-
-  /**
-   * @generated from field: uint32 to_after = 5;
-   */
-  toAfter = 0;
-
-  constructor(data?: PartialMessage<ReassignCountryResponse>) {
+  constructor(data?: PartialMessage<GetRevertsResponse>) {
     super();
     proto3.util.initPartial(data, this);
   }
 
   static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "planet.v1.ReassignCountryResponse";
+  static readonly typeName = "planet.v1.GetRevertsResponse";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "from_before", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 2, name: "to_before", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 3, name: "moved", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 4, name: "from_after", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 5, name: "to_after", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 1, name: "reverts", kind: "message", T: Revert, repeated: true },
   ]);
 
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReassignCountryResponse {
-    return new ReassignCountryResponse().fromBinary(bytes, options);
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRevertsResponse {
+    return new GetRevertsResponse().fromBinary(bytes, options);
   }
 
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ReassignCountryResponse {
-    return new ReassignCountryResponse().fromJson(jsonValue, options);
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRevertsResponse {
+    return new GetRevertsResponse().fromJson(jsonValue, options);
   }
 
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ReassignCountryResponse {
-    return new ReassignCountryResponse().fromJsonString(jsonString, options);
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRevertsResponse {
+    return new GetRevertsResponse().fromJsonString(jsonString, options);
   }
 
-  static equals(a: ReassignCountryResponse | PlainMessage<ReassignCountryResponse> | undefined, b: ReassignCountryResponse | PlainMessage<ReassignCountryResponse> | undefined): boolean {
-    return proto3.util.equals(ReassignCountryResponse, a, b);
+  static equals(a: GetRevertsResponse | PlainMessage<GetRevertsResponse> | undefined, b: GetRevertsResponse | PlainMessage<GetRevertsResponse> | undefined): boolean {
+    return proto3.util.equals(GetRevertsResponse, a, b);
+  }
+}
+
+/**
+ * A revert an operator asked.
+ *
+ * @generated from message planet.v1.Revert
+ */
+export class Revert extends Message<Revert> {
+  /**
+   * @generated from field: string revert_id = 1;
+   */
+  revertId = "";
+
+  /**
+   * The player reverted: its scope, or its account.
+   *
+   * @generated from field: string scope = 2;
+   */
+  scope = "";
+
+  /**
+   * @generated from field: string account_id = 3;
+   */
+  accountId = "";
+
+  /**
+   * It counts, and changes nothing.
+   *
+   * @generated from field: bool dry_run = 4;
+   */
+  dryRun = false;
+
+  /**
+   * @generated from field: planet.v1.RevertState state = 5;
+   */
+  state = RevertState.UNSPECIFIED;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp asked_at = 6;
+   */
+  askedAt?: Timestamp;
+
+  /**
+   * When it took its state: asked, began to run, or ended.
+   *
+   * @generated from field: google.protobuf.Timestamp changed_at = 7;
+   */
+  changedAt?: Timestamp;
+
+  /**
+   * The operator's account. Empty for a call on the console listener, which has no gate.
+   *
+   * @generated from field: string operator_account_id = 8;
+   */
+  operatorAccountId = "";
+
+  /**
+   * The app the operator connected that asked it, as it registered: "Claude". Empty for the operator's own page.
+   *
+   * @generated from field: string client = 9;
+   */
+  client = "";
+
+  /**
+   * Zero until it ends. touched counts the tiles of the map in play the caller's takes changed, held those that still
+   * show them, restored those given back, shields the shields held gives back with them. A failed revert counts
+   * what it gave back before it failed.
+   *
+   * @generated from field: uint32 touched = 10;
+   */
+  touched = 0;
+
+  /**
+   * @generated from field: uint32 held = 11;
+   */
+  held = 0;
+
+  /**
+   * @generated from field: uint32 restored = 12;
+   */
+  restored = 0;
+
+  /**
+   * @generated from field: uint32 shields = 13;
+   */
+  shields = 0;
+
+  constructor(data?: PartialMessage<Revert>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.Revert";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "revert_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "scope", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "dry_run", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "state", kind: "enum", T: proto3.getEnumType(RevertState) },
+    { no: 6, name: "asked_at", kind: "message", T: Timestamp },
+    { no: 7, name: "changed_at", kind: "message", T: Timestamp },
+    { no: 8, name: "operator_account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 9, name: "client", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 10, name: "touched", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 11, name: "held", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 12, name: "restored", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 13, name: "shields", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Revert {
+    return new Revert().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): Revert {
+    return new Revert().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): Revert {
+    return new Revert().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: Revert | PlainMessage<Revert> | undefined, b: Revert | PlainMessage<Revert> | undefined): boolean {
+    return proto3.util.equals(Revert, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.GetRulesRequest
+ */
+export class GetRulesRequest extends Message<GetRulesRequest> {
+  constructor(data?: PartialMessage<GetRulesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.GetRulesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRulesRequest {
+    return new GetRulesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRulesRequest {
+    return new GetRulesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRulesRequest {
+    return new GetRulesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetRulesRequest | PlainMessage<GetRulesRequest> | undefined, b: GetRulesRequest | PlainMessage<GetRulesRequest> | undefined): boolean {
+    return proto3.util.equals(GetRulesRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.GetRulesResponse
+ */
+export class GetRulesResponse extends Message<GetRulesResponse> {
+  /**
+   * Every set postgres keeps, "default" first, as kept: one that cannot play too, so it can be mended.
+   *
+   * @generated from field: repeated planet.v1.RuleSet sets = 1;
+   */
+  sets: RuleSet[] = [];
+
+  /**
+   * The set the game plays now.
+   *
+   * @generated from field: string playing = 2;
+   */
+  playing = "";
+
+  constructor(data?: PartialMessage<GetRulesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.GetRulesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "sets", kind: "message", T: RuleSet, repeated: true },
+    { no: 2, name: "playing", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRulesResponse {
+    return new GetRulesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRulesResponse {
+    return new GetRulesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRulesResponse {
+    return new GetRulesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetRulesResponse | PlainMessage<GetRulesResponse> | undefined, b: GetRulesResponse | PlainMessage<GetRulesResponse> | undefined): boolean {
+    return proto3.util.equals(GetRulesResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.RuleSet
+ */
+export class RuleSet extends Message<RuleSet> {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name = "";
+
+  /**
+   * @generated from field: planet.v1.Rules rules = 2;
+   */
+  rules?: Rules;
+
+  constructor(data?: PartialMessage<RuleSet>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.RuleSet";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "rules", kind: "message", T: Rules },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RuleSet {
+    return new RuleSet().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RuleSet {
+    return new RuleSet().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RuleSet {
+    return new RuleSet().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RuleSet | PlainMessage<RuleSet> | undefined, b: RuleSet | PlainMessage<RuleSet> | undefined): boolean {
+    return proto3.util.equals(RuleSet, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.SaveRuleSetRequest
+ */
+export class SaveRuleSetRequest extends Message<SaveRuleSetRequest> {
+  /**
+   * @generated from field: planet.v1.RuleSet set = 1;
+   */
+  set?: RuleSet;
+
+  constructor(data?: PartialMessage<SaveRuleSetRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.SaveRuleSetRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "set", kind: "message", T: RuleSet },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SaveRuleSetRequest {
+    return new SaveRuleSetRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SaveRuleSetRequest {
+    return new SaveRuleSetRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SaveRuleSetRequest {
+    return new SaveRuleSetRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SaveRuleSetRequest | PlainMessage<SaveRuleSetRequest> | undefined, b: SaveRuleSetRequest | PlainMessage<SaveRuleSetRequest> | undefined): boolean {
+    return proto3.util.equals(SaveRuleSetRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message planet.v1.SaveRuleSetResponse
+ */
+export class SaveRuleSetResponse extends Message<SaveRuleSetResponse> {
+  constructor(data?: PartialMessage<SaveRuleSetResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "planet.v1.SaveRuleSetResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SaveRuleSetResponse {
+    return new SaveRuleSetResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SaveRuleSetResponse {
+    return new SaveRuleSetResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SaveRuleSetResponse {
+    return new SaveRuleSetResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SaveRuleSetResponse | PlainMessage<SaveRuleSetResponse> | undefined, b: SaveRuleSetResponse | PlainMessage<SaveRuleSetResponse> | undefined): boolean {
+    return proto3.util.equals(SaveRuleSetResponse, a, b);
   }
 }
 

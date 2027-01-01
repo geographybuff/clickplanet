@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest"
 import {act, cleanup, fireEvent, render, screen} from "@testing-library/react"
-import {useState} from "react"
 
 import {BonusLostError, QuizMaster} from "../../backends/backend.ts"
 import {PlaySound} from "../sound/soundPlayer.ts"
+import {BonusReward, CHARGE_KINDS} from "../../domain/bonus.ts"
+import {useBonus} from "../bonus/bonusStore.ts"
+import {BASIC_BONUSES} from "../../testdata/bonusRules.ts"
 import {QuizOffer, QuizOutcome, QuizQuestion} from "../../domain/quiz.ts"
-import Quiz from "./Quiz.tsx"
-import {RESULT_MS, useQuiz} from "./useQuiz.ts"
+import Quiz, {QUIZ_BOTTOM} from "./Quiz.tsx"
+import {RESULT_MS, REWARD_WAIT_MS, useQuiz} from "./quizStore.ts"
+import {useQuizMaster} from "./useQuizMaster.ts"
 
 const BANNER_MS = 20_000
 const ANSWER_MS = 5_000
@@ -21,6 +24,7 @@ const QUESTION: QuizQuestion = {
 
 class FakeMaster implements QuizMaster {
     private listeners: ((offer: QuizOffer) => void)[] = []
+    private rewardListeners: ((reward: BonusReward) => void)[] = []
 
     public opened: string[] = []
     public answered: {token: string, choice: number, countryId: string}[] = []
@@ -28,7 +32,7 @@ class FakeMaster implements QuizMaster {
     public open: (token: string) => Promise<QuizQuestion> = () =>
         Promise.resolve({...QUESTION, deadline: performance.now() + ANSWER_MS})
 
-    public outcome: QuizOutcome = {correct: true, correctChoice: 1, reward: {kind: "refill"}}
+    public outcome: QuizOutcome = {correct: true, correctChoice: 1}
 
     listenForQuizzes(onOffered: (offer: QuizOffer) => void): () => void {
         this.listeners.push(onOffered)
@@ -47,6 +51,17 @@ class FakeMaster implements QuizMaster {
         return Promise.resolve(this.outcome)
     }
 
+    listenForRewards(onRewarded: (reward: BonusReward) => void): () => void {
+        this.rewardListeners.push(onRewarded)
+        return () => {
+            this.rewardListeners = this.rewardListeners.filter((listener) => listener !== onRewarded)
+        }
+    }
+
+    reward(reward: BonusReward) {
+        this.rewardListeners.forEach((listener) => listener(reward))
+    }
+
     offer(token = "t1") {
         const offer: QuizOffer = {token, expiresAt: performance.now() + BANNER_MS}
         this.listeners.forEach((listener) => listener(offer))
@@ -57,13 +72,15 @@ class FakeMaster implements QuizMaster {
     }
 }
 
-function Harness({master, country = "bg", playSound}: {
+const silent: PlaySound = () => {}
+
+function Harness({master, country = "bg", playSound = silent}: {
     master: QuizMaster,
     country?: string,
     playSound?: PlaySound,
 }) {
-    const quiz = useQuiz(master, country, playSound)
-    return <Quiz state={quiz.state} onOpen={quiz.open} onAnswer={quiz.answer}/>
+    useQuizMaster(master, country, playSound)
+    return <Quiz/>
 }
 
 async function settle() {
@@ -83,6 +100,8 @@ describe("Quiz", () => {
 
     afterEach(() => {
         cleanup()
+        useQuiz.setState({state: {phase: "idle"}, link: undefined})
+        useBonus.setState(useBonus.getInitialState(), true)
         vi.useRealTimers()
     })
 
@@ -150,9 +169,22 @@ describe("Quiz", () => {
         expect(master.answered).toEqual([{token: "t1", choice: 1, countryId: "bg"}])
     })
 
-    it("says what a right answer won", async () => {
-        render(<Harness master={master}/>)
+    it("updates the prize reel as soon as the battle turns off bonus kinds", () => {
+        const {container} = render(<Harness master={master}/>)
         act(() => master.offer())
+        expect(container.querySelector(".quiz-kind--rally")).toBeTruthy()
+        act(() => useBonus.getState().setRules(BASIC_BONUSES))
+        expect(container.querySelectorAll(".quiz-prize-face img")).toHaveLength(3)
+        for (const kind of ["bomb", "spreadClicks", "encloseClicks"]) expect(container.querySelector(`.quiz-kind--${kind}`)).toBeTruthy()
+    })
+
+    it("says what a right answer won once planet tells the grant", async () => {
+        const {container} = render(<Harness master={master}/>)
+        act(() => master.offer())
+        const reel = container.querySelectorAll(".quiz-prize-face img")
+        expect(reel).toHaveLength(CHARGE_KINDS.length)
+        const refill = container.querySelector(".quiz-kind--refill img")!.getAttribute("src")
+        expect(refill).toContain("refill.svg")
         fireEvent.click(screen.getByRole("button"))
         await settle()
 
@@ -160,7 +192,82 @@ describe("Quiz", () => {
         await settle()
 
         expect(screen.getByText("Correct!")).toBeTruthy()
+        expect(screen.queryByText("Refill")).toBeNull()
+
+        act(() => master.reward({kind: "refill", refills: 1}))
+
         expect(screen.getByText("Refill")).toBeTruthy()
+        expect(container.querySelector(".quiz-prize--won img")!.getAttribute("src")).toBe(refill)
+    })
+
+    it("takes a grant that comes before the answer is back as the right answer's", async () => {
+        let answered: (outcome: QuizOutcome) => void = () => {}
+        master.answerQuiz = () => new Promise((resolve) => { answered = resolve })
+        render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        fireEvent.click(screen.getByRole("button", {name: "Tallinn"}))
+        act(() => master.reward({kind: "refill", refills: 1}))
+        await act(async () => answered({correct: true, correctChoice: 1}))
+
+        expect(screen.getByText("Refill")).toBeTruthy()
+    })
+
+    it("names the kind a right answer won when its slot was full and kept none", async () => {
+        render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        fireEvent.click(screen.getByRole("button", {name: "Tallinn"}))
+        await settle()
+        act(() => master.reward({kind: "shields", shields: 0}))
+
+        expect(screen.getByText("Shield")).toBeTruthy()
+    })
+
+    it("says only that the answer was right when no grant comes", async () => {
+        const {container} = render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        fireEvent.click(screen.getByRole("button", {name: "Tallinn"}))
+        await settle()
+        act(() => vi.advanceTimersByTime(REWARD_WAIT_MS))
+
+        expect(screen.getByText("Correct!")).toBeTruthy()
+        expect(container.querySelector(".quiz-reward, .quiz-reward-detail")).toBeNull()
+    })
+
+    it("still goes away by itself once the reward came", async () => {
+        render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        fireEvent.click(screen.getByRole("button", {name: "Tallinn"}))
+        await settle()
+        act(() => master.reward({kind: "refill", refills: 1}))
+        act(() => vi.advanceTimersByTime(RESULT_MS))
+
+        expect(screen.queryByText("Correct!")).toBeNull()
+    })
+
+    it("takes no grant for a wrong answer", async () => {
+        master.outcome = {correct: false, correctChoice: 1}
+        render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        fireEvent.click(screen.getByRole("button", {name: "Riga"}))
+        await settle()
+        act(() => master.reward({kind: "refill", refills: 1}))
+
+        expect(screen.queryByText("Refill")).toBeNull()
     })
 
     it("says which one was right when it was not the one pressed", async () => {
@@ -189,7 +296,7 @@ describe("Quiz", () => {
         fireEvent.click(screen.getByRole("button", {name: "Riga"}))
         await settle()
 
-        expect(screen.queryAllByRole("button")).toEqual([])
+        expect(screen.getAllByRole("button")).toEqual([screen.getByRole("button", {name: "Close"})])
         expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
             "Riga, your pick",
             "Tallinn, the answer",
@@ -226,6 +333,88 @@ describe("Quiz", () => {
         expect(master.answered).toEqual([{token: "t1", choice: 3, countryId: "bg"}])
         expect(screen.getByText("Out of time")).toBeTruthy()
         expect(screen.getByText("Tallinn")).toBeTruthy()
+    })
+
+    it("ends the question as soon as another window takes the focus, and says the quiz was left", async () => {
+        master.outcome = {correct: false, correctChoice: 1}
+
+        render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        act(() => void window.dispatchEvent(new FocusEvent("blur")))
+        await settle()
+
+        expect(master.answered).toEqual([{token: "t1", choice: 3, countryId: "bg"}])
+        expect(screen.getByText("You left the quiz")).toBeTruthy()
+        expect(screen.getByText("Tallinn")).toBeTruthy()
+    })
+
+    it("ends the question when the tab is hidden", async () => {
+        render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+        act(() => void document.dispatchEvent(new Event("visibilitychange")))
+        visibility.mockRestore()
+        await settle()
+
+        expect(master.answered).toEqual([{token: "t1", choice: 3, countryId: "bg"}])
+    })
+
+    it("does not end the question when the focus moves inside the page", async () => {
+        render(<><Harness master={master}/><input aria-label="chat"/></>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        const field = screen.getByRole("textbox", {name: "chat"})
+        act(() => field.focus())
+        act(() => field.blur())
+        await settle()
+
+        expect(master.answered).toEqual([])
+        expect(screen.getByText(QUESTION.text)).toBeTruthy()
+    })
+
+    it("does not take back an answer given before the focus left", async () => {
+        render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        fireEvent.click(screen.getByRole("button", {name: "Tallinn"}))
+        act(() => void window.dispatchEvent(new FocusEvent("blur")))
+        await settle()
+
+        expect(master.answered).toEqual([{token: "t1", choice: 1, countryId: "bg"}])
+        expect(screen.getByText("Correct!")).toBeTruthy()
+    })
+
+    it("keeps the result of a quiz left until the player is back to read it", async () => {
+        master.outcome = {correct: false, correctChoice: 1}
+        const focused = vi.spyOn(document, "hasFocus").mockReturnValue(false)
+
+        render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        act(() => void window.dispatchEvent(new FocusEvent("blur")))
+        await settle()
+        act(() => void vi.advanceTimersByTime(RESULT_MS * 3))
+
+        expect(screen.getByText("You left the quiz")).toBeTruthy()
+
+        focused.mockReturnValue(true)
+        act(() => void window.dispatchEvent(new FocusEvent("focus")))
+        act(() => void vi.advanceTimersByTime(RESULT_MS + 100))
+
+        expect(screen.queryByText("You left the quiz")).toBeNull()
+        focused.mockRestore()
     })
 
     it("answers once, however many choices are pressed", async () => {
@@ -269,6 +458,37 @@ describe("Quiz", () => {
         expect(screen.queryByText("Correct!")).toBeNull()
     })
 
+    it("clears the result at once when it is closed", async () => {
+        render(<Harness master={master}/>)
+        act(() => master.offer())
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        fireEvent.click(screen.getByRole("button", {name: "Tallinn"}))
+        await settle()
+
+        fireEvent.click(screen.getByRole("button", {name: "Close"}))
+
+        expect(screen.queryByText("Correct!")).toBeNull()
+        expect(useQuiz.getState().state.phase).toBe("idle")
+    })
+
+    it("lets the next banner in when a closed result's own timer runs out", async () => {
+        render(<Harness master={master}/>)
+        act(() => master.offer("t1"))
+        fireEvent.click(screen.getByRole("button"))
+        await settle()
+
+        fireEvent.click(screen.getByRole("button", {name: "Tallinn"}))
+        await settle()
+        fireEvent.click(screen.getByRole("button", {name: "Close"}))
+
+        act(() => master.offer("t2"))
+        act(() => void vi.advanceTimersByTime(RESULT_MS + 100))
+
+        expect(screen.getByRole("button", {name: /Answer a question/})).toBeTruthy()
+    })
+
     it("leaves nothing on screen when the banner got away before it opened", async () => {
         master.open = () => Promise.reject(new BonusLostError())
 
@@ -302,17 +522,28 @@ describe("Quiz", () => {
         expect(master.listening()).toBe(false)
     })
 
-    it("makes room at the top by saying it is there", async () => {
+    it("makes room at the top: its bottom edge is published while it shows, and cleared when it goes", async () => {
+        const box = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+            .mockReturnValue({bottom: 300, width: 440, height: 290} as DOMRect)
+        const edge = () => document.documentElement.style.getPropertyValue(QUIZ_BOTTOM)
         render(<Harness master={master}/>)
-        expect(screen.queryByRole("dialog")).toBeNull()
+        expect(edge()).toBe("")
 
         act(() => master.offer())
-        expect(screen.getByRole("button")).toBeTruthy()
+        expect(edge()).toBe("300px")
 
         fireEvent.click(screen.getByRole("button"))
         await settle()
-
         expect(screen.getByRole("dialog")).toBeTruthy()
+        expect(edge()).toBe("300px")
+
+        fireEvent.click(screen.getByRole("button", {name: "Tallinn"}))
+        await settle()
+        expect(edge()).toBe("300px")
+
+        fireEvent.click(screen.getByRole("button", {name: "Close"}))
+        expect(edge()).toBe("")
+        box.mockRestore()
     })
 
     it("is heard when the banner arrives, and again when the answer lands", async () => {
@@ -362,27 +593,5 @@ describe("Quiz", () => {
         await settle()
 
         expect(played).toHaveBeenCalledWith("quizWrong")
-    })
-
-    it("works without a player at all, for a page with no sound wired", async () => {
-        render(<Harness master={master}/>)
-        act(() => master.offer())
-
-        fireEvent.click(screen.getByRole("button"))
-        await settle()
-
-        expect(screen.getByText(QUESTION.text)).toBeTruthy()
-    })
-
-    it("shows nothing at all for a backend that asks no questions", () => {
-        function NoMaster() {
-            const [country] = useState("bg")
-            const quiz = useQuiz(undefined, country)
-            return <Quiz state={quiz.state} onOpen={quiz.open} onAnswer={quiz.answer}/>
-        }
-
-        render(<NoMaster/>)
-
-        expect(screen.queryByRole("button")).toBeNull()
     })
 })

@@ -1,61 +1,49 @@
-import {useCallback, useEffect, useRef, useState} from "react";
-import {
-    DEFAULT_SOUND_SETTINGS,
-    isAudible,
-    MUTED_SOUND_SETTINGS,
-    parseSoundSettings,
-    SOUND_SETTINGS_STORAGE_KEY,
-    SoundName,
-    SoundSettings,
-} from "../../domain/soundSettings.ts";
+import {useCallback, useEffect, useRef} from "react";
+import {isAudible, SoundName} from "../../domain/soundSettings.ts";
 import {createSoundPlayer, PlaySound, SoundPlayer} from "./soundPlayer.ts";
-
-const STORAGE_KEY = import.meta.env.DEV ? `${SOUND_SETTINGS_STORAGE_KEY}-dev` : SOUND_SETTINGS_STORAGE_KEY
-const WHEN_UNSET = import.meta.env.DEV ? MUTED_SOUND_SETTINGS : DEFAULT_SOUND_SETTINGS
-
-function readStoredSettings(): string | null {
-    try {
-        return window.localStorage.getItem(STORAGE_KEY)
-    } catch {
-        return null
-    }
-}
+import {useSoundSettings} from "./soundSettingsStore.ts";
+import {listenForInterfaceSounds} from "./interfaceSounds.ts";
+import {watchWorldAudio} from "./worldAudio.ts";
 
 export function useSound() {
-    const [settings, setSettings] = useState<SoundSettings>(() => parseSoundSettings(readStoredSettings(), WHEN_UNSET))
-
-    const settingsRef = useRef(settings)
-    settingsRef.current = settings
-
     const playerRef = useRef<SoundPlayer | null>(null)
-    if (!playerRef.current) {
-        playerRef.current = createSoundPlayer({isAudible: (name) => isAudible(settingsRef.current, name)})
-    }
-
     useEffect(() => {
-        try {
-            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
-        } catch (e) {
-            console.error("Could not persist the sound settings", e)
+        let unlocked = false
+        const stopWatching = watchWorldAudio((paused) => {
+            if (paused) {
+                // Closing drops sounds already scheduled, including the rest
+                // of a falling bomb. Suspending would play them on return.
+                playerRef.current?.dispose()
+                playerRef.current = null
+                return
+            }
+            playerRef.current = createSoundPlayer({
+                isAudible: (name) => isAudible(useSoundSettings.getState().settings, name),
+            })
+            if (unlocked) playerRef.current.unlock()
+        })
+        const unlock = () => {
+            unlocked = true
+            playerRef.current?.unlock()
         }
-    }, [settings])
-
-    useEffect(() => {
-        const unlock = () => playerRef.current?.unlock()
         // Capture, so a listener that stops propagation cannot keep the audio locked.
         const options = {capture: true}
         window.addEventListener("pointerdown", unlock, options)
         window.addEventListener("keydown", unlock, options)
+        // After the unlock, so a button's first press has a context to play in.
+        const stopInterface = listenForInterfaceSounds((name, playOptions) => playerRef.current?.play(name, playOptions))
         return () => {
             window.removeEventListener("pointerdown", unlock, options)
             window.removeEventListener("keydown", unlock, options)
+            stopInterface()
+            stopWatching()
+            playerRef.current?.dispose()
+            playerRef.current = null
         }
     }, [])
-
-    useEffect(() => () => playerRef.current?.dispose(), [])
 
     const play: PlaySound = useCallback((name, options) => playerRef.current?.play(name, options), [])
     const preview = useCallback((name: SoundName) => playerRef.current?.preview(name), [])
 
-    return {settings, setSettings, play, preview}
+    return {play, preview}
 }

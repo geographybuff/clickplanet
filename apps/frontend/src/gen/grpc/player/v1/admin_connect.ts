@@ -3,11 +3,13 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { NameAccountsRequest, NameAccountsResponse, ReconcileTitlesRequest, ReconcileTitlesResponse } from "./admin_pb.js";
-import { MethodKind } from "@bufbuild/protobuf";
+import { GetPlayersRequest, GetPlayersResponse } from "./internal_pb.js";
+import { MethodIdempotency, MethodKind } from "@bufbuild/protobuf";
+import { AdminGetPlayerRequest, AdminGetPlayerResponse, ListRenamesRequest, ListRenamesResponse, RenamePlayerRequest, RenamePlayerResponse, SearchPlayersByEmailRequest, SearchPlayersByEmailResponse, SearchPlayersRequest, SearchPlayersResponse } from "./admin_pb.js";
+import { GetRosterRequest, GetRosterResponse } from "./player_pb.js";
 
 /**
- * Unauthenticated: serve only on the loopback admin listener, never the public router.
+ * No authentication of its own: served on the console listener, and on the admin listener behind its gate. Never the public router.
  *
  * @generated from service player.v1.AdminService
  */
@@ -15,22 +17,94 @@ export const AdminService = {
   typeName: "player.v1.AdminService",
   methods: {
     /**
-     * @generated from rpc player.v1.AdminService.ReconcileTitles
+     * InternalService/GetPlayers, for the admin page naming a page of players.
+     *
+     * @generated from rpc player.v1.AdminService.GetPlayers
      */
-    reconcileTitles: {
-      name: "ReconcileTitles",
-      I: ReconcileTitlesRequest,
-      O: ReconcileTitlesResponse,
+    getPlayers: {
+      name: "GetPlayers",
+      I: GetPlayersRequest,
+      O: GetPlayersResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Who one account is, a guest's too, with every username it held before the one it holds now: the ones its player
+     * left and the ones an operator replaced. NotFound for an account with no name and no guest code. Its stats, titles
+     * and takes by country are progression.v1.AdminService/GetProgress.
+     *
+     * @generated from rpc player.v1.AdminService.GetPlayer
+     */
+    getPlayer: {
+      name: "GetPlayer",
+      I: AdminGetPlayerRequest,
+      O: AdminGetPlayerResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Who is playing now, for the admin page's home.
+     *
+     * @generated from rpc player.v1.AdminService.GetRoster
+     */
+    getRoster: {
+      name: "GetRoster",
+      I: GetRosterRequest,
+      O: GetRosterResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Every account whose username, or guest code until it chooses one, holds the name typed, in any case. InvalidArgument for an empty name.
+     *
+     * @generated from rpc player.v1.AdminService.SearchPlayers
+     */
+    searchPlayers: {
+      name: "SearchPlayers",
+      I: SearchPlayersRequest,
+      O: SearchPlayersResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Every account holding a verified email address that contains the text typed, in any case: the address of an
+     * emailed code, or the one Google or Discord verified, one row per identity. Ordered by the address, then the oldest
+     * link first, a page at a time; a page shorter than the limit is the last one. It shows players' addresses: read it
+     * to find who holds an address, never to copy them out. InvalidArgument for an empty text.
+     *
+     * @generated from rpc player.v1.AdminService.SearchPlayersByEmail
+     */
+    searchPlayersByEmail: {
+      name: "SearchPlayersByEmail",
+      I: SearchPlayersByEmailRequest,
+      O: SearchPlayersByEmailResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Changes an account's username under SetName's rules, during its wait too. Not the player's choice: its next SetName goes at once. NotFound for an account with no username.
+     *
+     * @generated from rpc player.v1.AdminService.RenamePlayer
+     */
+    renamePlayer: {
+      name: "RenamePlayer",
+      I: RenamePlayerRequest,
+      O: RenamePlayerResponse,
       kind: MethodKind.Unary,
     },
     /**
-     * @generated from rpc player.v1.AdminService.NameAccounts
+     * Every rename an operator made, with the old and the new name, the reason given and who made it, newest first.
+     * Kept for its own retention (90 days), and forgotten with the account. One account's, or every account's. The
+     * chat's mutes and removals are chat.v1.AdminService/ListModeration.
+     *
+     * @generated from rpc player.v1.AdminService.ListRenames
      */
-    nameAccounts: {
-      name: "NameAccounts",
-      I: NameAccountsRequest,
-      O: NameAccountsResponse,
+    listRenames: {
+      name: "ListRenames",
+      I: ListRenamesRequest,
+      O: ListRenamesResponse,
       kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
     },
   }
 } as const;

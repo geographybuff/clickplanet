@@ -5,9 +5,10 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks"
 )
 
+// Encode sends the bank as it is: a trap sprung leaves it in debt, down to minus one bank, and the page shows the debt.
 func Encode(budget clicks.Budget) *planetv1.ClickBudget {
 	return &planetv1.ClickBudget{
-		Tokens:           max(budget.Tokens, 0),
+		Tokens:           budget.Tokens,
 		Capacity:         uint32(budget.Capacity),
 		RefillPerSecond:  budget.PerSecond,
 		Slowdown:         budget.Price.Slowdown,
@@ -16,6 +17,9 @@ func Encode(budget clicks.Budget) *planetv1.ClickBudget {
 		NextSlowdown:     budget.Price.NextSlowdown,
 		LinkedMultiplier: budget.LinkedMultiplier,
 		SharedWith:       sharedWith[budget.SharedWith],
+		Frozen:           bool(budget.Frozen),
+		FastStart:        budget.FastStart,
+		Spent:            budget.Spent,
 	}
 }
 

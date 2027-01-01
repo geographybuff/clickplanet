@@ -1,6 +1,9 @@
 import {ReactNode, useEffect, useId, useRef} from "react";
-import {BackIcon} from "./icons.tsx";
-import {useEscape} from "./useDialog.ts";
+import {BackIcon} from "@clickplanet/ui/icons.tsx";
+import ScrollArea from "@clickplanet/ui/ScrollArea.tsx";
+import {useEscape} from "@clickplanet/ui/useDialog.ts";
+import {usePanelSound} from "../sound/interfaceSounds.ts";
+import {t} from "../../i18n/page.ts";
 import "./MenuPanel.css"
 
 export type MenuPanelProps = {
@@ -18,12 +21,13 @@ export default function MenuPanel(props: MenuPanelProps) {
     }, [])
 
     useEscape(props.onClose)
+    usePanelSound()
 
     return <section className="menu-panel" aria-labelledby={titleId}>
         <div className="menu-panel-header">
             <button type="button"
                     className="icon-button"
-                    aria-label="Back"
+                    aria-label={t("common.back")}
                     onClick={props.onClose}>
                 <BackIcon/>
             </button>
@@ -31,8 +35,8 @@ export default function MenuPanel(props: MenuPanelProps) {
                 {props.title}
             </h2>
         </div>
-        <div className="menu-panel-body">
+        <ScrollArea className="menu-panel-body">
             {props.children}
-        </div>
+        </ScrollArea>
     </section>
 }

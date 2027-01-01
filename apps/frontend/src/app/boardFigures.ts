@@ -1,11 +1,17 @@
+import type {Key} from "../i18n/translator.ts"
+
 export const TAP_HINT_MS = 7000
 export const GUIDE_MS = 10_000
 
-export type Figure = "tiles" | "share" | "points" | "today"
+export type Figure = "tiles" | "share" | "gained" | "taken" | "points" | "today" | "battle" | "battleKnockOut"
 
-export const FIGURES: Record<Figure, string> = {
-    tiles: "Tiles this country holds now",
-    share: "Its share of the whole map now",
-    points: "Season points won on the days that ended. Each day, the 10 countries that held the most ground on average score. Most points wins the season",
-    today: "What this country scores if the day ends now. It counts the ground held on average today, not only now",
+export const FIGURES: Record<Figure, Key> = {
+    tiles: "board.figure.tiles",
+    share: "board.figure.share",
+    gained: "board.figure.gained",
+    taken: "board.figure.taken",
+    points: "board.figure.points",
+    today: "board.figure.today",
+    battle: "board.figure.battle",
+    battleKnockOut: "board.figure.battleKnockOut",
 }

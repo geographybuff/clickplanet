@@ -8,9 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/suite"
+
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/inmemory_tile_storage"
-	"github.com/stretchr/testify/suite"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpatomic"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
 
 func TestRunSuite(t *testing.T) {
@@ -23,9 +26,13 @@ type testSuite struct {
 
 const maxIndex = 100_000
 
+var island = []uint32{90_001, 90_002, 90_003}
+
+var borders = clicks.BordersOf(maxIndex, island)
+
 func (s *testSuite) SetupSuite() {
-	s.NewStorage = func(maxIndex uint32) clicks.TileStorage {
-		return inmemory_tile_storage.New(maxIndex, inmemory_tile_storage.Config{}, inmemory_tile_storage.NewMemoryPersistence(map[uint32]string{}), slog.New(slog.DiscardHandler))
+	s.NewStorage = func(ground *clicks.Ground) clicks.TileStorage {
+		return inmemory_tile_storage.New(clicks.OneGround{Ground: ground}, clicks.NewPlayed(), clicks.NoCapitals(), inmemory_tile_storage.Config{}, inmemory_tile_storage.NewMemoryPersistence(map[uint32]string{}), cpatomic.FakeTransactioner{}, &inmemory_tile_storage.RecordedPlacements{}, cptime.SystemClock{}, slog.New(slog.DiscardHandler))
 	}
 }
 
@@ -33,8 +40,40 @@ func (s *testSuite) newStorage(cfg inmemory_tile_storage.Config) *inmemory_tile_
 	return s.newStorageOn(cfg, inmemory_tile_storage.NewMemoryPersistence(map[uint32]string{}))
 }
 
+// loadedOn is a storage that booted on the world's map, so what it flushes names the world's board.
+func (s *testSuite) loadedOn(cfg inmemory_tile_storage.Config, persistence inmemory_tile_storage.Persistence) *inmemory_tile_storage.Storage {
+	storage := s.newStorageOn(cfg, persistence)
+	s.Require().NoError(storage.Load(context.Background(), clicks.WorldStage))
+	return storage
+}
+
 func (s *testSuite) newStorageOn(cfg inmemory_tile_storage.Config, persistence inmemory_tile_storage.Persistence) *inmemory_tile_storage.Storage {
-	return inmemory_tile_storage.New(maxIndex, cfg, persistence, slog.New(slog.DiscardHandler))
+	return inmemory_tile_storage.New(clicks.OneGround{Ground: clicks.GroundOf(borders)}, clicks.NewPlayed(), clicks.NoCapitals(), cfg, persistence, cpatomic.FakeTransactioner{}, &inmemory_tile_storage.RecordedPlacements{}, cptime.SystemClock{}, slog.New(slog.DiscardHandler))
+}
+
+func (s *testSuite) TestAnEnclosureBiggerThanAStreamsBufferTakesOneSlotAndCutsNoStream() {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	storage := s.newStorage(inmemory_tile_storage.Config{SubscriberBuffer: 1})
+	listener, _, err := storage.Subscribe(ctx)
+	s.Require().NoError(err)
+
+	s.Require().NoError(storage.Enclose(ctx, clicks.Enclosure{Country: "fr"}, func(tiles clicks.Claimable) error {
+		for tile := uint32(1); tile <= 1000; tile++ {
+			s.Require().NoError(tiles.Set(ctx, clicks.TileSnapshot{ID: tile, Owner: "fr"}.Restore()))
+		}
+		return nil
+	}))
+
+	change, open := <-listener
+	s.Require().True(open)
+	s.Len(change.Enclosure.Filled, 1000)
+
+	s.Require().NoError(storage.Set(ctx, 2000, "fr"))
+	next, open := <-listener
+	s.Require().True(open, "the stream is still open")
+	s.Equal(uint32(2000), next.Update.Tile)
 }
 
 func (s *testSuite) TestASlowSubscriberIsClosedRatherThanHoldingTheWriters() {
@@ -43,9 +82,9 @@ func (s *testSuite) TestASlowSubscriberIsClosedRatherThanHoldingTheWriters() {
 
 	storage := s.newStorage(inmemory_tile_storage.Config{SubscriberBuffer: 1})
 
-	slow, err := storage.Subscribe(ctx)
+	slow, _, err := storage.Subscribe(ctx)
 	s.Require().NoError(err)
-	reading, err := storage.Subscribe(ctx)
+	reading, _, err := storage.Subscribe(ctx)
 	s.Require().NoError(err)
 
 	for tile := uint32(1); tile <= 1000; tile++ {
@@ -93,7 +132,7 @@ func (s *testSuite) TestConcurrentSetsAndReads() {
 	}()
 
 	received := make(chan struct{})
-	listener, err := storage.Subscribe(ctx)
+	listener, _, err := storage.Subscribe(ctx)
 	s.Require().NoError(err)
 	go func() {
 		defer close(received)
@@ -101,7 +140,7 @@ func (s *testSuite) TestConcurrentSetsAndReads() {
 		}
 	}()
 
-	_, err = storage.Subscribe(ctx)
+	_, _, err = storage.Subscribe(ctx)
 	s.Require().NoError(err)
 
 	countries := []string{"fr", "us", "de", "es"}
@@ -164,10 +203,11 @@ func (s *testSuite) TestTheTerritoriesAreTheTilesEachCountryHoldsAndNoneForACoun
 	_, err := storage.Clear(ctx, clicks.Blast{Cleared: []uint32{3}})
 	s.Require().NoError(err)
 
-	s.Equal(map[string]uint32{"fr": 3}, storage.Territories())
+	_, tally := storage.Tally()
+	s.Equal([]clicks.FlagTiles{{Flag: "fr", Tiles: 3}}, tally.Countries)
 }
 
-var _ clicks.Claimable = (*inmemory_tile_storage.Storage)(nil)
+var _ clicks.ClaimableTiles = (*inmemory_tile_storage.Storage)(nil)
 
 func stateBatch(s *inmemory_tile_storage.Storage, start uint32, end uint32) (map[uint32]string, error) {
 	batch, err := s.StateBatchDense(start, end)

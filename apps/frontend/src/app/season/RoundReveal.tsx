@@ -1,94 +1,110 @@
 import {CSSProperties, useEffect, useId, useRef, useState} from "react"
-import {createPortal} from "react-dom"
 import {ClosedRound, RoundStanding} from "../../backends/standings.ts"
-import {Countries} from "../../domain/countries.ts"
-import {
-    Move,
-    moveOf,
-    podiumOf,
-    RevealRow,
-    revealRowsOf,
-    ROUND_REVEAL,
-    roundOverLine,
-} from "../../domain/roundReveal.ts"
+import {Champion, championOf} from "../../domain/champion.ts"
+import {Move, moveOf, podiumOf, RevealRow, revealRowsOf, ROUND_REVEAL} from "../../domain/roundReveal.ts"
+import {t, translator} from "../../i18n/page.ts"
 import CountryFlag from "../components/CountryFlag.tsx"
-import {useModalDialog} from "../components/useDialog.ts"
+import RankCoin from "@clickplanet/ui/RankCoin.tsx"
+import {useModalDialog} from "@clickplanet/ui/useDialog.ts"
+import Moment from "../moment/Moment.tsx"
 import {PlaySound} from "../sound/soundPlayer.ts"
-import "../titles/TitleUnlocked.css"
+import {roundOverLine, winsLine} from "./seasonLines.ts"
+import Art from "../art/Art.tsx"
 import "./RoundReveal.css"
 
 const COUNT_STEPS = 24
 
 export type RoundRevealProps = {
     closed: ClosedRound
+    results?: boolean
     countryCode: string
     play: PlaySound
+    // A day the flag won: its video is offered.
+    onMakeVideo?: () => void
     onClose: () => void
 }
 
-type Stage = "podium" | "table"
+type Stage = "podium" | "table" | "champion"
 
-export default function RoundReveal({closed, countryCode, play, onClose}: RoundRevealProps) {
+export default function RoundReveal({closed, results = false, countryCode, play, onMakeVideo, onClose}: RoundRevealProps) {
     const dialog = useRef<HTMLDivElement>(null)
     const headId = useId()
-    const [podium] = useState(() => podiumOf(closed))
+    const [podium] = useState(() => results ? [] : podiumOf(closed))
     const [rows] = useState(() => revealRowsOf(closed, countryCode))
+    const [champion] = useState(() => championOf(closed))
     const [stage, setStage] = useState<Stage>(podium.length > 0 ? "podium" : "table")
     const [moved, setMoved] = useState(false)
     const [ready, setReady] = useState(false)
-    const last: Stage = rows.length > 0 ? "table" : "podium"
+    const last: Stage = champion ? "champion" : rows.length > 0 ? "table" : "podium"
 
     useEffect(() => {
         play("title")
     }, [play])
 
     useEffect(() => {
+        if (stage === "champion") play("title")
+    }, [play, stage])
+
+    useEffect(() => {
         if (stage !== "podium") return
-        const timer = setTimeout(() => last === "table" ? setStage("table") : setReady(true), ROUND_REVEAL.podium * 1000)
+        const timer = setTimeout(() => last === "podium" ? setReady(true) : setStage("table"), ROUND_REVEAL.podium * 1000)
         return () => clearTimeout(timer)
     }, [stage, last])
 
     useEffect(() => {
         if (stage !== "table") return
+        const settled = (ROUND_REVEAL.slide + ROUND_REVEAL.settle) * 1000
         const slide = setTimeout(() => setMoved(true), ROUND_REVEAL.slide * 1000)
-        const settle = setTimeout(() => setReady(true), (ROUND_REVEAL.slide + ROUND_REVEAL.settle) * 1000)
+        const settle = last === "table"
+            ? setTimeout(() => setReady(true), settled)
+            : setTimeout(() => setStage("champion"), settled + ROUND_REVEAL.hold * 1000)
         return () => {
             clearTimeout(slide)
             clearTimeout(settle)
         }
+    }, [stage, last])
+
+    useEffect(() => {
+        if (stage !== "champion") return
+        const timer = setTimeout(() => setReady(true), ROUND_REVEAL.champion * 1000)
+        return () => clearTimeout(timer)
     }, [stage])
 
     useModalDialog(dialog, () => {
         if (ready) onClose()
     })
 
-    return createPortal(
-        <div ref={dialog}
-             className="title-reveal round-reveal"
-             role="dialog"
-             aria-modal="true"
-             aria-labelledby={headId}
-             tabIndex={-1}
-             style={{"--steps": podium.length} as CSSProperties}>
-            <div className="round-reveal-stage">
-                <h2 id={headId} className="title-reveal-head round-reveal-head">{roundOverLine(closed)}</h2>
+    const head = stage === "champion" && champion
+        ? winsLine(champion)
+        : results ? t("round.seasonOver", {season: closed.season}) : roundOverLine({...closed, own: closed.moment !== "day"})
 
-                {stage === "podium" && <Podium podium={podium}/>}
-                {stage === "table" && <Table season={closed.season} rows={rows} moved={moved}/>}
-
-                <div className="title-reveal-actions round-reveal-actions">
-                    {!ready && stage === "podium" && last === "table" &&
-                        <button type="button" className="button" onClick={() => setStage("table")}>Next</button>}
-                    {ready && <button type="button" className="button button-gold" onClick={onClose}>Close</button>}
-                </div>
-            </div>
-            {stage === "podium" && <div className="title-reveal-flash round-reveal-flash" aria-hidden="true"/>}
-        </div>,
-        document.body,
-    )
+    return <Moment dialog={dialog}
+                   headId={headId}
+                   head={head}
+                   labelledBy={headId}
+                   className="round-reveal"
+                   style={{"--steps": podium.length} as CSSProperties}
+                   stacked={ready && onMakeVideo !== undefined}
+                   actions={<>
+                       {!ready && stage !== last &&
+                           <button type="button" className="button button-action" onClick={() => setStage(stage === "podium" ? "table" : "champion")}>{t("common.next")}</button>}
+                       {ready && onMakeVideo && <button type="button" className="button button-action" onClick={() => {
+                           onClose()
+                           onMakeVideo()
+                       }}>{t("round.makeMyVideo")}</button>}
+                       {ready && <button type="button" className={onMakeVideo ? "button button-secondary" : "button button-action"} onClick={onClose}>{t("common.close")}</button>}
+                   </>}
+                   over={<>
+                       {stage === "podium" && <div className="moment-flash round-reveal-flash" aria-hidden="true"/>}
+                       {stage === "champion" && <div className="moment-flash round-reveal-champion-flash" aria-hidden="true"/>}
+                   </>}>
+        {stage === "podium" && <Podium podium={podium}/>}
+        {stage === "table" && <Table label={results ? t("season.finalTable") : t("season.name", {season: closed.season})} rows={rows} moved={moved}/>}
+        {stage === "champion" && champion && <Crowned champion={champion}/>}
+    </Moment>
 }
 
-function Podium({podium}: {podium: RoundStanding[]}) {
+export function Podium({podium}: {podium: RoundStanding[]}) {
     const [first, second, third] = podium
     const shown = [second, first, third].filter((standing): standing is RoundStanding => standing !== undefined)
 
@@ -96,31 +112,42 @@ function Podium({podium}: {podium: RoundStanding[]}) {
         {shown.map((standing) => <li key={standing.countryCode}
                                      className={`round-reveal-step round-reveal-step-${Math.min(standing.rank, 3)}`}
                                      style={{"--rise": podium.length - 1 - podium.indexOf(standing)} as CSSProperties}>
-            {standing === first && <div className="title-reveal-rays round-reveal-rays" aria-hidden="true"/>}
+            {standing === first && <div className="moment-rays round-reveal-rays" aria-hidden="true"/>}
             <span className="round-reveal-flag"><CountryFlag code={standing.countryCode}/></span>
-            <span className="round-reveal-country">{nameOf(standing.countryCode)}</span>
-            <span className="round-reveal-gain">+{standing.points}</span>
-            <span className="round-reveal-block" aria-label={`Rank ${standing.rank}`}>
+            <span className="round-reveal-country">{translator().country(standing.countryCode)}</span>
+            <span className="round-reveal-gain">{gainOf(standing.points)}</span>
+            <span className="round-reveal-block" aria-label={t("standings.rank", {rank: standing.rank})}>
                 <span aria-hidden="true">{standing.rank}</span>
             </span>
         </li>)}
     </ol>
 }
 
-function Table({season, rows, moved}: {season: number, rows: RevealRow[], moved: boolean}) {
+function Crowned({champion}: {champion: Champion}) {
+    return <div className="round-reveal-champion">
+        <div className="moment-rays round-reveal-champion-rays" aria-hidden="true"/>
+        <Art name="trophy" className="round-reveal-trophy"/>
+        <span className="round-reveal-champion-flags">
+            {champion.countryCodes.map((code) => <CountryFlag key={code} code={code}/>)}
+        </span>
+    </div>
+}
+
+function Table({label, rows, moved}: {label: string, rows: RevealRow[], moved: boolean}) {
     return <>
-        <p className="round-reveal-season">Season {season}</p>
+        <p className="round-reveal-season">{label}</p>
         <ol className="round-reveal-table" style={{"--rows": rows.length} as CSSProperties}>
             {rows.map((row) => {
                 const move = moveOf(row)
+                const rank = moved ? row.after.rank : row.before?.rank
                 return <li key={row.countryCode}
                            className={rowClass(row, move, moved)}
                            style={{"--slot": moved ? row.to : row.from, "--enter": row.from} as CSSProperties}>
-                    <span className="round-reveal-rank">{moved ? row.after.rank : row.before?.rank ?? "–"}</span>
+                    <span className="moment-row-rank">{rank === undefined ? "–" : <RankCoin rank={rank} you={false}/>}</span>
                     <CountryFlag code={row.countryCode}/>
-                    <span className="round-reveal-name">{nameOf(row.countryCode)}</span>
-                    {moved && row.gained > 0 && <span className="round-reveal-gained">+{row.gained}</span>}
-                    <span className="round-reveal-points">
+                    <span className="moment-row-name round-reveal-name">{translator().country(row.countryCode)}</span>
+                    {moved && row.gained > 0 && <span className="round-reveal-gained">{gainOf(row.gained)}</span>}
+                    <span className="moment-row-value round-reveal-points">
                         <CountUp from={row.before?.points ?? 0} to={row.after.points} run={moved}/>
                     </span>
                     <span className="round-reveal-move">{moved && <MoveMark move={move}/>}</span>
@@ -133,13 +160,13 @@ function Table({season, rows, moved}: {season: number, rows: RevealRow[], moved:
 function MoveMark({move}: {move: Move}) {
     switch (move.kind) {
         case "up":
-            return <span className="round-reveal-up" aria-label={`Up ${move.by}`}>▲{move.by}</span>
+            return <span className="round-reveal-up" aria-label={t("round.movedUp", {places: move.by})}>▲{translator().number(move.by)}</span>
         case "down":
-            return <span className="round-reveal-down" aria-label={`Down ${move.by}`}>▼{move.by}</span>
+            return <span className="round-reveal-down" aria-label={t("round.movedDown", {places: move.by})}>▼{translator().number(move.by)}</span>
         case "new":
-            return <span className="round-reveal-new">New</span>
+            return <span className="round-reveal-new">{t("round.newInTable")}</span>
         case "same":
-            return <span className="round-reveal-same" aria-label="Same rank">–</span>
+            return <span className="round-reveal-same" aria-label={t("round.sameRank")}>–</span>
     }
 }
 
@@ -157,7 +184,7 @@ function CountUp({from, to, run}: {from: number, to: number, run: boolean}) {
         return () => clearInterval(timer)
     }, [from, to, run])
 
-    return <>{value}</>
+    return <>{translator().number(value)}</>
 }
 
 function eased(k: number): number {
@@ -166,13 +193,13 @@ function eased(k: number): number {
 
 function rowClass(row: RevealRow, move: Move, moved: boolean): string {
     return [
-        "round-reveal-row",
-        row.mine && "round-reveal-row-mine",
+        "moment-row round-reveal-row",
+        row.mine && "moment-row--mine round-reveal-row-mine",
         moved && move.kind === "up" && "round-reveal-row-up",
         moved && move.kind === "new" && "round-reveal-row-new",
     ].filter(Boolean).join(" ")
 }
 
-function nameOf(code: string): string {
-    return Countries.get(code)?.name ?? code
+function gainOf(points: number): string {
+    return translator().number(points, {signDisplay: "always"})
 }

@@ -12,15 +12,17 @@ import (
 )
 
 type Tiles interface {
+	Stages
 	Owner(tile uint32) (string, bool)
 	Shields(tile uint32) int
 	Clear(ctx context.Context, blast clicks.Blast) (clicks.Blast, error)
-	Shield(ctx context.Context, tile uint32, country string, most int) error
+	Shield(ctx context.Context, tile uint32, country string, most int, placement clicks.PlacementID) (int, error)
 }
 
 type Claims interface {
 	Click(ctx context.Context, tile uint32, flag string) (clicks.Impact, error)
 	Claim(ctx context.Context, tile uint32, flag string) (clicks.Impact, error)
+	Enclose(ctx context.Context, enclosure clicks.Enclosure, inside []uint32) ([]clicks.Impact, error)
 }
 
 func NewRecording(tiles Tiles, claims Claims, events Storage, clock cptime.Clock) Recording {
@@ -46,62 +48,123 @@ func (r Recording) Shields(tile uint32) int {
 	return r.tiles.Shields(tile)
 }
 
+// Each write and what it records of it run during one stage (Stages.During): the events name the map and the board
+// the write landed on.
 func (r Recording) Click(ctx context.Context, tile uint32, flag string) (clicks.Impact, error) {
-	impact, err := r.claims.Click(ctx, tile, flag)
+	var (
+		impact clicks.Impact
+		err    error
+	)
+	r.tiles.During(func(on clicks.Stage) {
+		impact, err = r.claims.Click(ctx, tile, flag)
+		if err != nil {
+			return
+		}
+		if impact.Outcome != clicks.Unchanged {
+			r.record(ctx, on, func(by Caller, at time.Time) Event { return clickOf(by, at, flag, impact) })
+		}
+		r.recordFortified(ctx, on, flag, []clicks.Impact{impact})
+		r.recordKnockedOut(ctx, on, []clicks.Impact{impact})
+		r.recordCutOff(ctx, on, []clicks.Impact{impact})
+	})
 	if err != nil {
 		return clicks.Impact{}, err //nolint:wrapcheck // a pure delegation: the storage already named what failed.
-	}
-
-	if impact.Outcome != clicks.Unchanged {
-		r.record(ctx, func(by Caller, at time.Time) Event { return clickOf(by, at, flag, impact) })
 	}
 
 	return impact, nil
 }
 
-func (r Recording) Spread(ctx context.Context, tile uint32, flag string, neighbours []uint32) error {
-	impacts, err := r.claim(ctx, flag, neighbours)
-	r.record(ctx, func(by Caller, at time.Time) Event {
-		return Spreading{Tile: tile, Scope: by.Scope, Account: by.Account, Country: flag, At: at, Impacts: impacts}
+// Spread answers the traps its takes sprang, the ones before a failure too.
+func (r Recording) Spread(ctx context.Context, tile uint32, flag string, neighbours []uint32) ([]clicks.TrapSnapshot, error) {
+	var (
+		sprung []clicks.TrapSnapshot
+		err    error
+	)
+	r.tiles.During(func(on clicks.Stage) {
+		var impacts []clicks.Impact
+		impacts, err = r.claim(ctx, flag, neighbours)
+		sprung = clicks.Sprung(impacts)
+		r.record(ctx, on, func(by Caller, at time.Time) Event {
+			return Spreading{Tile: tile, Scope: by.Scope, Account: by.Account, Country: flag, At: at, Impacts: impacts}
+		})
+		r.recordFortified(ctx, on, flag, impacts)
+		r.recordKnockedOut(ctx, on, impacts)
+		r.recordCutOff(ctx, on, impacts)
 	})
 
-	return err
+	return sprung, err
 }
 
-func (r Recording) Enclose(ctx context.Context, tile uint32, flag string, inside []uint32) error {
-	impacts, err := r.claim(ctx, flag, inside)
-	r.record(ctx, func(by Caller, at time.Time) Event {
-		return Enclosing{Tile: tile, Scope: by.Scope, Account: by.Account, Country: flag, At: at, Impacts: impacts}
+// Enclose answers the traps its takes sprang, the ones before a failure too.
+func (r Recording) Enclose(ctx context.Context, enclosure clicks.Enclosure, inside []uint32) ([]clicks.TrapSnapshot, error) {
+	var (
+		sprung []clicks.TrapSnapshot
+		err    error
+	)
+	r.tiles.During(func(on clicks.Stage) {
+		var impacts []clicks.Impact
+		impacts, err = r.claims.Enclose(ctx, enclosure, inside)
+		impacts = changed(impacts)
+		sprung = clicks.Sprung(impacts)
+		r.record(ctx, on, func(by Caller, at time.Time) Event {
+			return Enclosing{
+				Tile: enclosure.ClosingTile, Scope: by.Scope, Account: by.Account, Country: enclosure.Country, At: at,
+				Impacts: impacts,
+			}
+		})
+		r.recordFortified(ctx, on, enclosure.Country, impacts)
+		r.recordKnockedOut(ctx, on, impacts)
+		r.recordCutOff(ctx, on, impacts)
 	})
+	if err != nil {
+		return sprung, fmt.Errorf("failed to enclose from tile %d: %w", enclosure.ClosingTile, err)
+	}
 
-	return err
+	return sprung, nil
 }
 
 func (r Recording) Clear(ctx context.Context, blast clicks.Blast) (clicks.Blast, error) {
-	cleared, err := r.tiles.Clear(ctx, blast)
+	var (
+		cleared clicks.Blast
+		err     error
+	)
+	r.tiles.During(func(on clicks.Stage) {
+		cleared, err = r.tiles.Clear(ctx, blast)
+		if err != nil {
+			return
+		}
+		r.record(ctx, on, func(by Caller, at time.Time) Event {
+			return Bombing{Scope: by.Scope, Account: by.Account, At: at, Blast: cleared}
+		})
+	})
 	if err != nil {
 		return cleared, err //nolint:wrapcheck // a pure delegation: the storage already named what failed.
 	}
 
-	r.record(ctx, func(by Caller, at time.Time) Event {
-		return Bombing{Scope: by.Scope, Account: by.Account, At: at, Blast: cleared}
-	})
-
 	return cleared, nil
 }
 
-func (r Recording) Shield(ctx context.Context, tile uint32, country string, most int) error {
-	if err := r.tiles.Shield(ctx, tile, country, most); err != nil {
-		return err //nolint:wrapcheck // a pure delegation: the storage already named what failed.
+func (r Recording) Shield(
+	ctx context.Context, tile uint32, country string, most int, placement clicks.PlacementID,
+) (int, error) {
+	var (
+		shields int
+		err     error
+	)
+	r.tiles.During(func(on clicks.Stage) {
+		shields, err = r.tiles.Shield(ctx, tile, country, most, placement)
+		if err != nil {
+			return
+		}
+		r.record(ctx, on, func(by Caller, at time.Time) Event {
+			return Shielding{Tile: tile, Scope: by.Scope, Account: by.Account, Country: country, Shields: shields, At: at}
+		})
+	})
+	if err != nil {
+		return 0, err //nolint:wrapcheck // a pure delegation: the storage already named what failed.
 	}
 
-	r.record(ctx, func(by Caller, at time.Time) Event {
-		return Shielding{
-			Tile: tile, Scope: by.Scope, Account: by.Account, Country: country, Shields: r.tiles.Shields(tile), At: at,
-		}
-	})
-
-	return nil
+	return shields, nil
 }
 
 func (r Recording) claim(ctx context.Context, flag string, tiles []uint32) ([]clicks.Impact, error) {
@@ -117,13 +180,37 @@ func (r Recording) claim(ctx context.Context, flag string, tiles []uint32) ([]cl
 	return changed(impacts), nil
 }
 
-func (r Recording) record(ctx context.Context, event func(by Caller, at time.Time) Event) {
+func (r Recording) recordFortified(ctx context.Context, on clicks.Stage, flag string, impacts []clicks.Impact) {
+	for _, impact := range impacts {
+		if impact.Fortified != nil {
+			r.record(ctx, on, func(by Caller, at time.Time) Event { return fortifyingOfImpact(by, at, flag, impact.Fortified) })
+		}
+	}
+}
+
+func (r Recording) recordKnockedOut(ctx context.Context, on clicks.Stage, impacts []clicks.Impact) {
+	for _, impact := range impacts {
+		if impact.KnockedOut != nil {
+			r.record(ctx, on, func(by Caller, at time.Time) Event { return knockingOutOfImpact(by, at, impact.KnockedOut) })
+		}
+	}
+}
+
+func (r Recording) recordCutOff(ctx context.Context, on clicks.Stage, impacts []clicks.Impact) {
+	for _, impact := range impacts {
+		if impact.CutOff != nil {
+			r.record(ctx, on, func(by Caller, at time.Time) Event { return cuttingOffOfImpact(by, at, impact.CutOff) })
+		}
+	}
+}
+
+func (r Recording) record(ctx context.Context, on clicks.Stage, event func(by Caller, at time.Time) Event) {
 	scope := cpipscope.Of(cpctx.GetSourceIP(ctx))
 	if scope == "" {
 		return
 	}
 
-	r.events.Append(event(Caller{Scope: scope, Account: cpctx.GetAccount(ctx)}, r.clock.Now()))
+	r.events.Append(on, event(Caller{Scope: scope, Account: cpctx.GetAccount(ctx)}, r.clock.Now()))
 }
 
 func clickOf(by Caller, at time.Time, flag string, impact clicks.Impact) Event {

@@ -2,6 +2,51 @@ syntax = "proto3";
 
 package player.v1;
 
-message StatsChanged {
+import "google/protobuf/timestamp.proto";
+
+// An account became a player: player made its profile, with the name drawn at its first sign-in or the one it chose.
+message PlayerCreated {
+  string account_id = 1;
+}
+
+// A player signed in to this account, which is signed in now: told at every sign-in and link, the first or not, and
+// whatever account the browser was on before.
+message PlayerSignedIn {
+  string account_id = 1;
+}
+
+// The account's player asked to delete it: the other players see it as deleted until it returns or is forgotten.
+// PlayerLeaving and PlayerReturned are on two streams, so a receiver keeps the later of them by decided_at.
+message PlayerLeaving {
+  string account_id = 1;
+
+  google.protobuf.Timestamp decided_at = 2;
+}
+
+// A sign-in brought back an account its player asked to delete: the other players see it again.
+message PlayerReturned {
+  string account_id = 1;
+
+  google.protobuf.Timestamp decided_at = 2;
+}
+
+// The account's username was set: drawn at its first sign-in, chosen by its player, or given by the operator. The name
+// is not in the event: a receiver asks player for it (InternalService/GetPlayers), so two told close together, or one
+// told twice, leave it with the latest.
+message PlayerNamed {
+  string account_id = 1;
+}
+
+// The account's player chose a new username, and left this one: player keeps it among the account's past names, which
+// its public card shows (GetPlayer's past_names). Heard by player alone. It carries the name, unlike PlayerNamed, since
+// the profile no longer holds it once this is told. An operator's rename tells none.
+message NameLeft {
+  string account_id = 1;
+  string name = 2;
+  google.protobuf.Timestamp left_at = 3;
+}
+
+// Player forgot the account: its name and its guest code. What another module keeps of the account goes too.
+message PlayerForgotten {
   string account_id = 1;
 }

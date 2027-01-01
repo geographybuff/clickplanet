@@ -10,7 +10,10 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/messages"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/messages/postgres_message_store"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/migrations"
+	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/removals"
+	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/removals/postgres_removal_store"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cppg"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cppg/cppgtest"
 )
 
 func TestRunSuite(t *testing.T) {
@@ -25,7 +28,7 @@ type testSuite struct {
 }
 
 func (s *testSuite) SetupSuite() {
-	s.db = cppg.StartTestServer(s.T()).OpenSchema(s.T(), "chat", migrations.FS)
+	s.db = cppgtest.StartServer(s.T()).OpenSchema(s.T(), "chat", migrations.FS)
 	s.store = postgres_message_store.New(s.db)
 	s.NewStorage = func() messages.Storage { return s.store }
 }
@@ -37,55 +40,79 @@ func (s *testSuite) SetupTest() {
 
 var start = time.Date(2024, 1, 1, 12, 0, 0, 123_456_000, time.UTC)
 
-func record(text string, at time.Time) messages.Record {
-	return messages.NewRecord(messages.NewMessage(messages.MessageID("id-"+text), at, messages.NoAccount, "fr", text).Named(messages.AuthorOf("Bob", false, 0, 0, messages.Title{})), "some-uuid", "203.0.113.7", "test-agent")
+func (s *testSuite) sent(text string, at time.Time) messages.Message {
+	return messages.Restored(s.T(), messages.Snapshot{ID: messages.MessageID("id-" + text), SentAt: at, Country: "fr", Text: text})
+}
+
+func (s *testSuite) keep(message messages.Message) {
+	s.Require().NoError(s.store.Append(context.Background(), messages.NewRecord(message, "203.0.113.7", "test-agent")))
 }
 
 func (s *testSuite) TestTheSenderIsStored() {
-	s.Require().NoError(s.store.Append(context.Background(), record("hello", start)))
+	s.keep(s.sent("hello", start))
 
-	var ip, userAgent, authorID string
-	s.Require().NoError(s.db.QueryRowContext(context.Background(),
-		`SELECT ip, user_agent, author_id FROM messages`).Scan(&ip, &userAgent, &authorID))
+	var ip, userAgent string
+	s.Require().NoError(s.db.On(context.Background()).QueryRowContext(context.Background(),
+		`SELECT ip, user_agent FROM messages`).Scan(&ip, &userAgent))
 
-	s.Equal([]string{"203.0.113.7", "test-agent", "some-uuid"}, []string{ip, userAgent, authorID})
+	s.Equal([]string{"203.0.113.7", "test-agent"}, []string{ip, userAgent})
 }
 
-func (s *testSuite) TestTheBackfillPrefixesOnlyTheMessagesFromBeforeUsernames() {
+func (s *testSuite) removed(message messages.Message) {
+	snapshot := message.TakeSnapshot()
+	s.Require().NoError(postgres_removal_store.New(s.db).Save(context.Background(),
+		removals.Snapshot{MessageID: snapshot.ID, RemovedAt: snapshot.SentAt.Add(time.Minute)}))
+}
+
+func (s *testSuite) TestARemovedMessageIsNeitherShownNorReadAndIsStillKept() {
 	ctx := context.Background()
-	usernames := time.Date(2026, 9, 17, 14, 31, 30, 0, time.UTC)
+	insult := s.sent("insult", start)
+	s.keep(insult)
+	s.keep(s.sent("hello", start.Add(time.Second)))
+	s.removed(insult)
 
-	guest := record("guest", usernames.Add(-time.Minute))
-	player := messages.NewRecord(record("player", usernames.Add(time.Minute)).Message().
-		Named(messages.AuthorOf("Bob_the_player", false, 0, 0, messages.Title{})), "some-uuid", "203.0.113.7", "test-agent")
-	s.Require().NoError(s.store.Append(ctx, guest))
-	s.Require().NoError(s.store.Append(ctx, player))
+	_, err := s.store.Message(ctx, "id-insult", start, 10)
+	s.Require().ErrorIs(err, messages.ErrNotShown, "nobody answers or reacts to a removed message")
 
-	s.runMigration("20260917200000_guest_prefix_backfill.up.sql")
-	s.Equal([]string{"guest_Bob", "Bob_the_player"}, s.names())
-
-	s.runMigration("20260917200000_guest_prefix_backfill.down.sql")
-	s.Equal([]string{"Bob", "Bob_the_player"}, s.names())
+	kept, err := s.store.KeptMessage(ctx, "id-insult", start)
+	s.Require().NoError(err, "the row stays, as evidence")
+	s.Equal(insult.TakeSnapshot().Text, kept.TakeSnapshot().Text)
+	s.Equal(insult.TakeSnapshot().Account, kept.TakeSnapshot().Account)
 }
 
-func (s *testSuite) runMigration(name string) {
-	query, err := migrations.FS.ReadFile(name)
+func (s *testSuite) TestAKeptGifIsReadWithItsAddress() {
+	gif := messages.Gif{URL: "https://static.klipy.com/ii/935d7ab9/14/af/SE72470w.webp", Width: 220, Height: 124}
+	sent := messages.Restored(s.T(), messages.Snapshot{
+		ID: "id-gif", SentAt: start, Account: messages.AccountID{15: 1}, Room: messages.World, Country: "fr", Gif: gif,
+	})
+	s.keep(sent)
+
+	kept, err := s.store.KeptMessage(context.Background(), "id-gif", start)
 	s.Require().NoError(err)
-	_, err = s.db.ExecContext(context.Background(), string(query))
-	s.Require().NoError(err)
+	s.Equal(gif, kept.TakeSnapshot().Gif)
+	s.Empty(kept.TakeSnapshot().Text)
 }
 
-func (s *testSuite) names() []string {
-	rows, err := s.db.QueryContext(context.Background(), `SELECT name FROM messages ORDER BY seq`)
-	s.Require().NoError(err)
-	defer func() { _ = rows.Close() }()
+func (s *testSuite) TestARemovedMessageKeepsItsPlaceInTheWindow() {
+	older := s.sent("older", start)
+	insult := s.sent("insult", start.Add(time.Second))
+	s.keep(older)
+	s.keep(insult)
+	s.removed(insult)
 
-	var names []string
-	for rows.Next() {
-		var name string
-		s.Require().NoError(rows.Scan(&name))
-		names = append(names, name)
+	_, err := s.store.Message(context.Background(), "id-older", start, 1)
+	s.Require().ErrorIs(err, messages.ErrNotShown, "a window of one holds the removed message, as the history does")
+}
+
+func (s *testSuite) TestAMessageIsKeptOnlyInsideTheRetention() {
+	ctx := context.Background()
+	s.keep(s.sent("old", start))
+
+	for id, since := range map[messages.MessageID]time.Time{
+		"id-old":     start.Add(time.Second),
+		"id-unknown": start,
+	} {
+		_, err := s.store.KeptMessage(ctx, id, since)
+		s.Require().ErrorIs(err, messages.ErrNotKept, id)
 	}
-	s.Require().NoError(rows.Err())
-	return names
 }

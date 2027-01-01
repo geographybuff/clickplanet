@@ -4,7 +4,7 @@
 // @ts-nocheck
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
-import { Message, proto3, protoInt64 } from "@bufbuild/protobuf";
+import { Message, proto3, protoInt64, Timestamp } from "@bufbuild/protobuf";
 
 /**
  * @generated from message auth.v1.GetVerifyingKeyRequest
@@ -274,6 +274,607 @@ export class Account extends Message<Account> {
 
   static equals(a: Account | PlainMessage<Account> | undefined, b: Account | PlainMessage<Account> | undefined): boolean {
     return proto3.util.equals(Account, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetOperatorRequest
+ */
+export class GetOperatorRequest extends Message<GetOperatorRequest> {
+  /**
+   * @generated from field: string cookie = 1;
+   */
+  cookie = "";
+
+  constructor(data?: PartialMessage<GetOperatorRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetOperatorRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "cookie", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetOperatorRequest {
+    return new GetOperatorRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetOperatorRequest {
+    return new GetOperatorRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetOperatorRequest {
+    return new GetOperatorRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetOperatorRequest | PlainMessage<GetOperatorRequest> | undefined, b: GetOperatorRequest | PlainMessage<GetOperatorRequest> | undefined): boolean {
+    return proto3.util.equals(GetOperatorRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetOperatorResponse
+ */
+export class GetOperatorResponse extends Message<GetOperatorResponse> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  constructor(data?: PartialMessage<GetOperatorResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetOperatorResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetOperatorResponse {
+    return new GetOperatorResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetOperatorResponse {
+    return new GetOperatorResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetOperatorResponse {
+    return new GetOperatorResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetOperatorResponse | PlainMessage<GetOperatorResponse> | undefined, b: GetOperatorResponse | PlainMessage<GetOperatorResponse> | undefined): boolean {
+    return proto3.util.equals(GetOperatorResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetTokenOperatorRequest
+ */
+export class GetTokenOperatorRequest extends Message<GetTokenOperatorRequest> {
+  /**
+   * As the caller sent it, after "Bearer ".
+   *
+   * @generated from field: string token = 1;
+   */
+  token = "";
+
+  constructor(data?: PartialMessage<GetTokenOperatorRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetTokenOperatorRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTokenOperatorRequest {
+    return new GetTokenOperatorRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTokenOperatorRequest {
+    return new GetTokenOperatorRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTokenOperatorRequest {
+    return new GetTokenOperatorRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTokenOperatorRequest | PlainMessage<GetTokenOperatorRequest> | undefined, b: GetTokenOperatorRequest | PlainMessage<GetTokenOperatorRequest> | undefined): boolean {
+    return proto3.util.equals(GetTokenOperatorRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetTokenOperatorResponse
+ */
+export class GetTokenOperatorResponse extends Message<GetTokenOperatorResponse> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  /**
+   * The app the token was issued to, as it named itself.
+   *
+   * @generated from field: string client = 2;
+   */
+  client = "";
+
+  constructor(data?: PartialMessage<GetTokenOperatorResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetTokenOperatorResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "client", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetTokenOperatorResponse {
+    return new GetTokenOperatorResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetTokenOperatorResponse {
+    return new GetTokenOperatorResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetTokenOperatorResponse {
+    return new GetTokenOperatorResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetTokenOperatorResponse | PlainMessage<GetTokenOperatorResponse> | undefined, b: GetTokenOperatorResponse | PlainMessage<GetTokenOperatorResponse> | undefined): boolean {
+    return proto3.util.equals(GetTokenOperatorResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetDiscordGrantRequest
+ */
+export class GetDiscordGrantRequest extends Message<GetDiscordGrantRequest> {
+  /**
+   * @generated from field: string grant_id = 1;
+   */
+  grantId = "";
+
+  constructor(data?: PartialMessage<GetDiscordGrantRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetDiscordGrantRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "grant_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetDiscordGrantRequest {
+    return new GetDiscordGrantRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetDiscordGrantRequest {
+    return new GetDiscordGrantRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetDiscordGrantRequest {
+    return new GetDiscordGrantRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetDiscordGrantRequest | PlainMessage<GetDiscordGrantRequest> | undefined, b: GetDiscordGrantRequest | PlainMessage<GetDiscordGrantRequest> | undefined): boolean {
+    return proto3.util.equals(GetDiscordGrantRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetDiscordGrantResponse
+ */
+export class GetDiscordGrantResponse extends Message<GetDiscordGrantResponse> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  /**
+   * @generated from field: string discord_user_id = 2;
+   */
+  discordUserId = "";
+
+  /**
+   * A Discord access token with the scope guilds.join: it adds the user to the game's server. The caller keeps it
+   * for that call alone.
+   *
+   * @generated from field: string access_token = 3;
+   */
+  accessToken = "";
+
+  constructor(data?: PartialMessage<GetDiscordGrantResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetDiscordGrantResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "discord_user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "access_token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetDiscordGrantResponse {
+    return new GetDiscordGrantResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetDiscordGrantResponse {
+    return new GetDiscordGrantResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetDiscordGrantResponse {
+    return new GetDiscordGrantResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetDiscordGrantResponse | PlainMessage<GetDiscordGrantResponse> | undefined, b: GetDiscordGrantResponse | PlainMessage<GetDiscordGrantResponse> | undefined): boolean {
+    return proto3.util.equals(GetDiscordGrantResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetDiscordUsersRequest
+ */
+export class GetDiscordUsersRequest extends Message<GetDiscordUsersRequest> {
+  /**
+   * Empty: from the first account. Else the accounts after this one.
+   *
+   * @generated from field: string after_account_id = 1;
+   */
+  afterAccountId = "";
+
+  /**
+   * 0 is 500, and more is 500.
+   *
+   * @generated from field: uint32 limit = 2;
+   */
+  limit = 0;
+
+  constructor(data?: PartialMessage<GetDiscordUsersRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetDiscordUsersRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "after_account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "limit", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetDiscordUsersRequest {
+    return new GetDiscordUsersRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetDiscordUsersRequest {
+    return new GetDiscordUsersRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetDiscordUsersRequest {
+    return new GetDiscordUsersRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetDiscordUsersRequest | PlainMessage<GetDiscordUsersRequest> | undefined, b: GetDiscordUsersRequest | PlainMessage<GetDiscordUsersRequest> | undefined): boolean {
+    return proto3.util.equals(GetDiscordUsersRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetDiscordUsersResponse
+ */
+export class GetDiscordUsersResponse extends Message<GetDiscordUsersResponse> {
+  /**
+   * @generated from field: repeated auth.v1.DiscordUser users = 1;
+   */
+  users: DiscordUser[] = [];
+
+  constructor(data?: PartialMessage<GetDiscordUsersResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetDiscordUsersResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "users", kind: "message", T: DiscordUser, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetDiscordUsersResponse {
+    return new GetDiscordUsersResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetDiscordUsersResponse {
+    return new GetDiscordUsersResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetDiscordUsersResponse {
+    return new GetDiscordUsersResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetDiscordUsersResponse | PlainMessage<GetDiscordUsersResponse> | undefined, b: GetDiscordUsersResponse | PlainMessage<GetDiscordUsersResponse> | undefined): boolean {
+    return proto3.util.equals(GetDiscordUsersResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.DiscordUser
+ */
+export class DiscordUser extends Message<DiscordUser> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  /**
+   * @generated from field: string discord_user_id = 2;
+   */
+  discordUserId = "";
+
+  constructor(data?: PartialMessage<DiscordUser>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.DiscordUser";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "discord_user_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DiscordUser {
+    return new DiscordUser().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DiscordUser {
+    return new DiscordUser().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DiscordUser {
+    return new DiscordUser().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DiscordUser | PlainMessage<DiscordUser> | undefined, b: DiscordUser | PlainMessage<DiscordUser> | undefined): boolean {
+    return proto3.util.equals(DiscordUser, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.SearchEmailsRequest
+ */
+export class SearchEmailsRequest extends Message<SearchEmailsRequest> {
+  /**
+   * Matched anywhere in the address, in any case.
+   *
+   * @generated from field: string text = 1;
+   */
+  text = "";
+
+  /**
+   * 0 is 500, and more is 500.
+   *
+   * @generated from field: uint32 limit = 2;
+   */
+  limit = 0;
+
+  /**
+   * How many matches to skip: the page after a full one starts at its offset plus its limit.
+   *
+   * @generated from field: uint32 offset = 3;
+   */
+  offset = 0;
+
+  constructor(data?: PartialMessage<SearchEmailsRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.SearchEmailsRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "limit", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 3, name: "offset", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SearchEmailsRequest {
+    return new SearchEmailsRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SearchEmailsRequest {
+    return new SearchEmailsRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SearchEmailsRequest {
+    return new SearchEmailsRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SearchEmailsRequest | PlainMessage<SearchEmailsRequest> | undefined, b: SearchEmailsRequest | PlainMessage<SearchEmailsRequest> | undefined): boolean {
+    return proto3.util.equals(SearchEmailsRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.SearchEmailsResponse
+ */
+export class SearchEmailsResponse extends Message<SearchEmailsResponse> {
+  /**
+   * @generated from field: repeated auth.v1.EmailHolder holders = 1;
+   */
+  holders: EmailHolder[] = [];
+
+  constructor(data?: PartialMessage<SearchEmailsResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.SearchEmailsResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "holders", kind: "message", T: EmailHolder, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SearchEmailsResponse {
+    return new SearchEmailsResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SearchEmailsResponse {
+    return new SearchEmailsResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SearchEmailsResponse {
+    return new SearchEmailsResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SearchEmailsResponse | PlainMessage<SearchEmailsResponse> | undefined, b: SearchEmailsResponse | PlainMessage<SearchEmailsResponse> | undefined): boolean {
+    return proto3.util.equals(SearchEmailsResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.EmailHolder
+ */
+export class EmailHolder extends Message<EmailHolder> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  /**
+   * As kept: an emailed code's in lower case, Google's and Discord's as they gave it.
+   *
+   * @generated from field: string email = 2;
+   */
+  email = "";
+
+  /**
+   * The identity that verified it: "google", "discord" or "email".
+   *
+   * @generated from field: string provider = 3;
+   */
+  provider = "";
+
+  /**
+   * @generated from field: google.protobuf.Timestamp linked_at = 4;
+   */
+  linkedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<EmailHolder>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.EmailHolder";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "email", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "provider", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "linked_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): EmailHolder {
+    return new EmailHolder().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): EmailHolder {
+    return new EmailHolder().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): EmailHolder {
+    return new EmailHolder().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: EmailHolder | PlainMessage<EmailHolder> | undefined, b: EmailHolder | PlainMessage<EmailHolder> | undefined): boolean {
+    return proto3.util.equals(EmailHolder, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetEmailRequest
+ */
+export class GetEmailRequest extends Message<GetEmailRequest> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  constructor(data?: PartialMessage<GetEmailRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetEmailRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetEmailRequest {
+    return new GetEmailRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetEmailRequest {
+    return new GetEmailRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetEmailRequest {
+    return new GetEmailRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetEmailRequest | PlainMessage<GetEmailRequest> | undefined, b: GetEmailRequest | PlainMessage<GetEmailRequest> | undefined): boolean {
+    return proto3.util.equals(GetEmailRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.GetEmailResponse
+ */
+export class GetEmailResponse extends Message<GetEmailResponse> {
+  /**
+   * Unset: the account holds no verified address, a guest's, or auth knows no such account.
+   *
+   * @generated from field: optional string email = 1;
+   */
+  email?: string;
+
+  constructor(data?: PartialMessage<GetEmailResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.GetEmailResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "email", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetEmailResponse {
+    return new GetEmailResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetEmailResponse {
+    return new GetEmailResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetEmailResponse {
+    return new GetEmailResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetEmailResponse | PlainMessage<GetEmailResponse> | undefined, b: GetEmailResponse | PlainMessage<GetEmailResponse> | undefined): boolean {
+    return proto3.util.equals(GetEmailResponse, a, b);
   }
 }
 

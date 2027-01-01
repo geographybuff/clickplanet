@@ -34,7 +34,9 @@ func TestSinkFramesAMessage(t *testing.T) {
 	stream := &recorder{}
 
 	err := listen_for_events_handler.NewSink(stream).Send(listen_for_events_usecase.Event{
-		Update: feed.MessageSent(messages.NewMessage("message-1", time.Time{}, messages.NoAccount, "", "hello").Named(messages.AuthorOf("Bob", false, 0, 0, messages.Title{}))),
+		Update: feed.MessageSent(messages.Restored(t, messages.Snapshot{
+			ID: "message-1", Account: messages.AccountID{15: 2}, Text: "hello",
+		})),
 	})
 
 	require.NoError(t, err)
@@ -44,7 +46,7 @@ func TestSinkFramesAMessage(t *testing.T) {
 	require.NotNil(t, message, "a message travels as the message case")
 	assert.Nil(t, stream.sent[0].GetHeartbeat())
 	assert.Equal(t, "message-1", message.GetId())
-	assert.Equal(t, "Bob", message.GetAuthorName())
+	assert.Equal(t, messages.AccountID{15: 2}.String(), message.GetAuthorAccountId())
 	assert.Equal(t, "hello", message.GetText())
 }
 
@@ -52,7 +54,7 @@ func TestSinkFramesNewReactions(t *testing.T) {
 	stream := &recorder{}
 
 	err := listen_for_events_handler.NewSink(stream).Send(listen_for_events_usecase.Event{
-		Update: feed.ReactionsChanged(reactions.TallyFor("message-1", []reactions.Count{reactions.CountOf(reactions.Reaction(chatv1.Reaction_REACTION_SKULL), 2, false, nil, nil)}, 4)),
+		Update: feed.ReactionsChanged(messages.Restored(t, messages.Snapshot{ID: "message-1"}), reactions.TallyFor("message-1", []reactions.Count{reactions.CountOf(reactions.Reaction(chatv1.Reaction_REACTION_SKULL), 2, false, nil)}, 4)),
 	})
 
 	require.NoError(t, err)
@@ -85,6 +87,22 @@ func TestSinkFramesAnAnnouncement(t *testing.T) {
 	assert.Equal(t, announcementID, announcement.GetId())
 	assert.Equal(t, "bomb", announcement.GetKind())
 	assert.JSONEq(t, `{"country":"fr"}`, announcement.GetPayload())
+}
+
+func TestSinkFramesARemoval(t *testing.T) {
+	stream := &recorder{}
+
+	err := listen_for_events_handler.NewSink(stream).Send(listen_for_events_usecase.Event{
+		Update: feed.MessageRemoved("message-1"),
+	})
+
+	require.NoError(t, err)
+	require.Len(t, stream.sent, 1)
+
+	removed := stream.sent[0].GetMessageRemoved()
+	require.NotNil(t, removed, "a removal travels as the message_removed case")
+	assert.Nil(t, stream.sent[0].GetMessage())
+	assert.Equal(t, "message-1", removed.GetMessageId())
 }
 
 func TestSinkFramesAHeartbeat(t *testing.T) {

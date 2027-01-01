@@ -1,11 +1,8 @@
 package history_query_test
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"slices"
 	"testing"
 	"time"
 
@@ -14,7 +11,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	chatv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/chat/v1"
-	playerv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/player/v1"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/announcements"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/announcements/postgres_announcement_store"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/chatv1controller/get_history_handler/history_query"
@@ -23,37 +19,16 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/migrations"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/reactions"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/reactions/postgres_reaction_store"
+	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/removals"
+	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/removals/postgres_removal_store"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/seen/postgres_seen_store"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cppg"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cppg/cppgtest"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
 
 func TestRunSuite(t *testing.T) {
 	suite.Run(t, new(testSuite))
-}
-
-type fakeAuthors struct {
-	named map[messages.AccountID]*playerv1.Author
-	asked [][]messages.AccountID
-	err   error
-}
-
-func (f *fakeAuthors) Authors(
-	_ context.Context,
-	accounts []messages.AccountID,
-) (map[messages.AccountID]*playerv1.Author, error) {
-	f.asked = append(f.asked, accounts)
-	if f.err != nil {
-		return nil, f.err
-	}
-
-	found := make(map[messages.AccountID]*playerv1.Author, len(accounts))
-	for _, account := range accounts {
-		if author, known := f.named[account]; known {
-			found[account] = author
-		}
-	}
-	return found, nil
 }
 
 type testSuite struct {
@@ -64,7 +39,6 @@ type testSuite struct {
 	reactions     *postgres_reaction_store.Store
 	announcements *postgres_announcement_store.Store
 	seen          *postgres_seen_store.Store
-	authors       *fakeAuthors
 }
 
 const (
@@ -89,7 +63,7 @@ var (
 )
 
 func (s *testSuite) SetupSuite() {
-	s.db = cppg.StartTestServer(s.T()).OpenSchema(s.T(), "chat", migrations.FS)
+	s.db = cppgtest.StartServer(s.T()).OpenSchema(s.T(), "chat", migrations.FS)
 	s.messages = postgres_message_store.New(s.db)
 	s.reactions = postgres_reaction_store.New(s.db)
 	s.announcements = postgres_announcement_store.New(s.db)
@@ -98,28 +72,49 @@ func (s *testSuite) SetupSuite() {
 
 func (s *testSuite) SetupTest() {
 	s.Require().NoError(s.db.Purge(s.T().Context()))
-	s.authors = &fakeAuthors{named: map[messages.AccountID]*playerv1.Author{
-		ada: {AccountId: ada.String(), Name: "Ada"},
-		bob: {AccountId: bob.String(), Name: "Bob"},
-	}}
 }
 
 func (s *testSuite) query() *history_query.PostgresQuery {
-	return history_query.NewPostgresQuery(s.db, s.authors, cptime.NewFixedClock(now), historySize, historyRetention)
+	return history_query.NewPostgresQuery(s.db, cptime.NewFixedClock(now), historySize, historyRetention)
 }
 
 func (s *testSuite) history(viewer messages.AccountID) *chatv1.GetHistoryResponse {
-	answer, err := s.query().History(s.T().Context(), viewer)
+	return s.historyIn(viewer, messages.World)
+}
+
+func (s *testSuite) historyIn(viewer messages.AccountID, room messages.Room) *chatv1.GetHistoryResponse {
+	answer, err := s.query().History(s.T().Context(), viewer, room)
 	s.Require().NoError(err)
 	return answer
 }
 
+func (s *testSuite) keep(kept messages.Snapshot) {
+	s.Require().NoError(s.messages.Append(s.T().Context(),
+		messages.NewRecord(messages.Restored(s.T(), kept), "203.0.113.7", "test-agent")))
+}
+
 func (s *testSuite) sentAt(text string, account messages.AccountID, at time.Time) {
-	s.Require().NoError(s.messages.Append(s.T().Context(), messages.NewRecord(messages.NewMessage(messages.MessageID(text), at, account, "fr", text), "browser-1", "203.0.113.7", "test-agent")))
+	s.keep(messages.Snapshot{ID: messages.MessageID(text), SentAt: at, Account: account, Country: "fr", Text: text})
+}
+
+func (s *testSuite) repliedAt(text string, account messages.AccountID, at time.Time, replyTo messages.MessageID) {
+	s.keep(messages.Snapshot{
+		ID: messages.MessageID(text), SentAt: at, Account: account, Country: "fr", Text: text,
+		Quote: messages.Quote{MessageID: replyTo},
+	})
+}
+
+func (s *testSuite) legacy(at time.Time) {
+	s.keep(messages.Snapshot{ID: "legacy", SentAt: at, Country: "fr", Text: "legacy"})
 }
 
 func (s *testSuite) sent(text string, ago time.Duration) {
 	s.sentAt(text, ada, now.Add(-ago))
+}
+
+func (s *testSuite) removed(text string) {
+	s.Require().NoError(postgres_removal_store.New(s.db).Save(s.T().Context(),
+		removals.Snapshot{MessageID: messages.MessageID(text), RemovedAt: now.Add(-time.Minute)}))
 }
 
 func (s *testSuite) reacted(text string, reaction reactions.Reaction, reactor reactions.Reactor, on bool, at time.Time) {
@@ -131,7 +126,12 @@ func (s *testSuite) reacted(text string, reaction reactions.Reaction, reactor re
 }
 
 func (s *testSuite) announced(id announcements.AnnouncementID, kind announcements.Kind, at time.Time) {
-	s.Require().NoError(s.announcements.Append(s.T().Context(), announcements.NewAnnouncement(id, kind, at, json.RawMessage(`{"country":"fr","ground":"de","tile":42,"cleared":3}`))))
+	s.announcedIn(id, kind, at, messages.World)
+}
+
+func (s *testSuite) announcedIn(id announcements.AnnouncementID, kind announcements.Kind, at time.Time, room messages.Room) {
+	_, err := s.announcements.AppendOnce(s.T().Context(), announcements.NewAnnouncement(id, kind, at, json.RawMessage(`{"country":"fr","ground":"de","tile":42,"cleared":3}`)).WithRoom(room))
+	s.Require().NoError(err)
 }
 
 func texts(answer *chatv1.GetHistoryResponse) []string {
@@ -191,69 +191,61 @@ func (s *testSuite) TestAMessageCarriesWhatItsRowHolds() {
 	s.Equal("hello", message.GetText())
 }
 
-func (s *testSuite) TestEachMessageIsNamedByWhoItsAccountIsNow() {
-	title := &playerv1.Title{
-		Id: "settler", Name: "Settler", Rank: &playerv1.Rank{TrackId: "conquest", TrackName: "Conquest", Number: 1, Count: 5},
-	}
-	s.authors.named[ada] = &playerv1.Author{
-		AccountId: ada.String(), Name: "Ada Lovelace", Admin: true, Color: playerv1.NameColor_NAME_COLOR_TEAL, Streak: 12,
-		WornTitle: title,
-	}
-	s.sent("one", 2*time.Hour)
-	s.sent("two", time.Hour)
-
-	for _, message := range s.history(ada).GetMessages() {
-		s.Equal("Ada Lovelace", message.GetAuthorName(), message.GetText())
-		s.True(message.GetAuthorAdmin(), message.GetText())
-		s.Equal(playerv1.NameColor_NAME_COLOR_TEAL, message.GetAuthorColor(), message.GetText())
-		s.Equal(uint32(12), message.GetAuthorStreak(), message.GetText())
-		s.True(proto.Equal(title, message.GetAuthorTitle()), message.GetText())
-	}
-}
-
-func (s *testSuite) TestOneAccountIsAskedAboutOnceHoweverMuchItSaid() {
-	s.sent("one", 2*time.Hour)
-	s.sent("two", time.Hour)
-
-	s.history(ada)
-
-	s.Equal([][]messages.AccountID{{ada}}, s.authors.asked, "a page costs one ask, not one per message")
-}
-
-func (s *testSuite) TestADeletedAccountIsNoLongerNamed() {
-	delete(s.authors.named, ada)
+func (s *testSuite) TestEachMessageSaysWhoseItIsAndTheMessagesFromBeforeAccountsNobodys() {
+	s.legacy(now.Add(-2 * time.Hour))
 	s.sent("hello", time.Hour)
 
-	message := s.history(ada).GetMessages()[0]
+	shown := s.history(ada).GetMessages()
 
-	s.Equal(history_query.DeletedName, message.GetAuthorName(), "showing the old name would undo the deletion")
-	s.False(message.GetAuthorAdmin())
-	s.Equal(playerv1.NameColor_NAME_COLOR_UNSPECIFIED, message.GetAuthorColor())
-	s.Zero(message.GetAuthorStreak())
-	s.Nil(message.GetAuthorTitle())
-	s.Equal("hello", message.GetText(), "what it said stays: a thread keeps its shape")
+	s.Empty(shown[0].GetAuthorAccountId(), "not an id of zeros")
+	s.Equal(ada.String(), shown[1].GetAuthorAccountId(), "the page names it, by its account")
 }
 
-func (s *testSuite) TestAMessageFromBeforeAccountsKeepsTheNameItCarries() {
-	s.Require().NoError(s.messages.Append(s.T().Context(), messages.NewRecord(messages.NewMessage("legacy", now.Add(-time.Hour), messages.NoAccount, "fr", "legacy").Named(messages.AuthorOf("guest_Bob", true, 0, 0, messages.Title{})), "browser-1", "203.0.113.7", "test-agent")))
+func (s *testSuite) TestAReplyCarriesWhatTheMessageItRepliesToSaidAndWhoSaidIt() {
+	s.sentAt("question", bob, now.Add(-2*time.Hour))
+	s.repliedAt("answer", ada, now.Add(-time.Hour), "question")
 
-	message := s.history(ada).GetMessages()[0]
+	shown := s.history(ada).GetMessages()
 
-	s.Equal("guest_Bob", message.GetAuthorName(), "it has no account to read a name from")
-	s.True(message.GetAuthorAdmin())
-	s.Empty(slices.Concat(s.authors.asked...), "and nobody is asked about it")
+	s.Nil(shown[0].GetReplyTo(), "a plain message quotes nothing")
+	s.True(proto.Equal(&chatv1.Quote{
+		MessageId: "question", AuthorAccountId: bob.String(), Body: &chatv1.Quote_Text{Text: "question"},
+	}, shown[1].GetReplyTo()), "%v", shown[1].GetReplyTo())
 }
 
-func (s *testSuite) TestOneAskNamesTheSendersAndThePeopleUnderTheirReactions() {
-	s.sent("hello", time.Hour)
-	s.reacted("hello", clown, reactions.ReactorOf(bob), true, now.Add(-time.Minute))
-	s.reacted("hello", laugh, reactions.ReactorOf(ada), true, now)
+func (s *testSuite) TestAReplyStillQuotesAMessageTheWindowLeftOut() {
+	s.sentAt("question", bob, now.Add(-4*time.Hour))
+	s.sent("filler", 3*time.Hour)
+	s.repliedAt("answer", ada, now.Add(-time.Hour), "question")
 
-	message := s.history(ada).GetMessages()[0]
+	answer := s.history(ada)
 
-	s.Equal("Ada", message.GetAuthorName())
-	s.Equal([]string{"Bob"}, message.GetReactions()[0].GetReactors())
-	s.Equal([][]messages.AccountID{{ada, bob}}, s.authors.asked, "the sender and the reactor in one, each once")
+	s.Equal([]string{"filler", "answer"}, texts(answer))
+	s.Equal("question", answer.GetMessages()[1].GetReplyTo().GetText())
+	s.Equal(bob.String(), answer.GetMessages()[1].GetReplyTo().GetAuthorAccountId())
+}
+
+func (s *testSuite) TestAReplyToAMessageThatIsGoneQuotesNothing() {
+	s.sentAt("expired", bob, now.Add(-25*time.Hour))
+	s.repliedAt("late answer", ada, now.Add(-time.Hour), "expired")
+	s.repliedAt("lost answer", ada, now.Add(-time.Minute), "pruned")
+
+	shown := s.history(ada).GetMessages()
+
+	s.Require().Len(shown, 2)
+	for _, message := range shown {
+		s.Nil(message.GetReplyTo(), message.GetText())
+	}
+}
+
+func (s *testSuite) TestTheQuoteOfAMessageFromBeforeAccountsSaysNobodys() {
+	s.legacy(now.Add(-2 * time.Hour))
+	s.repliedAt("answer", ada, now.Add(-time.Hour), "legacy")
+
+	quote := s.history(ada).GetMessages()[1].GetReplyTo()
+
+	s.Equal("legacy", quote.GetText())
+	s.Empty(quote.GetAuthorAccountId())
 }
 
 func (s *testSuite) TestEachMessageCarriesItsReactionsMarkedForTheViewer() {
@@ -268,7 +260,7 @@ func (s *testSuite) TestEachMessageCarriesItsReactionsMarkedForTheViewer() {
 		s.Equal(chatv1.Reaction_REACTION_CLOWN, count.GetReaction(), viewer.String())
 		s.Equal(uint32(1), count.GetCount(), viewer.String())
 		s.Equal(mine, count.GetMine(), viewer.String())
-		s.Equal([]string{"Ada"}, count.GetReactors(), viewer.String())
+		s.Equal([]string{ada.String()}, count.GetReactorAccountIds(), viewer.String())
 		s.Equal(uint64(1), message.GetReactionsVersion(), viewer.String())
 	}
 }
@@ -283,9 +275,9 @@ func (s *testSuite) TestReactionsKeepThePlaceTheyFirstAppearedInAndSoDoThePeople
 
 	s.Require().Len(counts, 2)
 	s.Equal(chatv1.Reaction_REACTION_CLOWN, counts[0].GetReaction())
-	s.Equal([]string{"Bob", "Ada"}, counts[0].GetReactors())
+	s.Equal([]string{bob.String(), ada.String()}, counts[0].GetReactorAccountIds())
 	s.Equal(chatv1.Reaction_REACTION_LAUGH, counts[1].GetReaction())
-	s.Equal([]string{"Ada"}, counts[1].GetReactors())
+	s.Equal([]string{ada.String()}, counts[1].GetReactorAccountIds())
 }
 
 func (s *testSuite) TestAMessageNobodyReactedToHasNoReactionsAtVersionZero() {
@@ -308,7 +300,7 @@ func (s *testSuite) TestAMessageWhoseReactionsWereAllTakenOffKeepsItsVersion() {
 	s.Equal(uint64(2), message.GetReactionsVersion(), "a client holding version 1 must learn of version 2")
 }
 
-func (s *testSuite) TestSomebodyNobodyCanNameIsCountedWithoutBeingNamed() {
+func (s *testSuite) TestAGuestTagFromBeforeAccountsIsCountedAndCarriesNoAccount() {
 	gone := messages.AccountID{15: 9}
 	s.sent("hello", time.Hour)
 	s.reacted("hello", clown, reactions.ReactorOf(ada), true, now.Add(-2*time.Minute))
@@ -318,26 +310,23 @@ func (s *testSuite) TestSomebodyNobodyCanNameIsCountedWithoutBeingNamed() {
 	count := s.history(ada).GetMessages()[0].GetReactions()[0]
 
 	s.Equal(uint32(3), count.GetCount())
-	s.Equal([]string{"Ada"}, count.GetReactors(), "a list of reactions is not the place to say somebody is gone")
-	s.Equal([][]messages.AccountID{{ada, gone}}, s.authors.asked, "a guest tag is nobody, so nobody is asked about it")
+	s.Equal([]string{ada.String(), gone.String()}, count.GetReactorAccountIds(), "the page names who it still can")
 }
 
-func (s *testSuite) TestACountNamesOnlyItsFirstReactors() {
+func (s *testSuite) TestACountCarriesOnlyItsFirstReactors() {
 	s.sent("hello", time.Hour)
 	reactors := history_query.NamedReactors + 5
-	names := make([]string, 0, reactors)
+	ids := make([]string, 0, reactors)
 	for i := range reactors {
 		account := messages.AccountID{14: 1, 15: byte(i)}
-		name := fmt.Sprintf("Player%02d", i)
-		s.authors.named[account] = &playerv1.Author{AccountId: account.String(), Name: name}
-		names = append(names, name)
+		ids = append(ids, account.String())
 		s.reacted("hello", clown, reactions.ReactorOf(account), true, now.Add(time.Duration(i-reactors)*time.Second))
 	}
 
 	count := s.history(ada).GetMessages()[0].GetReactions()[0]
 
 	s.Equal(uint32(reactors), count.GetCount()) //nolint:gosec // a small test count.
-	s.Equal(names[:history_query.NamedReactors], count.GetReactors())
+	s.Equal(ids[:history_query.NamedReactors], count.GetReactorAccountIds())
 }
 
 func (s *testSuite) TestTheHistoryCarriesTheNewestAnnouncementsOldestFirst() {
@@ -383,26 +372,19 @@ func (s *testSuite) TestAReactionTheProtoDoesNotNameIsAnError() {
 	s.sent("hello", time.Hour)
 	s.reacted("hello", reactions.Reaction(99), reactions.ReactorOf(ada), true, now)
 
-	_, err := s.query().History(s.T().Context(), ada)
+	_, err := s.query().History(s.T().Context(), ada, messages.World)
 
 	s.ErrorIs(err, history_query.ErrUnknownReaction)
 }
 
 func (s *testSuite) TestAnAnnouncementOfAKindNobodyKnowsIsAnError() {
+	_, err := s.db.On(s.T().Context()).ExecContext(s.T().Context(), `ALTER TYPE announcement_kind ADD VALUE IF NOT EXISTS 'meteor'`)
+	s.Require().NoError(err)
 	s.announced(latest, announcements.Kind("meteor"), now.Add(-time.Hour))
 
-	_, err := s.query().History(s.T().Context(), ada)
+	_, err = s.query().History(s.T().Context(), ada, messages.World)
 
 	s.ErrorIs(err, history_query.ErrUnknownKind)
-}
-
-func (s *testSuite) TestAHistoryNobodyCanBeNamedInIsARefusal() {
-	s.sent("hello", time.Hour)
-	s.authors.err = errors.New("the player module is down")
-
-	_, err := s.query().History(s.T().Context(), ada)
-
-	s.ErrorIs(err, s.authors.err, "a chat of anonymous messages is worse than none")
 }
 
 func uuidOf(id announcements.AnnouncementID) string {
@@ -411,7 +393,7 @@ func uuidOf(id announcements.AnnouncementID) string {
 
 func (s *testSuite) TestTheHistorySaysUntilWhenTheViewerSawTheChat() {
 	at := now.Add(-time.Minute).Add(123 * time.Millisecond)
-	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, at))
+	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, messages.World, at))
 
 	s.Equal(at.UnixMilli(), s.history(ada).GetSeenUntilUnixMs())
 	s.Zero(s.history(bob).GetSeenUntilUnixMs(), "an account with no mark has seen nothing")
@@ -419,15 +401,15 @@ func (s *testSuite) TestTheHistorySaysUntilWhenTheViewerSawTheChat() {
 
 func (s *testSuite) TestTheSeenMarkOnlyMovesForward() {
 	later := now.Add(-time.Minute)
-	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, later))
-	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, later.Add(-time.Hour)))
+	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, messages.World, later))
+	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, messages.World, later.Add(-time.Hour)))
 
 	s.Equal(later.UnixMilli(), s.history(ada).GetSeenUntilUnixMs())
 }
 
 func (s *testSuite) TestADeletedSeenMarkIsGoneAndOnlyThatOne() {
-	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, now))
-	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), bob, now))
+	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, messages.World, now))
+	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), bob, messages.World, now))
 
 	s.Require().NoError(s.seen.DeleteSeen(s.T().Context(), ada))
 	s.Require().NoError(s.seen.DeleteSeen(s.T().Context(), ada), "deleting no mark is no error")
@@ -437,7 +419,149 @@ func (s *testSuite) TestADeletedSeenMarkIsGoneAndOnlyThatOne() {
 }
 
 func (s *testSuite) TestNoViewerHasSeenNothing() {
-	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, now))
+	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, messages.World, now))
 
 	s.Zero(s.history(messages.NoAccount).GetSeenUntilUnixMs())
+}
+
+func (s *testSuite) TestARemovedMessageKeepsItsPlaceAndItsAuthorAndLosesItsTextAndReactions() {
+	s.sentAt("insult", bob, now.Add(-2*time.Hour))
+	s.sent("last", time.Hour)
+	s.reacted("insult", clown, reactions.ReactorOf(ada), true, now.Add(-90*time.Minute))
+	s.removed("insult")
+
+	shown := s.history(ada).GetMessages()
+
+	s.Require().Len(shown, 2)
+	s.Equal("insult", shown[0].GetId())
+	s.Equal(bob.String(), shown[0].GetAuthorAccountId())
+	s.True(shown[0].GetRemoved())
+	s.Nil(shown[0].GetBody(), "the text never leaves the server")
+	s.Empty(shown[0].GetReactions())
+	s.False(shown[1].GetRemoved())
+	s.Equal("last", shown[1].GetText())
+}
+
+func (s *testSuite) TestAReplyToARemovedMessageQuotesItWithNoText() {
+	s.sentAt("insult", bob, now.Add(-2*time.Hour))
+	s.repliedAt("answer", ada, now.Add(-time.Hour), "insult")
+	s.removed("insult")
+
+	quote := s.history(ada).GetMessages()[1].GetReplyTo()
+
+	s.Equal("insult", quote.GetMessageId())
+	s.Equal(bob.String(), quote.GetAuthorAccountId())
+	s.True(quote.GetRemoved())
+	s.Empty(quote.GetText(), "nobody reads a removed message in a quote")
+}
+
+var dancing = messages.Gif{URL: "https://static.klipy.com/ii/935d7ab9/14/af/SE72470w.webp", Width: 220, Height: 124}
+
+func (s *testSuite) gifAt(id string, account messages.AccountID, at time.Time) {
+	s.keep(messages.Snapshot{ID: messages.MessageID(id), SentAt: at, Account: account, Country: "fr", Gif: dancing})
+}
+
+func (s *testSuite) TestAGifIsShownWithItsSizeAndAReplyQuotesIt() {
+	s.gifAt("dance", bob, now.Add(-2*time.Hour))
+	s.repliedAt("answer", ada, now.Add(-time.Hour), "dance")
+
+	shown := s.history(ada).GetMessages()
+
+	s.Require().Len(shown, 2)
+	gif := &chatv1.Gif{Url: dancing.URL, Width: 220, Height: 124}
+	s.True(proto.Equal(gif, shown[0].GetGif()), "%v", shown[0].GetGif())
+	s.Empty(shown[0].GetText())
+	s.Nil(shown[1].GetGif(), "a text has no GIF")
+	s.True(proto.Equal(gif, shown[1].GetReplyTo().GetGif()), "%v", shown[1].GetReplyTo())
+}
+
+func (s *testSuite) TestARemovedGifIsNotShownNorQuoted() {
+	s.gifAt("dance", bob, now.Add(-2*time.Hour))
+	s.repliedAt("answer", ada, now.Add(-time.Hour), "dance")
+	s.removed("dance")
+
+	shown := s.history(ada).GetMessages()
+
+	s.True(shown[0].GetRemoved())
+	s.Nil(shown[0].GetBody(), "the address never leaves the server")
+	s.Nil(shown[1].GetReplyTo().GetBody())
+}
+
+func (s *testSuite) TestAFlagsRoomHoldsWhatIsSaidThereAloneAndNoAnnouncementOfTheWorld() {
+	s.sent("hello", 3*time.Hour)
+	s.keep(messages.Snapshot{
+		ID: "plan", SentAt: now.Add(-2 * time.Hour), Account: ada, Room: messages.FlagRoom("fr"), Country: "fr", Text: "plan",
+	})
+	s.keep(messages.Snapshot{
+		ID: "plan-de", SentAt: now.Add(-2 * time.Hour), Account: bob, Room: messages.FlagRoom("de"), Country: "de", Text: "plan-de",
+	})
+	s.announced(latest, announcements.KindBomb, now.Add(-time.Hour))
+
+	team := s.historyIn(ada, messages.FlagRoom("fr"))
+	s.Equal([]string{"plan"}, texts(team))
+	s.Empty(team.GetAnnouncements())
+
+	world := s.history(ada)
+	s.Equal([]string{"hello"}, texts(world))
+	s.Equal([]string{uuidOf(latest)}, ids(world))
+}
+
+func (s *testSuite) TestAnAnnouncementToldInAFlagsRoomIsShownThereAndInTheWorldAlone() {
+	s.announced(old, announcements.KindBomb, now.Add(-3*time.Hour))
+	s.announcedIn(middle, announcements.KindFlagMission, now.Add(-2*time.Hour), messages.FlagRoom("fr"))
+	s.announcedIn(latest, announcements.KindFlagMission, now.Add(-time.Hour), messages.FlagRoom("de"))
+
+	s.Equal([]string{uuidOf(middle)}, ids(s.historyIn(ada, messages.FlagRoom("fr"))))
+	s.Equal([]string{uuidOf(latest)}, ids(s.historyIn(bob, messages.FlagRoom("de"))))
+	s.Equal([]string{uuidOf(middle), uuidOf(latest)}, ids(s.history(ada)), "the newest the world's window holds")
+}
+
+func (s *testSuite) TestAClashsRoomShowsWhatIsSaidAndToldThereAndTheWorldNoneOfIt() {
+	brawl := messages.ClashRoom(uuid.MustParse("0193b0f2-0000-7000-8000-000000000001"))
+	s.keep(messages.Snapshot{
+		ID: "bet more", SentAt: now.Add(-2 * time.Hour), Account: ada, Room: brawl, Country: "fr", Text: "bet more",
+	})
+	s.announced(old, announcements.KindBomb, now.Add(-3*time.Hour))
+	s.announcedIn(latest, announcements.KindClashFact, now.Add(-time.Hour), brawl)
+
+	room := s.historyIn(bob, brawl)
+	s.Equal([]string{"bet more"}, texts(room))
+	s.Equal([]string{uuidOf(latest)}, ids(room))
+	world := s.history(bob)
+	s.Empty(texts(world))
+	s.Equal([]string{uuidOf(old)}, ids(world))
+}
+
+func (s *testSuite) TestAFlagsRoomsAnnouncementsBeginWhereAFullWindowOfItsOwnMessagesDoes() {
+	s.announcedIn(old, announcements.KindFlagMission, now.Add(-5*time.Hour), messages.FlagRoom("fr"))
+	for i := range historySize {
+		s.keep(messages.Snapshot{
+			ID: messages.MessageID(fmt.Sprintf("plan-%d", i)), SentAt: now.Add(-time.Duration(historySize-i) * time.Minute),
+			Account: ada, Room: messages.FlagRoom("fr"), Country: "fr", Text: "plan",
+		})
+	}
+	s.announcedIn(latest, announcements.KindFlagMission, now.Add(-30*time.Second), messages.FlagRoom("fr"))
+
+	s.Equal([]string{uuidOf(latest)}, ids(s.historyIn(ada, messages.FlagRoom("fr"))))
+}
+
+func (s *testSuite) TestABusyChatDoesNotPushAFlagsRoomOutOfItsWindow() {
+	s.keep(messages.Snapshot{
+		ID: "plan", SentAt: now.Add(-5 * time.Hour), Account: ada, Room: messages.FlagRoom("fr"), Country: "fr", Text: "plan",
+	})
+	for i := range historySize + 1 {
+		s.sent(fmt.Sprintf("hello-%d", i), time.Duration(historySize+1-i)*time.Minute)
+	}
+
+	s.Equal([]string{"plan"}, texts(s.historyIn(ada, messages.FlagRoom("fr"))))
+	s.Len(s.history(ada).GetMessages(), historySize)
+}
+
+func (s *testSuite) TestEachRoomSaysUntilWhenTheViewerSawIt() {
+	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, messages.World, now))
+	s.Require().NoError(s.seen.SaveSeen(s.T().Context(), ada, messages.FlagRoom("fr"), now.Add(-time.Hour)))
+
+	s.Equal(now.UnixMilli(), s.history(ada).GetSeenUntilUnixMs())
+	s.Equal(now.Add(-time.Hour).UnixMilli(), s.historyIn(ada, messages.FlagRoom("fr")).GetSeenUntilUnixMs())
+	s.Zero(s.historyIn(ada, messages.FlagRoom("de")).GetSeenUntilUnixMs())
 }

@@ -4,29 +4,152 @@ package planet.v1;
 
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
+import "planet/v1/history.proto";
+import "planet/v1/internal.proto";
+import "planet/v1/ledger.proto";
 import "planet/v1/planet.proto";
+import "planet/v1/rules.proto";
 
-// Unauthenticated: serve only on the loopback admin listener, never the public router.
+// No authentication of its own: served on the console listener, and on the admin listener behind its gate. Never the public router.
 service AdminService {
-  rpc ReassignCountry(ReassignCountryRequest) returns (ReassignCountryResponse);
+  // Who took tiles for a flag, on one country's ground or the whole map, within the ledger's last 72 hours: one row
+  // per account on a scope, latest take first, with any running ban. A scope is an address over IPv4 and its /64 over
+  // IPv6. The scope and the account_id are what RevertPlayer and antibot's BanPlayer, UnbanPlayer and InspectPlayer
+  // take.
+  rpc FindPlayers(FindPlayersRequest) returns (FindPlayersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
-  rpc FindPlayers(FindPlayersRequest) returns (FindPlayersResponse);
+  // Who takes the most tiles, every flag and the whole map, within the ledger's last 72 hours: most takes first, then
+  // most tiles held. Many takes and few tiles held is a player painting and being painted over, a bot's usual shape.
+  rpc TopPlayers(TopPlayersRequest) returns (TopPlayersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
-  rpc TopPlayers(TopPlayersRequest) returns (TopPlayersResponse);
-
-  rpc BanPlayer(BanPlayerRequest) returns (BanPlayerResponse);
-
-  rpc UnbanPlayer(UnbanPlayerRequest) returns (UnbanPlayerResponse);
-
+  // Asks a revert of one player, and answers at once with its revert_id: the server keeps the ask, then runs it in the
+  // background, one revert at a time, and only while the world's map plays. GetReverts says when it ends and what it
+  // gave back, a minute or more later: a revert reads the season's whole ledger. A revert gives each tile of the map in
+  // play back to what it would show had the caller never played, when it still shows what the caller's takes made of
+  // it: its owner, and the shields the caller struck on it. Then it forgets the caller's takes, so every history shows
+  // none of them. An account reaches every take since the last reset, from every scope and on every board (a take a
+  // switch of board carried over too); a scope reaches the ledger's last 72 hours, since older takes keep no address.
+  // Run again, it gives back nothing more.
   rpc RevertPlayer(RevertPlayerRequest) returns (RevertPlayerResponse);
 
-  rpc PaintRandomTiles(PaintRandomTilesRequest) returns (PaintRandomTilesResponse);
+  // The reverts asked of one player, the newest first, 20 at most: who asked, when, whether it was a dry run, where
+  // it stands, and what it counted and gave back. Read it again until the revert RevertPlayer answered ends.
+  rpc GetReverts(GetRevertsRequest) returns (GetRevertsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 
-  rpc InspectPlayer(InspectPlayerRequest) returns (InspectPlayerResponse);
-
+  // Gives one account bonus charges, as a caught box would, each kind up to what a hand holds of it under the rules in
+  // force, and none of a kind they turn off. before and after say what fit. The player sees them at once on the page.
   rpc GrantCharges(GrantChargesRequest) returns (GrantChargesResponse);
 
-  rpc GetReplay(GetReplayRequest) returns (GetReplayResponse);
+  // The world's map as it was at since, and every act on it until until, for the clip generator; the acts on an arena's
+  // map are left out. Megabytes for a day, so the connector does not offer it.
+  rpc GetReplay(GetReplayRequest) returns (GetReplayResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  rpc StreamReplay(GetReplayRequest) returns (stream GetReplayResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Lifts the account's hour of wait, so its next change of flag goes at once. A lock of the rules in force still holds.
+  rpc ReleaseAllegiance(ReleaseAllegianceRequest) returns (ReleaseAllegianceResponse);
+
+  // Every change the live stream showed in a window of at most 72 hours, from postgres, and who made it, a page at a
+  // time.
+  rpc GetLedger(GetLedgerRequest) returns (GetLedgerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // InternalService/GetTerritories, for the admin page: the tiles each country holds now.
+  rpc GetTerritories(GetTerritoriesRequest) returns (GetTerritoriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Every rule set postgres keeps, and the one the game plays now. SaveRuleSet changes one.
+  rpc GetRules(GetRulesRequest) returns (GetRulesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Makes a set, or replaces its values. A save of the set that plays now takes over at once.
+  rpc SaveRuleSet(SaveRuleSetRequest) returns (SaveRuleSetResponse);
+
+  // Moves the world's map onto another board, its land carried over, once: each tile of the new board takes the flag
+  // and holder of the old tile it comes from, each old tile's shields are split across its new tiles, each mine moves
+  // to the new tile nearest it, live viruses end and fortify locks are settled again. Then every page reloads onto the
+  // new board. No take: nobody gains tiles, XP or a mission's progress. Refused while an arena is open, for a board
+  // this build does not carry or has no carry-over to, and for the board the map plays already. Run it with dry_run
+  // first: it answers the same counts and changes nothing.
+  rpc SwitchBoard(SwitchBoardRequest) returns (SwitchBoardResponse);
+
+  // Moves the ledger's rows before a map reset to R2, a gzipped file of JSON lines at a time, each file's rows then
+  // deleted from postgres. It answers at once: the server does it in the background, a file a few seconds, and goes on
+  // after a restart. No revert reaches a row before the last reset, so none of them changes again. Call it only once
+  // the gamemaster kept the replay and the totals of every season before that reset: neither is built again from
+  // rows that left. A history or totals asked from before the reset are refused from then on. Run it with dry_run
+  // first: it answers the same counts and changes nothing.
+  rpc ArchiveLedger(ArchiveLedgerRequest) returns (ArchiveLedgerResponse);
+}
+
+message ArchiveLedgerRequest {
+  // The reset as the gamemaster named it: "season-2" moves every row from before season 2's map.
+  string reset_id = 1;
+  // Counts what would move, and changes nothing.
+  bool dry_run = 2;
+}
+
+message ArchiveLedgerResponse {
+  // The first position the reset's map kept: every row before it moves.
+  uint64 before = 1;
+  // The rows before it still in postgres.
+  uint64 left = 2;
+  // The rows before it in R2's files already.
+  uint64 archived = 3;
+}
+
+message SwitchBoardRequest {
+  // The map to move: "world", the one map that switches.
+  string map = 1;
+  // The board to play, as /map/boards names it: "earth-2".
+  string board = 2;
+  // Counts what the switch would carry, and changes nothing.
+  bool dry_run = 3;
+}
+
+message SwitchBoardResponse {
+  // The board the map played, and the one it plays now (or would, on a dry run).
+  string from = 1;
+  string to = 2;
+  // The new board's tiles: carried are those with an old tile to come from, blank those with none (a new coast or
+  // island). carried + blank = tiles.
+  uint32 tiles = 3;
+  uint32 carried = 4;
+  uint32 blank = 5;
+  // Tiles held by a flag, on the old board before and on the new one after.
+  uint32 held_before = 6;
+  uint32 held_after = 7;
+  // Old tiles no new tile comes from (a coast the new board draws as sea), and how many of them a flag held.
+  uint32 dropped = 8;
+  uint32 dropped_held = 9;
+  // Every shield on the map before and after: the same, but for the shields of the old tiles dropped.
+  uint32 shields_before = 10;
+  uint32 shields_after = 11;
+  // The mines moved to a new tile, and the ones on an old tile dropped.
+  uint32 mines_moved = 12;
+  uint32 mines_lost = 13;
+  // The traps moved to a new tile, and the ones on an old tile dropped.
+  uint32 traps_moved = 17;
+  uint32 traps_lost = 18;
+  // Live viruses, which end.
+  uint32 viruses_ended = 14;
+  // Provinces locked on the old board, whose locks are dropped; the new board settles its own.
+  uint32 locks_dropped = 15;
+  // When the map switched; unset on a dry run.
+  google.protobuf.Timestamp switched_at = 16;
 }
 
 message GetReplayRequest {
@@ -36,11 +159,24 @@ message GetReplayRequest {
 }
 
 message GetReplayResponse {
-  // The map as it was at `since`.
+  // The world's map as it was at `since`.
   GetMapResponse opening = 1;
+  // What changed on the world's map: no take made on an arena's map.
   repeated ReplayedEvent events = 2;
   google.protobuf.Timestamp since = 3;
   google.protobuf.Timestamp until = 4;
+  // Each stretch of the window an arena's map played instead of the world's, whose takes are left out; the world's map
+  // came back as it was.
+  repeated ReplayAside asides = 5;
+  // The eras of the world's map the window covers, oldest first: the one it played at since, then each that started
+  // in the window. An event's tile ids are the board of the era in force at its time.
+  repeated BoardEra eras = 6;
+}
+
+message ReplayAside {
+  google.protobuf.Timestamp opened_at = 1;
+  // Unset while the arena still plays.
+  google.protobuf.Timestamp closed_at = 2;
 }
 
 message ReplayedEvent {
@@ -51,12 +187,31 @@ message ReplayedEvent {
 
 message GrantChargesRequest {
   string account_id = 1;
-  bool refill = 2;
-  bool bomb = 3;
+  reserved 2, 3, 7;
+  reserved "refill", "bomb", "virus";
+
+  // Refills, up to what a hand holds.
+  uint32 refills = 10;
+
+  // Bombs, up to what a hand holds.
+  uint32 bombs = 11;
+
   uint32 enclosures = 4;
   uint32 spread_clicks = 5;
 
   uint32 shields = 6;
+
+  // Viruses, up to what a hand holds.
+  uint32 viruses = 12;
+
+  // Mines, up to what a hand holds.
+  uint32 mines = 8;
+
+  // Rallies, up to what a hand holds.
+  uint32 rallies = 9;
+
+  // Traps, up to what a hand holds.
+  uint32 traps = 13;
 }
 
 message GrantChargesResponse {
@@ -65,61 +220,21 @@ message GrantChargesResponse {
   ChargesHeld after = 3;
 }
 
-message PaintRandomTilesRequest {
-  string flag_country_id = 1;
-  string area_country_id = 2;
-  uint32 count = 3;
-  double proximity = 4;
-  bool dry_run = 5;
+message ReleaseAllegianceRequest {
+  string account_id = 1;
 }
 
-message PaintRandomTilesResponse {
-  uint32 eligible = 1;
-  uint32 picked = 2;
-  uint32 painted = 3;
-  uint32 outside_area = 4;
-}
-
-message InspectPlayerRequest {
-  string scope = 1;
-  string account_id = 2;
-}
-
-message InspectPlayerResponse {
-  string scope = 1;
-  string account_id = 17;
-
-  optional bool tracked = 2;
-
-  optional bool banned = 3;
-  google.protobuf.Timestamp banned_until = 4;
-  uint32 offence = 5;
-  uint32 flags = 6;
-
-  repeated WatchdogReading readings = 7;
-
-  uint32 suspects = 8;
-  uint32 min_suspects = 9;
-  optional bool guilty = 10;
-
-  uint32 clicks = 11;
-  google.protobuf.Duration active_for = 12;
-  google.protobuf.Duration longest_gap = 13;
-  google.protobuf.Timestamp last_click_at = 14;
-  string top_country = 15;
-  uint32 top_country_clicks = 16;
-}
-
-message WatchdogReading {
-  string watchdog = 1;
-  string level = 2;
-  string evidence = 3;
-  google.protobuf.Timestamp at = 4;
+message ReleaseAllegianceResponse {
+  // The rules in force lock every flag: the change waits for them to end.
+  bool locked = 1;
 }
 
 message FindPlayersRequest {
+  // A country id: ISO 3166-1 alpha-2 in lower case, "fr".
   string flag_country_id = 1;
+  // Empty is the whole map.
   string area_country_id = 2;
+  // Unset is every player.
   uint32 limit = 3;
 }
 
@@ -129,6 +244,7 @@ message FindPlayersResponse {
 }
 
 message TopPlayersRequest {
+  // Unset is every player.
   uint32 limit = 1;
 }
 
@@ -138,6 +254,9 @@ message TopPlayersResponse {
 }
 
 message Player {
+  reserved 7;
+  reserved "offence";
+
   string scope = 1;
   string account_id = 12;
   uint32 tiles = 2;
@@ -145,64 +264,97 @@ message Player {
   google.protobuf.Timestamp last_at = 4;
   optional bool banned = 5;
   google.protobuf.Timestamp banned_until = 6;
-  uint32 offence = 7;
   google.protobuf.Duration active_for = 8;
   double tiles_per_minute = 9;
   uint32 takes = 10;
   double takes_per_minute = 11;
-}
-
-message BanPlayerRequest {
-  string scope = 1;
-  string account_id = 3;
-  google.protobuf.Duration duration = 2;
-}
-
-message BanPlayerResponse {
-  string scope = 1;
-  string account_id = 5;
-  uint32 offence = 2;
-  google.protobuf.Timestamp banned_until = 3;
-  bool enforced = 4;
-}
-
-message UnbanPlayerRequest {
-  string scope = 1;
-  string account_id = 2;
-}
-
-// The ban that was lifted. Its offence no longer counts.
-message UnbanPlayerResponse {
-  string scope = 1;
-  string account_id = 2;
-  uint32 offence = 3;
-  google.protobuf.Timestamp banned_until = 4;
+  string flag_country_id = 13;
 }
 
 message RevertPlayerRequest {
+  // An address, read as its scope. Never with account_id.
   string scope = 1;
+  // Never with scope.
   string account_id = 3;
+  // Counts what would go back, and changes nothing.
   bool dry_run = 2;
 }
 
 message RevertPlayerResponse {
+  reserved 1 to 6;
+  reserved "scope", "account_id", "touched", "held", "restored", "shields";
+
+  // The revert GetReverts lists.
+  string revert_id = 7;
+}
+
+message GetRevertsRequest {
+  // An address, read as its scope. Never with account_id.
   string scope = 1;
-  string account_id = 5;
-  uint32 touched = 2;
-  uint32 held = 3;
-  uint32 restored = 4;
+  // Never with scope.
+  string account_id = 2;
 }
 
-message ReassignCountryRequest {
-  string from_country_id = 1;
-  string to_country_id = 2;
-  bool dry_run = 3;
+message GetRevertsResponse {
+  // Newest first.
+  repeated Revert reverts = 1;
 }
 
-message ReassignCountryResponse {
-  uint32 from_before = 1;
-  uint32 to_before = 2;
-  uint32 moved = 3;
-  uint32 from_after = 4;
-  uint32 to_after = 5;
+// A revert an operator asked.
+message Revert {
+  string revert_id = 1;
+  // The player reverted: its scope, or its account.
+  string scope = 2;
+  string account_id = 3;
+  // It counts, and changes nothing.
+  bool dry_run = 4;
+  RevertState state = 5;
+  google.protobuf.Timestamp asked_at = 6;
+  // When it took its state: asked, began to run, or ended.
+  google.protobuf.Timestamp changed_at = 7;
+  // The operator's account. Empty for a call on the console listener, which has no gate.
+  string operator_account_id = 8;
+  // The app the operator connected that asked it, as it registered: "Claude". Empty for the operator's own page.
+  string client = 9;
+  // Zero until it ends. touched counts the tiles of the map in play the caller's takes changed, held those that still
+  // show them, restored those given back, shields the shields held gives back with them. A failed revert counts
+  // what it gave back before it failed.
+  uint32 touched = 10;
+  uint32 held = 11;
+  uint32 restored = 12;
+  uint32 shields = 13;
 }
+
+enum RevertState {
+  REVERT_STATE_UNSPECIFIED = 0;
+  // It waits its turn, or the world's map while an arena plays. A server stopped while it ran puts it back here.
+  REVERT_STATE_WAITING = 1;
+  // It reads the season's ledger, then gives the tiles back.
+  REVERT_STATE_RUNNING = 2;
+  REVERT_STATE_DONE = 3;
+  // An error stopped it, which the server's log names. It forgot nothing: ask it again.
+  REVERT_STATE_FAILED = 4;
+  // The server died while it ran, so it does not run again on its own: it may be what killed the server. It forgot
+  // nothing: ask it again.
+  REVERT_STATE_STOPPED = 5;
+}
+
+message GetRulesRequest {}
+
+message GetRulesResponse {
+  // Every set postgres keeps, "default" first, as kept: one that cannot play too, so it can be mended.
+  repeated RuleSet sets = 1;
+  // The set the game plays now.
+  string playing = 2;
+}
+
+message RuleSet {
+  string name = 1;
+  Rules rules = 2;
+}
+
+message SaveRuleSetRequest {
+  RuleSet set = 1;
+}
+
+message SaveRuleSetResponse {}

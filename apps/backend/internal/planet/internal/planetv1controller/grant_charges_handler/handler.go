@@ -7,8 +7,8 @@ import (
 	"connectrpc.com/connect"
 
 	planetv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/bonuses"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/bonuses/usecases/grant_charges_usecase"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/charges"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/charges/usecases/grant_charges_usecase"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/chargesheld"
 )
 
@@ -30,12 +30,16 @@ func (h GrantChargesHandler) GrantCharges(
 ) (*connect.Response[planetv1.GrantChargesResponse], error) {
 	out, err := h.useCase.Execute(ctx, grant_charges_usecase.In{
 		Account: req.Msg.GetAccountId(),
-		Grant: bonuses.Held{
-			Refill:       req.Msg.GetRefill(),
-			Bomb:         req.Msg.GetBomb(),
+		Grant: charges.Held{
+			Refills:      int(req.Msg.GetRefills()),
+			Bombs:        int(req.Msg.GetBombs()),
 			Enclosures:   int(req.Msg.GetEnclosures()),
 			SpreadClicks: int(req.Msg.GetSpreadClicks()),
 			Shields:      int(req.Msg.GetShields()),
+			Viruses:      int(req.Msg.GetViruses()),
+			Mines:        int(req.Msg.GetMines()),
+			Traps:        int(req.Msg.GetTraps()),
+			Rallies:      int(req.Msg.GetRallies()),
 		},
 	})
 
@@ -46,8 +50,8 @@ func (h GrantChargesHandler) GrantCharges(
 			Before:    chargesheld.Encode(out.Before),
 			After:     chargesheld.Encode(out.After),
 		}), nil
-	case errors.Is(err, bonuses.ErrInvalidHolder), errors.Is(err, bonuses.ErrNothingToGrant),
-		errors.Is(err, bonuses.ErrNegativeGrant):
+	case errors.Is(err, charges.ErrInvalidHolder), errors.Is(err, charges.ErrNothingToGrant),
+		errors.Is(err, charges.ErrNegativeGrant):
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	default:
 		return nil, err

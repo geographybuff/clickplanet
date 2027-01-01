@@ -175,6 +175,48 @@ proto3.util.setEnumType(EmailRefusalReason, "auth.v1.EmailRefusalReason", [
 ]);
 
 /**
+ * What the browser says it runs on.
+ *
+ * @generated from enum auth.v1.Device
+ */
+export enum Device {
+  /**
+   * @generated from enum value: DEVICE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DEVICE_ANDROID = 1;
+   */
+  ANDROID = 1,
+
+  /**
+   * @generated from enum value: DEVICE_IPHONE = 2;
+   */
+  IPHONE = 2,
+
+  /**
+   * @generated from enum value: DEVICE_DESKTOP = 3;
+   */
+  DESKTOP = 3,
+
+  /**
+   * A tablet, or a phone that is neither.
+   *
+   * @generated from enum value: DEVICE_OTHER = 4;
+   */
+  OTHER = 4,
+}
+// Retrieve enum metadata with: proto3.getEnumType(Device)
+proto3.util.setEnumType(Device, "auth.v1.Device", [
+  { no: 0, name: "DEVICE_UNSPECIFIED" },
+  { no: 1, name: "DEVICE_ANDROID" },
+  { no: 2, name: "DEVICE_IPHONE" },
+  { no: 3, name: "DEVICE_DESKTOP" },
+  { no: 4, name: "DEVICE_OTHER" },
+]);
+
+/**
  * @generated from message auth.v1.CreateSessionRequest
  */
 export class CreateSessionRequest extends Message<CreateSessionRequest> {
@@ -182,6 +224,11 @@ export class CreateSessionRequest extends Message<CreateSessionRequest> {
    * @generated from field: string attestation_token = 1;
    */
   attestationToken = "";
+
+  /**
+   * @generated from field: auth.v1.Landing landing = 2;
+   */
+  landing?: Landing;
 
   constructor(data?: PartialMessage<CreateSessionRequest>) {
     super();
@@ -192,6 +239,7 @@ export class CreateSessionRequest extends Message<CreateSessionRequest> {
   static readonly typeName = "auth.v1.CreateSessionRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "attestation_token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "landing", kind: "message", T: Landing },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CreateSessionRequest {
@@ -208,6 +256,63 @@ export class CreateSessionRequest extends Message<CreateSessionRequest> {
 
   static equals(a: CreateSessionRequest | PlainMessage<CreateSessionRequest> | undefined, b: CreateSessionRequest | PlainMessage<CreateSessionRequest> | undefined): boolean {
     return proto3.util.equals(CreateSessionRequest, a, b);
+  }
+}
+
+/**
+ * What the browser's first page said. Kept only when the call makes an account.
+ *
+ * @generated from message auth.v1.Landing
+ */
+export class Landing extends Message<Landing> {
+  /**
+   * The ?s= of the link: "rc" for a player's, "yt" for YouTube.
+   *
+   * @generated from field: string tag = 1;
+   */
+  tag = "";
+
+  /**
+   * The host alone, never a path or a query.
+   *
+   * @generated from field: string referrer = 2;
+   */
+  referrer = "";
+
+  /**
+   * The account that held the name in the player's address the browser came by (player.v1's GetPlayerByName).
+   *
+   * @generated from field: optional string recruiter_account_id = 3;
+   */
+  recruiterAccountId?: string;
+
+  constructor(data?: PartialMessage<Landing>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.Landing";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "tag", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "referrer", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "recruiter_account_id", kind: "scalar", T: 9 /* ScalarType.STRING */, opt: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Landing {
+    return new Landing().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): Landing {
+    return new Landing().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): Landing {
+    return new Landing().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: Landing | PlainMessage<Landing> | undefined, b: Landing | PlainMessage<Landing> | undefined): boolean {
+    return proto3.util.equals(Landing, a, b);
   }
 }
 
@@ -378,6 +483,13 @@ export class GetMeResponse extends Message<GetMeResponse> {
    */
   providers: Provider[] = [];
 
+  /**
+   * The account holds a verified email address, where the operator answers its notes.
+   *
+   * @generated from field: bool has_email = 4;
+   */
+  hasEmail = false;
+
   constructor(data?: PartialMessage<GetMeResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -389,6 +501,7 @@ export class GetMeResponse extends Message<GetMeResponse> {
     { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "kind", kind: "enum", T: proto3.getEnumType(AccountKind) },
     { no: 3, name: "providers", kind: "enum", T: proto3.getEnumType(Provider), repeated: true },
+    { no: 4, name: "has_email", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetMeResponse {
@@ -570,6 +683,11 @@ export class CompleteSignInRequest extends Message<CompleteSignInRequest> {
    */
   state = "";
 
+  /**
+   * @generated from field: auth.v1.Landing landing = 3;
+   */
+  landing?: Landing;
+
   constructor(data?: PartialMessage<CompleteSignInRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -580,6 +698,7 @@ export class CompleteSignInRequest extends Message<CompleteSignInRequest> {
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "code", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "state", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "landing", kind: "message", T: Landing },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CompleteSignInRequest {
@@ -613,6 +732,13 @@ export class CompleteSignInResponse extends Message<CompleteSignInResponse> {
    */
   outcome = SignInOutcome.UNSPECIFIED;
 
+  /**
+   * The account had asked to be deleted, and this sign-in brought it back.
+   *
+   * @generated from field: bool restored = 3;
+   */
+  restored = false;
+
   constructor(data?: PartialMessage<CompleteSignInResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -623,6 +749,7 @@ export class CompleteSignInResponse extends Message<CompleteSignInResponse> {
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "outcome", kind: "enum", T: proto3.getEnumType(SignInOutcome) },
+    { no: 3, name: "restored", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CompleteSignInResponse {
@@ -768,6 +895,11 @@ export class CompleteEmailSignInRequest extends Message<CompleteEmailSignInReque
    */
   code = "";
 
+  /**
+   * @generated from field: auth.v1.Landing landing = 2;
+   */
+  landing?: Landing;
+
   constructor(data?: PartialMessage<CompleteEmailSignInRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -777,6 +909,7 @@ export class CompleteEmailSignInRequest extends Message<CompleteEmailSignInReque
   static readonly typeName = "auth.v1.CompleteEmailSignInRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "code", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "landing", kind: "message", T: Landing },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CompleteEmailSignInRequest {
@@ -810,6 +943,13 @@ export class CompleteEmailSignInResponse extends Message<CompleteEmailSignInResp
    */
   outcome = SignInOutcome.UNSPECIFIED;
 
+  /**
+   * The account had asked to be deleted, and this sign-in brought it back.
+   *
+   * @generated from field: bool restored = 3;
+   */
+  restored = false;
+
   constructor(data?: PartialMessage<CompleteEmailSignInResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -820,6 +960,7 @@ export class CompleteEmailSignInResponse extends Message<CompleteEmailSignInResp
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "outcome", kind: "enum", T: proto3.getEnumType(SignInOutcome) },
+    { no: 3, name: "restored", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CompleteEmailSignInResponse {
@@ -1059,6 +1200,237 @@ export class DeleteAccountResponse extends Message<DeleteAccountResponse> {
 
   static equals(a: DeleteAccountResponse | PlainMessage<DeleteAccountResponse> | undefined, b: DeleteAccountResponse | PlainMessage<DeleteAccountResponse> | undefined): boolean {
     return proto3.util.equals(DeleteAccountResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.AskPushRequest
+ */
+export class AskPushRequest extends Message<AskPushRequest> {
+  /**
+   * @generated from field: auth.v1.Device device = 1;
+   */
+  device = Device.UNSPECIFIED;
+
+  /**
+   * The page asks the browser's own prompt after a yes. Only such a page shows an account that said yes the card once
+   * more: the fake door's page, which asks no browser, never does.
+   *
+   * @generated from field: bool prompts = 2;
+   */
+  prompts = false;
+
+  constructor(data?: PartialMessage<AskPushRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.AskPushRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "device", kind: "enum", T: proto3.getEnumType(Device) },
+    { no: 2, name: "prompts", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AskPushRequest {
+    return new AskPushRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AskPushRequest {
+    return new AskPushRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AskPushRequest {
+    return new AskPushRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AskPushRequest | PlainMessage<AskPushRequest> | undefined, b: AskPushRequest | PlainMessage<AskPushRequest> | undefined): boolean {
+    return proto3.util.equals(AskPushRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.AskPushResponse
+ */
+export class AskPushResponse extends Message<AskPushResponse> {
+  /**
+   * @generated from field: bool asked = 1;
+   */
+  asked = false;
+
+  constructor(data?: PartialMessage<AskPushResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.AskPushResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "asked", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AskPushResponse {
+    return new AskPushResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AskPushResponse {
+    return new AskPushResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AskPushResponse {
+    return new AskPushResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AskPushResponse | PlainMessage<AskPushResponse> | undefined, b: AskPushResponse | PlainMessage<AskPushResponse> | undefined): boolean {
+    return proto3.util.equals(AskPushResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.AnswerPushRequest
+ */
+export class AnswerPushRequest extends Message<AnswerPushRequest> {
+  /**
+   * @generated from field: auth.v1.Device device = 1;
+   */
+  device = Device.UNSPECIFIED;
+
+  /**
+   * @generated from field: bool yes = 2;
+   */
+  yes = false;
+
+  constructor(data?: PartialMessage<AnswerPushRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.AnswerPushRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "device", kind: "enum", T: proto3.getEnumType(Device) },
+    { no: 2, name: "yes", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AnswerPushRequest {
+    return new AnswerPushRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AnswerPushRequest {
+    return new AnswerPushRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AnswerPushRequest {
+    return new AnswerPushRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AnswerPushRequest | PlainMessage<AnswerPushRequest> | undefined, b: AnswerPushRequest | PlainMessage<AnswerPushRequest> | undefined): boolean {
+    return proto3.util.equals(AnswerPushRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.AnswerPushResponse
+ */
+export class AnswerPushResponse extends Message<AnswerPushResponse> {
+  constructor(data?: PartialMessage<AnswerPushResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.AnswerPushResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AnswerPushResponse {
+    return new AnswerPushResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AnswerPushResponse {
+    return new AnswerPushResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AnswerPushResponse {
+    return new AnswerPushResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AnswerPushResponse | PlainMessage<AnswerPushResponse> | undefined, b: AnswerPushResponse | PlainMessage<AnswerPushResponse> | undefined): boolean {
+    return proto3.util.equals(AnswerPushResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.AnswerPermissionRequest
+ */
+export class AnswerPermissionRequest extends Message<AnswerPermissionRequest> {
+  /**
+   * @generated from field: auth.v1.Device device = 1;
+   */
+  device = Device.UNSPECIFIED;
+
+  /**
+   * @generated from field: bool granted = 2;
+   */
+  granted = false;
+
+  constructor(data?: PartialMessage<AnswerPermissionRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.AnswerPermissionRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "device", kind: "enum", T: proto3.getEnumType(Device) },
+    { no: 2, name: "granted", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AnswerPermissionRequest {
+    return new AnswerPermissionRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AnswerPermissionRequest {
+    return new AnswerPermissionRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AnswerPermissionRequest {
+    return new AnswerPermissionRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AnswerPermissionRequest | PlainMessage<AnswerPermissionRequest> | undefined, b: AnswerPermissionRequest | PlainMessage<AnswerPermissionRequest> | undefined): boolean {
+    return proto3.util.equals(AnswerPermissionRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message auth.v1.AnswerPermissionResponse
+ */
+export class AnswerPermissionResponse extends Message<AnswerPermissionResponse> {
+  constructor(data?: PartialMessage<AnswerPermissionResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "auth.v1.AnswerPermissionResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AnswerPermissionResponse {
+    return new AnswerPermissionResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AnswerPermissionResponse {
+    return new AnswerPermissionResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AnswerPermissionResponse {
+    return new AnswerPermissionResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AnswerPermissionResponse | PlainMessage<AnswerPermissionResponse> | undefined, b: AnswerPermissionResponse | PlainMessage<AnswerPermissionResponse> | undefined): boolean {
+    return proto3.util.equals(AnswerPermissionResponse, a, b);
   }
 }
 

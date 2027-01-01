@@ -1,0 +1,219 @@
+.bonus-award {
+    --bonus-accent: var(--enclose-light);
+    --bonus-box: var(--enclose);
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+}
+
+.bonus-award--refill,
+.inventory-slot--refill {
+    --bonus-accent: var(--refill-light);
+    --bonus-box: var(--refill);
+}
+
+.bonus-award--spreadClicks,
+.inventory-slot--spreadClicks {
+    --bonus-accent: var(--spread-light);
+    --bonus-box: var(--spread);
+}
+
+.bonus-award--bomb,
+.inventory-slot--bomb {
+    --bonus-accent: var(--bomb-light);
+    --bonus-box: var(--bomb);
+}
+
+.bonus-award--encloseClicks,
+.inventory-slot--encloseClicks {
+    --bonus-accent: var(--enclose-light);
+    --bonus-box: var(--enclose);
+}
+
+.bonus-award--shields,
+.inventory-slot--shields {
+    --bonus-accent: var(--shield-light);
+    --bonus-box: var(--shield);
+}
+
+.bonus-award--virus,
+.inventory-slot--virus {
+    --bonus-accent: var(--virus-light);
+    --bonus-box: var(--virus);
+}
+
+.bonus-award--mine,
+.inventory-slot--mine {
+    --bonus-accent: var(--mine-light);
+    --bonus-box: var(--mine);
+}
+
+.bonus-award--rally,
+.inventory-slot--rally {
+    --bonus-accent: var(--rally-light);
+    --bonus-box: var(--rally);
+}
+
+.bonus-award--trap,
+.inventory-slot--trap {
+    --bonus-accent: var(--trap-light);
+    --bonus-box: var(--trap);
+}
+
+.bonus-award-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 28px 44px;
+    max-width: min(520px, calc(100vw - 32px));
+    box-sizing: border-box;
+    text-align: center;
+    animation: bonus-award 2.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bonus-award--kept .bonus-award-card {
+    pointer-events: auto;
+    animation: bonus-award-in 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bonus-award-done {
+    margin-top: var(--space-2);
+}
+
+/* The card's dots and the burst behind the box take the bonus's own colour. */
+.bonus-award-card {
+    --halftone-ink: color-mix(in srgb, var(--bonus-accent) 30%, transparent);
+}
+
+.bonus-award .bonus-award-box {
+    --burst-fill: var(--bonus-box);
+    --burst-size: 128px;
+    margin: calc(-1 * var(--space-2)) 0 var(--space-1);
+    animation: bonus-award-spin 0.7s ease-out;
+}
+
+.bonus-award-box .bonus-icon {
+    width: 76px;
+    height: 76px;
+}
+
+.bonus-award-title {
+    padding-top: 4px;
+    font-family: var(--font-display);
+    font-size: clamp(var(--display-xl), 6vw, var(--display-xxl));
+    font-weight: normal;
+    line-height: 1.05;
+    color: var(--bonus-accent);
+    -webkit-text-stroke: var(--stroke-m) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-m);
+    translate: var(--display-lift);
+}
+
+.bonus-award-detail {
+    font-size: clamp(var(--text-m), 1.8vw, var(--text-l));
+    text-wrap: balance;
+    line-height: 1.3;
+    font-weight: var(--weight-text);
+    color: var(--text-soft);
+}
+
+@keyframes bonus-award {
+    0% {
+        opacity: 0;
+        transform: scale(0.55);
+    }
+    6.5% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+    12% {
+        transform: scale(1);
+    }
+    79% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(36vw, -38vh) scale(0.22);
+    }
+}
+
+@keyframes bonus-award-in {
+    0% {
+        opacity: 0;
+        transform: scale(0.55);
+    }
+    54% {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+@keyframes bonus-award-spin {
+    from {
+        transform: rotate(-160deg) scale(0.2);
+    }
+    to {
+        transform: rotate(0) scale(1);
+    }
+}
+
+@media (max-width: 768px), (max-height: 600px) {
+    .bonus-award-card {
+        padding: 20px var(--space-5);
+    }
+
+    @keyframes bonus-award {
+        0% {
+            opacity: 0;
+            transform: scale(0.55);
+        }
+        6.5% {
+            opacity: 1;
+            transform: scale(1.06);
+        }
+        12% {
+            transform: scale(1);
+        }
+        79% {
+            opacity: 1;
+            transform: scale(1);
+        }
+        100% {
+            opacity: 0;
+            transform: translateY(-34vh) scale(0.22);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bonus-award-card {
+        animation: bonus-award-still 2.9s steps(1, end) forwards;
+    }
+
+    .bonus-award-box,
+    .bonus-award--kept .bonus-award-card {
+        animation: none;
+    }
+}
+
+@keyframes bonus-award-still {
+    0% {
+        opacity: 1;
+    }
+    90% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}

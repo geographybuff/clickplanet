@@ -6,24 +6,26 @@ import SignInCallback from "./SignInCallback.tsx"
 
 export type SignInGateProps = {
     callback?: Callback
-    account?: AccountStore
+    account: AccountStore
     children: ReactNode
 }
 
 export default function SignInGate(props: SignInGateProps) {
     const [done, setDone] = useState(false)
 
-    if (done || !props.callback || !props.account) return props.children
+    if (done || !props.callback) return props.children
 
-    const account = props.account
+    const onDone = () => {
+        window.history.replaceState(null, "", GAME_PATH)
+        setDone(true)
+    }
+
+    const {account} = props
     const remembered = rememberedSignIn()
     return <SignInCallback
         callback={props.callback}
         provider={remembered?.provider}
-        complete={(code, state) => account.completeSignIn(code, state)}
-        startAgain={remembered && (() => account.leaveFor(remembered.provider, remembered.intent))}
-        onDone={() => {
-            window.history.replaceState(null, "", GAME_PATH)
-            setDone(true)
-        }}/>
+        complete={(code, state) => account.completeSignIn(code, state, remembered)}
+        startAgain={remembered && (() => account.leaveFor(remembered.provider, remembered.intent, remembered.emails))}
+        onDone={onDone}/>
 }

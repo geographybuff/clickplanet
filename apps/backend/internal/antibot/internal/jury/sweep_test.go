@@ -5,8 +5,10 @@ import (
 	"testing"
 	"time"
 
+	antibotv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/antibot/v1"
+	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/bans"
 	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/detect"
-	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/shadowban"
+	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/warnings"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 
 	"github.com/stretchr/testify/assert"
@@ -22,6 +24,8 @@ type fixedWatchdog struct {
 
 func (w *fixedWatchdog) Name() string { return w.name }
 
+func (w *fixedWatchdog) Enabled() bool { return true }
+
 func (w *fixedWatchdog) Attempted(detect.Click) {}
 
 func (w *fixedWatchdog) Watch(detect.Click) (detect.Verdict, detect.Evidence) {
@@ -30,39 +34,43 @@ func (w *fixedWatchdog) Watch(detect.Click) (detect.Verdict, detect.Evidence) {
 
 func (w *fixedWatchdog) Committed(detect.Click) {}
 
-func (stubBanner) Flag(context.Context, shadowban.Caller) (shadowban.Sentence, bool, error) {
-	return shadowban.Sentence{Flags: 1}, true, nil
+func (stubBanner) Flag(context.Context, bans.Caller, *antibotv1.BanCause) (bans.Sentence, bool, error) {
+	return bans.Sentence{Flags: 1}, true, nil
 }
 
-func (stubBanner) Banned(context.Context, shadowban.Caller) (bool, error) { return false, nil }
+func (stubBanner) Pardoned(context.Context, bans.Caller) (bool, error) { return false, nil }
 
 func (stubBanner) Flagged(context.Context) (int, error) { return 0, nil }
 
-func inspect(t *testing.T, j *Jury, click detect.Click) bool {
+func (stubBanner) Enforcing() bool { return true }
+
+func stubWarner(clock cptime.Clock) *warnings.Book {
+	return warnings.NewBook(stubBanner{}, clock, warnings.NewMemoryStore(), &warnings.MemoryFeed{})
+}
+
+func inspect(t *testing.T, j *Jury, click detect.Click) {
 	t.Helper()
-	drop, err := j.Inspect(t.Context(), click)
-	require.NoError(t, err)
-	return drop
+	require.NoError(t, j.Inspect(t.Context(), click))
 }
 
 func TestSweepForgetsIdleCallers(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC))
 
-	j := New(Config{TrackWindow: time.Minute}, stubBanner{}, clock, Hooks{})
+	j := New(Config{TrackWindow: time.Minute}, shipped, stubBanner{}, stubWarner(clock), &MemoryTurns{}, clock, Hooks{})
 
 	inspect(t, j, detect.Click{Scope: "caller", Tile: 1, Country: "FR", At: clock.Now()})
-	require.Len(t, j.callers, 1)
+	require.True(t, j.Examine("caller", "", false).Tracked)
 
 	clock.Advance(2 * time.Hour)
 	j.sweep()
 
-	assert.Empty(t, j.callers, "without this the map keeps an entry for every caller that ever clicked")
+	assert.False(t, j.Examine("caller", "", false).Tracked, "without this the map keeps an entry for every caller that ever clicked")
 }
 
 func TestTheCountryTallyIsCapped(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC))
 
-	j := New(Config{}, stubBanner{}, clock, Hooks{})
+	j := New(Config{}, shipped, stubBanner{}, stubWarner(clock), &MemoryTurns{}, clock, Hooks{})
 
 	for i := range 100 {
 		inspect(t, j, detect.Click{
@@ -80,7 +88,7 @@ func TestTheCountryTallyIsCapped(t *testing.T) {
 func TestOnlyTheLastFewTilesAreKept(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC))
 
-	j := New(Config{}, stubBanner{}, clock, Hooks{})
+	j := New(Config{}, shipped, stubBanner{}, stubWarner(clock), &MemoryTurns{}, clock, Hooks{})
 
 	for i := range uint32(100) {
 		inspect(t, j, detect.Click{Scope: "caller", Tile: i, Country: "FR", At: clock.Now()})
@@ -97,7 +105,7 @@ func TestTheSweepReportsWhoIsStanding(t *testing.T) {
 	unsure := &fixedWatchdog{name: "unsure", verdict: detect.Suspect}
 	sure := &fixedWatchdog{name: "sure", verdict: detect.Clear}
 
-	j := New(Config{SuspicionWindow: 10 * time.Minute, TrackWindow: time.Hour}, stubBanner{}, clock, Hooks{
+	j := New(Config{TrackWindow: time.Hour}, shipped, stubBanner{}, stubWarner(clock), &MemoryTurns{}, clock, Hooks{
 		OnStanding: func(watchdog string, level detect.Verdict, callers int) {
 			standing[watchdog+" "+level.String()] = callers
 		},

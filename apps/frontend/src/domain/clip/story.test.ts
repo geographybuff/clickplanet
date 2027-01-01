@@ -1,225 +1,80 @@
 import {describe, expect, it} from "vitest"
-import {TileChange} from "./changes.ts"
-import {castOf, inPlace, placeOf, routOf, sameRout, sameStory, Story, storyOf, THE_WORLD} from "./story.ts"
+import {regionOf} from "../regions.ts"
+import {fightersOf, inPlace, sidesOf, Story, storyCountriesOf, storyKeyOf} from "./story.ts"
 
-const REGIONS: Record<string, string> = {
-    fr: "Europe",
-    de: "Europe",
-    gb: "Europe",
-    es: "Europe",
-    br: "South America",
-}
-const regionOf = (country: string) => REGIONS[country]
+const attack: Story = {kind: "attack", attacker: "hr", rival: undefined, victims: ["fr"], place: {region: "Europe"}}
 
-function took(to: string | undefined, from: string | undefined, count: number, first = 1): TileChange[] {
-    return Array.from({length: count}, (_, i) => ({tile: first + i, from, to, at: i}))
-}
-
-describe("the story of a front", () => {
-    it("is an attack on a region when the attacker took tiles over several countries", () => {
-        const changes = [
-            ...took("ps", "fr", 40, 1), ...took("ps", "de", 20, 41), ...took("ps", "gb", 20, 61), ...took("ps", "es", 20, 81),
-        ]
-        const ground = (tile: number) => tile <= 40 ? "fr" : tile <= 60 ? "de" : tile <= 80 ? "gb" : "es"
-
-        expect(storyOf(changes, ground, regionOf)).toEqual({
-            kind: "attack", attacker: "ps", rival: undefined, victims: ["fr", "de", "es"],
-            place: {region: "Europe"}, taken: 100,
-        })
+describe("the sides of a story", () => {
+    it("are the attacker, and whoever it fights or kicks out", () => {
+        expect(sidesOf(attack)).toEqual(["hr"])
+        expect(sidesOf({...attack, kind: "battle", rival: "fr"})).toEqual(["hr", "fr"])
+        expect(sidesOf({...attack, kind: "kickout", place: {country: "de"}})).toEqual(["hr", "fr"])
     })
 
-    it("is an invasion when nearly every tile it took is in one country", () => {
-        const story = storyOf(took("dz", "fr", 90), () => "fr", regionOf)
-
-        expect(story).toMatchObject({kind: "invasion", attacker: "dz", place: {country: "fr"}})
+    it("are the flag a saga tells and the flag it is counted against, or the flag alone", () => {
+        expect(sidesOf({...attack, kind: "saga", rival: "fr"})).toEqual(["hr", "fr"])
+        expect(sidesOf({...attack, kind: "saga"})).toEqual(["hr"])
     })
 
-    it("is a comeback when the attacker takes back its own ground", () => {
-        const story = storyOf(took("ru", "ua", 90), () => "ru", regionOf)
-
-        expect(story).toMatchObject({kind: "comeback", attacker: "ru", victims: ["ua"], place: {country: "ru"}})
+    it("are the loser first for a flag thrown out, against the continent's flag when its flags threw it out together", () => {
+        expect(sidesOf({...attack, kind: "rout"})).toEqual(["fr"])
+        expect(sidesOf({...attack, kind: "rout", team: "Europe"})).toEqual(["fr", "eu"])
     })
 
-    it("is a comeback when a flag takes its own continent back from a flag from elsewhere", () => {
-        const changes = [...took("be", "ps", 40, 1), ...took("be", "ps", 30, 41), ...took("be", "ps", 30, 71)]
-        const ground = (tile: number) => tile <= 40 ? "fr" : tile <= 70 ? "gb" : "es"
-
-        expect(storyOf(changes, ground, (country) => country === "ps" ? "Asia" : regionOf(country) ?? "Europe"))
-            .toMatchObject({kind: "comeback", attacker: "be", place: {region: "Europe"}})
-    })
-
-    it("is an attack when a flag takes its own continent from a neighbour", () => {
-        const changes = [...took("de", "fr", 40, 1), ...took("de", "fr", 30, 41), ...took("de", "fr", 30, 71)]
-        const ground = (tile: number) => tile <= 40 ? "fr" : tile <= 70 ? "gb" : "es"
-
-        expect(storyOf(changes, ground, regionOf)).toMatchObject({kind: "attack", place: {region: "Europe"}})
-    })
-
-    it("is a kickout when the attacker already held most of the country it takes", () => {
-        const story = storyOf(took("fr", "pl", 90), () => "au", regionOf, undefined, () => "fr")
-
-        expect(story).toMatchObject({kind: "kickout", attacker: "fr", victims: ["pl"], place: {country: "au"}})
-    })
-
-    it("is an invasion when somebody else held the country at the start", () => {
-        expect(storyOf(took("fr", "pl", 90), () => "au", regionOf, undefined, () => "pl")).toMatchObject({kind: "invasion"})
-    })
-
-    it("is no battle when two flags took about as much from a third: they are allies", () => {
-        const changes = [...took("il", "ps", 50, 1), ...took("be", "ps", 40, 51)]
-
-        expect(storyOf(changes, () => "fr", regionOf)).toMatchObject({rival: undefined, attacker: "il"})
-    })
-
-    it("is a battle when two flags took about as much", () => {
-        const changes = [...took("fr", "ps", 50, 1), ...took("ps", "fr", 40, 51)]
-
-        expect(storyOf(changes, () => "fr", regionOf)).toMatchObject({kind: "battle", attacker: "fr", rival: "ps"})
-    })
-
-    it("follows the attacker it is told", () => {
-        const changes = [...took("fr", "ps", 50, 1), ...took("de", "ps", 5, 51)]
-
-        expect(storyOf(changes, () => "fr", regionOf, "de")).toMatchObject({attacker: "de", taken: 5})
-    })
-
-    it("is nothing when nobody took a tile", () => {
-        expect(storyOf(took(undefined, "fr", 10), () => "fr", regionOf)).toBeUndefined()
+    it("are the continent's own flag when its flags strike back together, or its leading flag's with none", () => {
+        expect(sidesOf({...attack, kind: "comeback", team: "Europe"})).toEqual(["eu"])
+        expect(sidesOf({...attack, kind: "comeback", attacker: "dz", place: {region: "Africa"}, team: "Africa"})).toEqual(["dz"])
     })
 })
 
-describe("the place of a story", () => {
-    it("is the continent most of it happened in", () => {
-        expect(placeOf(["fr", "fr", "de", "de", "fr", "de", "fr", "gb"], regionOf)).toEqual({region: "Europe"})
+describe("the key of a story", () => {
+    it("is its first side on the continent it is told on, and what it tells of it there", () => {
+        expect(storyKeyOf(attack, regionOf)).toEqual({flag: "hr", continent: "Europe"})
+        expect(storyKeyOf({...attack, place: {country: "dz"}}, regionOf)).toEqual({flag: "hr", continent: "Africa"})
+        expect(storyKeyOf({...attack, kind: "rout", place: {countries: ["eg", "tr"]}}, regionOf)).toEqual({flag: "fr", continent: "Africa"})
+        expect(storyKeyOf({...attack, place: {region: "the world"}}, regionOf)).toEqual({flag: "hr", continent: "the world"})
+        expect(storyKeyOf({...attack, kind: "saga", rival: "fr", place: {country: "ru"}}, regionOf))
+            .toEqual({flag: "hr", continent: "Europe", angle: "saga"})
+        expect(storyKeyOf({...attack, kind: "holding", victims: ["se"], share: 0.8}, regionOf)).toEqual({flag: "hr", continent: "Europe", angle: "holding"})
     })
 
-    it("is the two countries most of it happened in, when no continent holds most of it", () => {
-        expect(placeOf(["eg", "eg", "eg", "tr", "tr", "tr", "rs"], (country) => ({eg: "Africa", tr: "Asia", rs: "Europe"})[country]))
-            .toEqual({countries: ["eg", "tr"]})
-    })
+    it("names the day a round tells or a call-up follows", () => {
+        const day = {season: 1, number: 5, finale: false, own: false, endedAt: 0, podium: [], table: []}
 
-    it("is the world when nothing holds most of it", () => {
-        expect(placeOf(["fr", "br", "jp", "au"], regionOf)).toEqual({region: THE_WORLD})
-        expect(placeOf([undefined], regionOf)).toEqual({region: THE_WORLD})
-    })
-})
-
-describe("who a story is about", () => {
-    const continents: Record<string, string> = {be: "Europe", de: "Europe", pl: "Europe", fr: "Europe", ps: "Asia", il: "Asia"}
-    const continentOf = (country: string) => continents[country]
-    const comeback = (attacker: string): Story =>
-        ({kind: "comeback", attacker, rival: undefined, victims: ["ps"], place: {region: "Europe"}, taken: 10})
-
-    it("is its flag when that flag leads what is taken around it", () => {
-        const around = [...took("be", "ps", 60), ...took("de", "ps", 20, 61), ...took("il", "ps", 20, 81)]
-
-        expect(castOf(comeback("be"), around, continentOf)).toEqual(comeback("be"))
-    })
-
-    it("is its continent when the continent's flags strike back together and none of them leads", () => {
-        const around = [...took("be", "ps", 30), ...took("de", "ps", 25, 31), ...took("pl", "ps", 25, 56), ...took("il", "ps", 20, 81)]
-
-        expect(castOf(comeback("de"), around, continentOf)).toMatchObject({attacker: "de", team: "Europe"})
-    })
-
-    it("is nobody when a minor flag is not part of a continent striking back", () => {
-        const around = [...took("il", "ps", 70), ...took("de", "ps", 10, 71), ...took("fr", "ps", 20, 81)]
-
-        expect(castOf(comeback("de"), around, continentOf)).toBeUndefined()
+        expect(storyKeyOf({...attack, kind: "round", day}, regionOf)).toEqual({flag: "hr", continent: "Europe", angle: "round", round: "1.5"})
+        expect(storyKeyOf({...attack, kind: "callup", day}, regionOf)).toEqual({flag: "hr", continent: "Europe", angle: "callup", round: "1.5"})
+        expect(storyKeyOf({...attack, kind: "round", day: {...day, own: true}}, regionOf))
+            .toEqual({flag: "hr", continent: "Europe", angle: "round", round: "1.battle.5"})
     })
 })
 
-describe("a flag thrown out", () => {
-    const europe: Story = {
-        kind: "comeback", attacker: "de", rival: undefined, victims: ["ps"], place: {region: "Europe"}, taken: 10, team: "Europe",
-    }
-
-    it("is the story when a continent striking back takes half of what it held there", () => {
-        expect(routOf(europe, {before: 1000, after: 400})).toMatchObject({kind: "rout", victims: ["ps"], team: "Europe"})
-    })
-
-    it("is not when it kept more than half", () => {
-        expect(routOf(europe, {before: 1000, after: 700})).toEqual(europe)
-    })
-
-    it("is not when it only had a foothold there", () => {
-        expect(routOf(europe, {before: 100, after: 0})).toEqual(europe)
-    })
-
-    it("is one attacker kicking it out when one flag attacks and takes half of what it held there", () => {
-        const israel = {...europe, kind: "attack" as const, attacker: "il", team: undefined}
-
-        expect(routOf(israel, {before: 1000, after: 300})).toMatchObject({kind: "kickout", attacker: "il", victims: ["ps"]})
-    })
-
-    it("is one rout however many sides tell it", () => {
-        const thrownOut = routOf(europe, {before: 1000, after: 0})
-        const kicked = routOf({...europe, kind: "attack", attacker: "il", team: undefined}, {before: 1000, after: 0})
-        const name = (place: Story["place"]) => "region" in place ? place.region : "elsewhere"
-
-        expect(sameRout(thrownOut, kicked, name)).toBe(true)
-        expect(sameRout(thrownOut, {...kicked, victims: ["bg"]}, name)).toBe(false)
-    })
-
-    it("is the flag losing it when many flags take it and none of them leads", () => {
-        const many = {...europe, kind: "attack" as const, attacker: "cy", team: undefined}
-
-        expect(routOf(many, {before: 1000, after: 200}, false)).toMatchObject({kind: "rout", victims: ["ps"]})
-    })
-
-    it("is never one attacker kicking a flag out of its own land", () => {
-        const morocco = {...europe, kind: "invasion" as const, attacker: "ma", victims: ["es"], place: {country: "es"}, team: undefined}
-
-        expect(routOf(morocco, {before: 1000, after: 200}, true, true)).toEqual(morocco)
-    })
-
-    it("is not when one flag leads the comeback: that flag is the story", () => {
-        const belgium = {...europe, attacker: "be", team: undefined}
-
-        expect(routOf(belgium, {before: 1000, after: 0})).toEqual(belgium)
+describe("the countries a story shows", () => {
+    it("are its place's, its sides and the flags it takes from, only the game's", () => {
+        expect(storyCountriesOf({...attack, kind: "battle", rival: "de", place: {countries: ["eg", "tr"]}})).toEqual(["eg", "tr", "hr", "de", "fr"])
+        expect(storyCountriesOf({...attack, kind: "comeback", team: "Europe"})).toEqual(["hr", "fr"])
     })
 })
 
-describe("the ground of a place", () => {
-    const continentOf = (country: string) => ({fr: "Europe", tr: "Asia"})[country]
+describe("who fights on a story's side", () => {
+    it("is its attacker, and its rival in a battle", () => {
+        expect(["hr", "fr", "de"].filter(fightersOf({...attack, kind: "battle", rival: "fr"}, regionOf))).toEqual(["hr", "fr"])
+        expect(["hr", "fr", "de"].filter(fightersOf(attack, regionOf))).toEqual(["hr"])
+    })
 
-    it("is a country's, two countries', or a continent's", () => {
-        expect(inPlace({country: "fr"}, "fr", continentOf)).toBe(true)
-        expect(inPlace({countries: ["eg", "tr"]}, "tr", continentOf)).toBe(true)
-        expect(inPlace({region: "Europe"}, "fr", continentOf)).toBe(true)
-        expect(inPlace({region: "Europe"}, "tr", continentOf)).toBe(false)
-        expect(inPlace({region: "Europe"}, undefined, continentOf)).toBe(false)
+    it("is the loser of a rout, whoever takes its land, and every flag of a continent striking back together", () => {
+        expect(["hr", "fr", "de"].filter(fightersOf({...attack, kind: "rout"}, regionOf))).toEqual(["fr"])
+        expect(["hr", "fr", "dz", undefined].filter(fightersOf({...attack, kind: "comeback", team: "Europe"}, regionOf))).toEqual(["hr", "fr"])
     })
 })
 
-describe("the same story", () => {
-    const name = (place: Story["place"]) => "country" in place ? place.country : "region" in place ? place.region : "both"
-    const italy = (place: Story["place"]): Story => ({kind: "attack", attacker: "it", rival: undefined, victims: ["de"], place, taken: 10})
-
-    it("is one flag beating another, at any scale", () => {
-        expect(sameStory(italy({region: "Europe"}), {...italy({country: "fr"}), kind: "kickout"}, name)).toBe(true)
-    })
-
-    it("is not the same flag beating another flag elsewhere", () => {
-        expect(sameStory(italy({region: "Europe"}), {...italy({country: "es"}), victims: ["ma"]}, name)).toBe(false)
-    })
-
-    it("is one flag striking back, wherever in one window", () => {
-        const back = (place: Story["place"], victim: string): Story => ({...italy(place), kind: "comeback", attacker: "ma", victims: [victim]})
-
-        expect(sameStory(back({country: "ma"}, "gb"), back({region: "Africa"}, "il"), name)).toBe(true)
-    })
-
-    it("is not a flag losing a continent and its top taker beating it in one country", () => {
-        const losing: Story = {...italy({region: "Africa"}), kind: "rout", attacker: "il", victims: ["dz"]}
-
-        expect(sameStory(losing, {...italy({country: "sd"}), kind: "kickout", attacker: "il", victims: ["dz"]}, name)).toBe(false)
-    })
-
-    it("is a battle only when both sides fight over the same place", () => {
-        const battle = (place: Story["place"]): Story => ({...italy(place), kind: "battle", rival: "de"})
-
-        expect(sameStory(battle({country: "de"}), battle({country: "de"}), name)).toBe(true)
-        expect(sameStory(battle({country: "de"}), italy({region: "Europe"}), name)).toBe(false)
+describe("a country's ground in a place", () => {
+    it("is the place's country or one of its two, any of its continent, and anything in the world", () => {
+        expect(inPlace({country: "fr"}, "fr", regionOf)).toBe(true)
+        expect(inPlace({country: "fr"}, "de", regionOf)).toBe(false)
+        expect(inPlace({countries: ["eg", "tr"]}, "tr", regionOf)).toBe(true)
+        expect(inPlace({region: "Europe"}, "de", regionOf)).toBe(true)
+        expect(inPlace({region: "Europe"}, "dz", regionOf)).toBe(false)
+        expect(inPlace({region: "the world"}, undefined, regionOf)).toBe(true)
+        expect(inPlace({country: "fr"}, undefined, regionOf)).toBe(false)
     })
 })

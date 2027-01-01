@@ -8,33 +8,100 @@ on:
       - 'proto/**'
       - 'deploy/vps/**'
       - '.github/workflows/deploy-backend.yml'
+      - '!apps/backend/docs/**'
+      - '!apps/backend/*.md'
+      - '!deploy/vps/README.md'
   workflow_dispatch:
+
+concurrency:
+  group: deploy-backend
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/clickplanet-backend
   CADDY_IMAGE: ghcr.io/${{ github.repository_owner }}/clickplanet-caddy
 
 jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.running.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: apps/backend/go.mod
+          cache-dependency-path: apps/backend/go.sum
+
+      - name: read the running revision and the VPS deployment hold
+        id: running
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$key"
+          result=$(ssh -i "$key" -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            "$VPS_USER@$VPS_HOST" 'sh -se' <<'VPS'
+          # A directory read error must fail the check, never look like an absent hold.
+          cd "${HOME:?}"
+          hold=$(find . -maxdepth 1 -name .clickplanet-deploy-hold -print)
+          if [ -n "$hold" ]; then printf 'held:'; else printf 'clear:'; fi
+          docker inspect cp-backend --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}'
+          VPS
+          ) || { echo "::error::Could not read the VPS deployment hold or revision"; exit 1; }
+          case "$result" in
+            clear:*) deploy=true ;;
+            held:*)
+              deploy=false
+              echo "::warning::VPS deployment held by .clickplanet-deploy-hold. Images will build, but this run will skip all VPS updates."
+              ;;
+            *) echo "::error::Unknown VPS deployment hold status"; exit 1 ;;
+          esac
+          revision=${result#*:}
+          [[ "$revision" != *$'\n'* ]] || exit 1
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+
+      - name: check the migrations against the ones the database ran
+        working-directory: apps/backend
+        env:
+          RUNNING: ${{ steps.running.outputs.revision }}
+        run: |
+          if [ -z "$RUNNING" ] || [ "$RUNNING" = "<no value>" ]; then
+            echo "::warning::cp-backend's image has no revision label: only the names and versions were checked"
+            make check-migrations
+          else
+            echo "the VPS runs $RUNNING"
+            make check-migrations BASE="$RUNNING"
+          fi
+
   build:
+    needs: [ migrations ]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: apps/backend
           push: true
+          labels: org.opencontainers.image.revision=${{ github.sha }}
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
@@ -42,22 +109,23 @@ jobs:
           cache-to: type=gha,mode=max
 
   caddy:
+    needs: [ migrations ]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: deploy/vps/caddy
           push: true
@@ -76,18 +144,28 @@ jobs:
       matrix:
         package: [ clickplanet-backend, clickplanet-caddy ]
     steps:
-      - uses: actions/delete-package-versions@v5
+      # What actions/delete-package-versions@v5 did, which has no release on Node 24: the 20 newest versions stay, and
+      # a run deletes at most 100 of the others, oldest first.
+      - name: delete all but the 20 newest versions
         continue-on-error: true
-        with:
-          package-name: ${{ matrix.package }}
-          package-type: container
-          min-versions-to-keep: 20
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONS: users/${{ github.repository_owner }}/packages/container/${{ matrix.package }}/versions
+        run: |
+          set -o pipefail
+          ids=$(gh api --paginate --slurp "$VERSIONS?per_page=100" |
+            jq -r 'add | sort_by(.created_at, .id) | .[:-20] | .[:100] | .[].id')
+          for id in $ids; do
+            gh api -X DELETE "$VERSIONS/$id"
+            echo "deleted version $id"
+          done
 
   deploy:
-    needs: [ build, caddy ]
+    needs: [ migrations, build, caddy ]
+    if: needs.migrations.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: render the droplet's env files
         working-directory: deploy/vps
@@ -111,6 +189,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 20m
           script: |
             set -euo pipefail
             cd /opt/clickplanet/deploy/vps
@@ -130,10 +209,30 @@ jobs:
             docker compose pull
             docker compose run --rm --no-deps -T caddy \
               caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-            docker compose up -d
+            # Start cp-backend once: a second recreate kills the first boot mid-migration and leaves schema_migrations dirty.
+            recreate=
             if ! git -C /opt/clickplanet diff --quiet "$before" HEAD -- deploy/vps/backend.yaml; then
-              docker compose up -d --force-recreate --no-deps backend
+              recreate=--force-recreate
             fi
+            waited=0
+            while :; do
+              busy=$(timeout 15 docker exec cp-postgres psql -U clickplanet -d clickplanet -tAc \
+                "SELECT count(*) FROM clashes.clashes WHERE phase IN ('locking', 'locked', 'playing')" 2>&1) || busy=
+              case "$busy" in
+                ''|*[!0-9]*) echo "could not count the clashes in play: deploying now"; break ;;
+                0) echo "no clash in play: deploying now"; break ;;
+              esac
+              if [ "$waited" -ge 480 ]; then
+                echo "$busy clashes still in play after ${waited}s: deploying anyway"
+                break
+              fi
+              echo "$busy clashes in play: waiting (${waited}s of 480s)"
+              sleep 10
+              waited=$((waited + 10))
+            done
+            docker compose up -d $recreate backend
+            others=$(docker compose config --services | grep -vx backend)
+            docker compose up -d --no-deps $others
             # up -d ignores a Caddyfile edit; retry until a new Caddy's admin API listens.
             for i in $(seq 1 15); do
               docker compose exec -T caddy \

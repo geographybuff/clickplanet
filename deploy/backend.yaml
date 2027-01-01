@@ -1,8 +1,8 @@
 httpServer:
   bindAddress: 0.0.0.0:8080
+  consoleBindAddress: 127.0.0.1:8081
+  internalBindAddress: 127.0.0.1:8082
   allowedOrigin: http://localhost
-gameMap:
-  maxIndex: 1004892
 
 database:
   host: postgres
@@ -12,6 +12,9 @@ database:
   dbName: postgres
   sslMode: disable
   schema: planet
+
+redis:
+  address: redis:6379
 
 antiBot:
   enabled: false
@@ -23,6 +26,8 @@ antiBot:
     dbName: postgres
     sslMode: disable
     schema: antibot
+  redis:
+    address: redis:6379
 
 vpnBlocklist:
   enabled: false
@@ -36,9 +41,15 @@ chat:
     dbName: postgres
     sslMode: disable
     schema: chat
+  redis:
+    address: redis:6379
   rateLimiter:
     perSecond: 0.33
     burst: 5
+
+announcements:
+  redis:
+    address: redis:6379
 
 player:
   database:
@@ -49,13 +60,11 @@ player:
     dbName: postgres
     sslMode: disable
     schema: player
+  redis:
+    address: redis:6379
   tagSalt: "local-development-salt"
 
-seasons:
-  list:
-    - number: 0
-      endsAt: 2026-10-31T23:00:00Z
-      finale: 2h
+progression:
   database:
     host: postgres
     port: "5432"
@@ -63,4 +72,251 @@ seasons:
     password: postgres
     dbName: postgres
     sslMode: disable
-    schema: seasons
+    schema: progression
+  redis:
+    address: redis:6379
+
+guides:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: guides
+  redis:
+    address: redis:6379
+
+scoring:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: scoring
+  redis:
+    address: redis:6379
+
+gamemaster:
+  dailyCutoff: 21h
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: gamemaster
+  redis:
+    address: redis:6379
+
+boxes:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: boxes
+  redis:
+    address: redis:6379
+
+bonuses:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: bonuses
+  redis:
+    address: redis:6379
+
+quizzes:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: quizzes
+  redis:
+    address: redis:6379
+
+arbitration:
+  provider: openai
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: arbitration
+  redis: {address: redis:6379}
+  defaults: {model: gpt-6-luna, effort: medium, maxTokens: 4000, timeout: 1m, retries: 1, callsPerHour: 6}
+  tasks:
+    antibot.cheating_report: {model: gpt-6-luna, effort: medium, maxTokens: 1500, timeout: 1m, retries: 0, callsPerHour: 2}
+    flags.submission:
+      model: gpt-6-luna
+      effort: medium
+      maxTokens: 4000
+      timeout: 45s
+      retries: 1
+      callsPerHour: 0
+    chat.report:
+      model: gpt-6-luna
+      effort: medium
+      maxTokens: 4000
+      timeout: 1m
+      retries: 1
+      # A report flood cannot spend more: the rest is left open for the operator.
+      callsPerHour: 6
+
+coins:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: coins
+  redis:
+    address: redis:6379
+
+missions:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: missions
+  redis:
+    address: redis:6379
+
+flagMissions:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: flagmissions
+  redis:
+    address: redis:6379
+
+flags:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: flags
+  redis:
+    address: redis:6379
+
+# Off: no Stripe key. A Stripe sandbox's keys and prices turn it on (deploy/vps/README.md, "The shop").
+shop:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: shop
+  redis:
+    address: redis:6379
+
+support:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: support
+  redis:
+    address: redis:6379
+
+clips:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: clips
+  redis:
+    address: redis:6379
+
+promo:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: promo
+  redis:
+    address: redis:6379
+  # The marketing mails are written to the log: a local stack sends no mail.
+  emails:
+    delivery: log
+
+# No key: the posts are refused, nothing goes to TikTok or YouTube from a local stack, and no snapshot is taken.
+publishing:
+  zernio:
+    apiKey: ""
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: publishing
+
+# The testers' plane match is on in the local stack: two signed-in tabs on two countries start one over Ohio.
+minigames:
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: minigames
+  practice:
+    enabled: true
+    board: earth-2
+    province: 173
+    startDelay: 5s
+
+clashes:
+  enabled: true
+  database:
+    host: postgres
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: clashes
+  redis:
+    address: redis:6379

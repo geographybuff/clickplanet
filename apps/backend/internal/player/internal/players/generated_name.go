@@ -26,43 +26,30 @@ func NewGeneratedNames(store ProfileCreator, generator NameGenerator) GeneratedN
 	return GeneratedNames{store: store, generator: generator}
 }
 
-func (g GeneratedNames) Assign(ctx context.Context, account AccountID, at time.Time) error {
+// Assign answers whether it made the profile: false for an account that had one.
+func (g GeneratedNames) Assign(ctx context.Context, account AccountID, at time.Time) (bool, error) {
 	for range maxDraws {
 		name, err := g.generator.NewName()
 		if err != nil {
-			return fmt.Errorf("failed to draw a name: %w", err)
+			return false, fmt.Errorf("failed to draw a name: %w", err)
 		}
 
-		err = g.store.CreateProfile(ctx, NewProfile(account, name, at))
-		if errors.Is(err, ErrProfileExists) {
-			return nil
-		}
+		created, err := g.create(ctx, account, name, at)
 		if errors.Is(err, ErrNameTaken) {
 			continue
 		}
-		if err != nil {
-			return fmt.Errorf("failed to save the name: %w", err)
-		}
-		return nil
+		return created, err
 	}
-	return ErrNoFreeName
+	return false, ErrNoFreeName
 }
 
-func NamelessLinked(page []Stats, known map[AccountID]Account, named map[AccountID]Name) []AccountID {
-	var nameless []AccountID
-	for _, stats := range page {
-		_, hasName := named[stats.account]
-		if known[stats.account].linked && !hasName {
-			nameless = append(nameless, stats.account)
-		}
+func (g GeneratedNames) create(ctx context.Context, account AccountID, name Name, at time.Time) (bool, error) {
+	err := g.store.CreateProfile(ctx, NewProfile(account, name, at))
+	if errors.Is(err, ErrProfileExists) {
+		return false, nil
 	}
-	return nameless
-}
-
-func AccountsOf(page []Stats) []AccountID {
-	accounts := make([]AccountID, len(page))
-	for i, stats := range page {
-		accounts[i] = stats.account
+	if err != nil {
+		return false, fmt.Errorf("failed to save the name: %w", err)
 	}
-	return accounts
+	return true, nil
 }

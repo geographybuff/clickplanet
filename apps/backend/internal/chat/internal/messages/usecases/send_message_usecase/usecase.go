@@ -19,50 +19,60 @@ type Publisher interface {
 	Publish(update feed.Update)
 }
 
-type CountryChecker interface {
-	CheckCountry(country string) bool
-}
-
 type Authors interface {
 	Author(ctx context.Context, account messages.AccountID) (messages.Author, error)
 }
 
 type Drafts interface {
-	Draft(account messages.AccountID, country string, text string) (messages.Message, error)
+	Draft(
+		ctx context.Context,
+		account messages.AccountID,
+		room messages.Room,
+		country string,
+		text string,
+		gif messages.Gif,
+	) (messages.Message, error)
+}
+
+type Thread interface {
+	Reply(ctx context.Context, draft messages.Message, replyTo messages.MessageID) (messages.Message, error)
 }
 
 const writeTimeout = 5 * time.Second
 
 type In struct {
 	Account   messages.AccountID
-	AuthorID  string
+	Room      messages.Room
 	CountryID string
 	Text      string
+	EmotePack string
+	Gif       messages.Gif
+	ReplyTo   messages.MessageID
 	UserAgent string
 }
 
 func New(
 	appender Appender,
 	publisher Publisher,
-	countryChecker CountryChecker,
 	authors Authors,
 	drafts Drafts,
+	thread Thread,
 ) *UseCase {
 	return &UseCase{
-		appender:       appender,
-		publisher:      publisher,
-		countryChecker: countryChecker,
-		authors:        authors,
-		drafts:         drafts,
+		appender:  appender,
+		publisher: publisher,
+		authors:   authors,
+		drafts:    drafts,
+		thread:    thread,
 	}
 }
 
 type UseCase struct {
-	appender       Appender
-	publisher      Publisher
-	countryChecker CountryChecker
-	authors        Authors
-	drafts         Drafts
+	appender  Appender
+	publisher Publisher
+	authors   Authors
+	drafts    Drafts
+	thread    Thread
 }
 
 func (u *UseCase) Execute(ctx context.Context, in In) (messages.Message, error) {
@@ -70,13 +80,14 @@ func (u *UseCase) Execute(ctx context.Context, in In) (messages.Message, error) 
 		return messages.Message{}, messages.ErrNoAccount
 	}
 
-	message, err := u.drafts.Draft(in.Account, in.CountryID, in.Text)
+	draft, err := u.drafts.Draft(ctx, in.Account, in.Room, in.CountryID, in.Text, in.Gif)
 	if err != nil {
 		return messages.Message{}, fmt.Errorf("failed to draft the message: %w", err)
 	}
 
-	if !u.countryChecker.CheckCountry(in.CountryID) {
-		return messages.Message{}, fmt.Errorf("%w: invalid country code %q", messages.ErrInvalidMessage, in.CountryID)
+	message, err := u.thread.Reply(ctx, draft, in.ReplyTo)
+	if err != nil {
+		return messages.Message{}, fmt.Errorf("failed to reply: %w", err)
 	}
 
 	ip := cpctx.GetSourceIP(ctx)
@@ -85,15 +96,22 @@ func (u *UseCase) Execute(ctx context.Context, in In) (messages.Message, error) 
 	if err != nil {
 		return messages.Message{}, fmt.Errorf("%w: %w", messages.ErrAuthorUnavailable, err)
 	}
+	if err := message.CheckSender(author); err != nil {
+		return messages.Message{}, fmt.Errorf("failed to accept the sender: %w", err)
+	}
+	emote := in.EmotePack != ""
+	if emote && (author.Guest() || message.EmotePack() != in.EmotePack) {
+		return messages.Message{}, messages.ErrInvalidMessage
+	}
+	message = message.MarkEmote(emote)
 
 	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
 	defer cancel()
-	if err := u.appender.Append(ctx, messages.NewRecord(message, in.AuthorID, ip, in.UserAgent)); err != nil {
+	if err := u.appender.Append(ctx, messages.NewRecord(message, ip, in.UserAgent)); err != nil {
 		return messages.Message{}, fmt.Errorf("failed to store chat message: %w", err)
 	}
 
-	named := message.Named(author)
-	u.publisher.Publish(feed.MessageSent(named))
+	u.publisher.Publish(feed.MessageSent(message))
 
-	return named, nil
+	return message, nil
 }

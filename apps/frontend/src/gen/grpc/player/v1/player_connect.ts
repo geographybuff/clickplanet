@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AnnounceRequest, AnnounceResponse, GetFrontsRequest, GetFrontsResponse, GetPlayerRequest, GetPlayerResponse, GetProfileRequest, GetProfileResponse, GetRosterRequest, GetRosterResponse, GetStatsRequest, GetStatsResponse, GetTitlesRequest, GetTitlesResponse, LeaveRequest, LeaveResponse, ListenForEventsRequest, PlayerEvent, SetColorRequest, SetColorResponse, SetNameRequest, SetNameResponse, WearTitleRequest, WearTitleResponse } from "./player_pb.js";
+import { AnnounceRequest, AnnounceResponse, GetNameplatesRequest, GetNameplatesResponse, GetPlayerByNameRequest, GetPlayerByNameResponse, GetPlayerRequest, GetPlayerResponse, GetProfileRequest, GetProfileResponse, LeaveRequest, LeaveResponse, ListenForEventsRequest, PlayerEvent, SetColorRequest, SetColorResponse, SetLanguageRequest, SetLanguageResponse, SetNameRequest, SetNameResponse } from "./player_pb.js";
 import { MethodIdempotency, MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -40,12 +40,15 @@ export const PlayerService = {
       kind: MethodKind.Unary,
     },
     /**
-     * @generated from rpc player.v1.PlayerService.GetStats
+     * Keeps the language the page speaks, for what the server writes to the account away from the page. A signed-in
+     * account only: PermissionDenied for a guest. A language the browser chose never replaces one the player picked.
+     *
+     * @generated from rpc player.v1.PlayerService.SetLanguage
      */
-    getStats: {
-      name: "GetStats",
-      I: GetStatsRequest,
-      O: GetStatsResponse,
+    setLanguage: {
+      name: "SetLanguage",
+      I: SetLanguageRequest,
+      O: SetLanguageResponse,
       kind: MethodKind.Unary,
     },
     /**
@@ -67,16 +70,6 @@ export const PlayerService = {
       kind: MethodKind.Unary,
     },
     /**
-     * @generated from rpc player.v1.PlayerService.GetRoster
-     */
-    getRoster: {
-      name: "GetRoster",
-      I: GetRosterRequest,
-      O: GetRosterResponse,
-      kind: MethodKind.Unary,
-      idempotency: MethodIdempotency.NoSideEffects,
-    },
-    /**
      * @generated from rpc player.v1.PlayerService.ListenForEvents
      */
     listenForEvents: {
@@ -86,6 +79,9 @@ export const PlayerService = {
       kind: MethodKind.ServerStreaming,
     },
     /**
+     * Who a player is on its public card, with the last names it chose to leave. Its stats, titles and takes by country
+     * are progression.v1's GetProgress.
+     *
      * @generated from rpc player.v1.PlayerService.GetPlayer
      */
     getPlayer: {
@@ -96,31 +92,28 @@ export const PlayerService = {
       idempotency: MethodIdempotency.NoSideEffects,
     },
     /**
-     * @generated from rpc player.v1.PlayerService.GetTitles
+     * The nameplates of a page of accounts, for the page to draw their names. At most 100 ids, or InvalidArgument.
+     *
+     * @generated from rpc player.v1.PlayerService.GetNameplates
      */
-    getTitles: {
-      name: "GetTitles",
-      I: GetTitlesRequest,
-      O: GetTitlesResponse,
+    getNameplates: {
+      name: "GetNameplates",
+      I: GetNameplatesRequest,
+      O: GetNameplatesResponse,
       kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
     },
     /**
-     * @generated from rpc player.v1.PlayerService.WearTitle
+     * The player that holds this username now, matched ignoring case as SetName keeps names unique. NotFound when none.
+     *
+     * @generated from rpc player.v1.PlayerService.GetPlayerByName
      */
-    wearTitle: {
-      name: "WearTitle",
-      I: WearTitleRequest,
-      O: WearTitleResponse,
+    getPlayerByName: {
+      name: "GetPlayerByName",
+      I: GetPlayerByNameRequest,
+      O: GetPlayerByNameResponse,
       kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc player.v1.PlayerService.GetFronts
-     */
-    getFronts: {
-      name: "GetFronts",
-      I: GetFrontsRequest,
-      O: GetFrontsResponse,
-      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
     },
   }
 } as const;

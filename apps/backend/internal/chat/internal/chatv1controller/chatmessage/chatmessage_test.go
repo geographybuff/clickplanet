@@ -1,14 +1,12 @@
 package chatmessage_test
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 
 	chatv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/chat/v1"
-	playerv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/player/v1"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/chatv1controller/chatmessage"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/messages"
 	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/reactions"
@@ -16,67 +14,79 @@ import (
 
 const clown = reactions.Reaction(2)
 
-func TestACountCarriesWhoGaveItOldestFirst(t *testing.T) {
-	encoded := chatmessage.EncodeCounts([]reactions.Count{
-		reactions.CountOf(clown, 2, true, nil, []string{"Ada", "Bo"}),
-	})
+func reactors(how int) ([]reactions.Reactor, []string) {
+	gave := make([]reactions.Reactor, 0, how)
+	ids := make([]string, 0, how)
+	for i := range how {
+		account := messages.AccountID{14: 1, 15: byte(i)}
+		gave = append(gave, reactions.ReactorOf(account))
+		ids = append(ids, account.String())
+	}
+	return gave, ids
+}
 
-	assert.Equal(t, []string{"Ada", "Bo"}, encoded[0].GetReactors())
+func TestACountCarriesTheAccountsThatGaveItOldestFirst(t *testing.T) {
+	gave, ids := reactors(2)
+
+	encoded := chatmessage.EncodeCounts([]reactions.Count{reactions.CountOf(clown, 2, true, gave)})
+
+	assert.Equal(t, ids, encoded[0].GetReactorAccountIds())
 	assert.Equal(t, uint32(2), encoded[0].GetCount())
 	assert.Equal(t, chatv1.Reaction(clown), encoded[0].GetReaction())
 	assert.True(t, encoded[0].GetMine())
 }
 
-func TestTheNamesAreCutAtTheCapAndTheCountIsNot(t *testing.T) {
-	names := make([]string, 0, chatmessage.NamedReactors+5)
-	for i := range cap(names) {
-		names = append(names, fmt.Sprintf("player%d", i))
+func TestTheAccountsAreCutAtTheCapAndTheCountIsNot(t *testing.T) {
+	for _, how := range []int{chatmessage.NamedReactors + 1, chatmessage.NamedReactors + 5} {
+		gave, ids := reactors(how)
+
+		encoded := chatmessage.EncodeCounts([]reactions.Count{reactions.CountOf(clown, how, false, gave)})
+
+		assert.Equal(t, ids[:chatmessage.NamedReactors], encoded[0].GetReactorAccountIds(), how)
+		assert.Equal(t, uint32(how), encoded[0].GetCount(), "how many gave it, carried or not")
 	}
-
-	encoded := chatmessage.EncodeCounts([]reactions.Count{
-		reactions.CountOf(clown, len(names), false, nil, names),
-	})
-
-	assert.Len(t, encoded[0].GetReactors(), chatmessage.NamedReactors)
-	assert.Equal(t, names[:chatmessage.NamedReactors], encoded[0].GetReactors())
-	assert.Equal(t, uint32(len(names)), encoded[0].GetCount(), "how many gave it, named or not")
 }
 
-func TestACountNobodyIsNamedOnCarriesNoReactors(t *testing.T) {
-	encoded := chatmessage.EncodeCounts([]reactions.Count{reactions.CountOf(clown, 1, false, nil, nil)})
+func TestAGuestTagFromBeforeAccountsIsOnlyCounted(t *testing.T) {
+	encoded := chatmessage.EncodeCounts([]reactions.Count{reactions.CountOf(clown, 1, false, []reactions.Reactor{"guest:91aa3d"})})
 
-	assert.Empty(t, encoded[0].GetReactors(), "a reaction from before names were kept is only counted")
+	assert.Empty(t, encoded[0].GetReactorAccountIds())
+	assert.Equal(t, uint32(1), encoded[0].GetCount())
 }
 
-func TestAMessageCarriesItsAuthorsColorAndStreak(t *testing.T) {
-	encoded := chatmessage.Encode(messages.NewMessage("message-1", time.Time{}, messages.NoAccount, "", "").Named(messages.AuthorOf("Ada_L", false, int32(playerv1.NameColor_NAME_COLOR_PINK), 12, messages.Title{})), nil, 0)
+func TestAMessageCarriesWhatItsSnapshotHolds(t *testing.T) {
+	at := time.Date(2026, 10, 11, 12, 0, 0, 123_000_000, time.UTC)
+	ada := messages.AccountID{15: 1}
 
-	assert.Equal(t, playerv1.NameColor_NAME_COLOR_PINK, encoded.GetAuthorColor())
-	assert.Equal(t, uint32(12), encoded.GetAuthorStreak())
+	encoded := chatmessage.Encode(messages.Restored(t, messages.Snapshot{
+		ID: "message-1", SentAt: at, Account: ada, Country: "fr", Text: "hello",
+	}))
+
+	assert.Equal(t, "message-1", encoded.GetId())
+	assert.Equal(t, at.UnixMilli(), encoded.GetSentAtUnixMs())
+	assert.Equal(t, ada.String(), encoded.GetAuthorAccountId(), "the page names it")
+	assert.Equal(t, "fr", encoded.GetCountryId())
+	assert.Equal(t, "hello", encoded.GetText())
 }
 
-func TestAMessageCarriesTheTitleItsAuthorWears(t *testing.T) {
-	settler := messages.TitleOf("settler", "Settler", messages.RankOf("conquest", "Conquest", 1, 5))
+func TestAMessageWithNoAccountCarriesNoAccountID(t *testing.T) {
+	encoded := chatmessage.Encode(messages.Restored(t, messages.Snapshot{
+		ID: "message-1", SentAt: time.Date(2026, 10, 11, 12, 0, 0, 0, time.UTC), Country: "fr", Text: "hello",
+	}))
 
-	ranked := chatmessage.Encode(messages.NewMessage("message-1", time.Time{}, messages.NoAccount, "", "").Named(messages.AuthorOf("", false, 0, 0, settler)), nil, 0)
-	standalone := chatmessage.Encode(messages.NewMessage("message-2", time.Time{}, messages.NoAccount, "", "").Named(messages.AuthorOf("", false, 0, 0, messages.TitleOf("og", "OG", messages.Rank{}))), nil, 0)
-	bare := chatmessage.Encode(messages.NewMessage("message-3", time.Time{}, messages.NoAccount, "", ""), nil, 0)
-
-	assert.Equal(t, "settler", ranked.GetAuthorTitle().GetId())
-	assert.Equal(t, "conquest", ranked.GetAuthorTitle().GetRank().GetTrackId())
-	assert.Equal(t, uint32(5), ranked.GetAuthorTitle().GetRank().GetCount())
-	assert.Equal(t, "OG", standalone.GetAuthorTitle().GetName())
-	assert.Nil(t, standalone.GetAuthorTitle().GetRank())
-	assert.Nil(t, bare.GetAuthorTitle())
+	assert.Empty(t, encoded.GetAuthorAccountId(), "not an id of zeros")
 }
 
-func TestOneNameOverTheCapIsCutToo(t *testing.T) {
-	names := make([]string, 0, chatmessage.NamedReactors+1)
-	for i := range cap(names) {
-		names = append(names, fmt.Sprintf("player%d", i))
-	}
+func TestAReplyCarriesTheMessageItQuotesAndAPlainMessageNone(t *testing.T) {
+	ada := messages.AccountID{15: 1}
 
-	encoded := chatmessage.EncodeCounts([]reactions.Count{reactions.CountOf(clown, len(names), false, nil, names)})
+	reply := chatmessage.Encode(messages.Restored(t, messages.Snapshot{
+		ID: "message-2", Quote: messages.Quote{MessageID: "message-1", Account: ada, Text: "who holds the north"},
+	}))
+	plain := chatmessage.Encode(messages.Restored(t, messages.Snapshot{ID: "message-3"}))
 
-	assert.Equal(t, names[:chatmessage.NamedReactors], encoded[0].GetReactors())
+	assert.Equal(t, "message-1", reply.GetReplyTo().GetMessageId())
+	assert.Equal(t, ada.String(), reply.GetReplyTo().GetAuthorAccountId())
+	assert.Equal(t, "who holds the north", reply.GetReplyTo().GetText())
+	assert.Nil(t, plain.GetReplyTo())
 }

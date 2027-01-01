@@ -1,0 +1,35 @@
+.coin-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    background: url("./coin.svg") center / contain no-repeat;
+}
+
+.button .coin-icon {
+    translate: 0 calc(-1 * var(--icon-rise));
+}
+
+.coin-amount {
+    color: var(--gold);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.button-coins .coin-amount {
+    color: inherit;
+}
+
+/* The pill is the shop's door: a press shows it pressed (base.css). */
+.coin-balance .coin-icon {
+    width: 26px;
+    height: 26px;
+}
+
+button.coin-balance:focus-visible {
+    outline: var(--outline-thin) solid var(--gold);
+    outline-offset: 2px;
+}

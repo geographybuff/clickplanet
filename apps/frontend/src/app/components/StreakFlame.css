@@ -25,9 +25,3 @@
     text-shadow: var(--text-drop);
     white-space: nowrap;
 }
-
-.streak-flame img {
-    display: block;
-    filter: drop-shadow(0 1px 0 var(--ink));
-    user-select: none;
-}

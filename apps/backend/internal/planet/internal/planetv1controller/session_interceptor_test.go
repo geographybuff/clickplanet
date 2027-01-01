@@ -15,7 +15,6 @@ import (
 
 	planetv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1"
 	"github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1/planetv1connect"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/click_usecase/throttle_click"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/listen_for_events_usecase"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/listen_for_events_handler"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpconnect"
@@ -25,47 +24,46 @@ import (
 )
 
 type fakeVerifier struct {
-	valid map[string]cpsession.ID
-	named map[string]cpsession.ID
+	valid map[string]cpsession.AccountID
+	named map[string]cpsession.AccountID
 	asked []string
 }
 
 func (v *fakeVerifier) Verify(_ context.Context, token string, _ string, _ time.Time) (*cpsession.Claims, error) {
 	v.asked = append(v.asked, token)
 
-	if id, ok := v.named[token]; ok {
-		return &cpsession.Claims{ID: id}, nil
+	if account, ok := v.named[token]; ok {
+		return &cpsession.Claims{Account: account}, nil
 	}
-	id, ok := v.valid[token]
+	account, ok := v.valid[token]
 	if !ok {
 		return nil, errors.New("no")
 	}
-	return &cpsession.Claims{ID: id, Attested: true}, nil
+	return &cpsession.Claims{Account: account, Attested: true}, nil
 }
 
 type sessionResult struct {
-	ran       bool
-	sessionID string
-	registry  prometheus.Gatherer
-	err       error
+	ran      bool
+	account  string
+	registry prometheus.Gatherer
+	err      error
 }
 
 func checkSession(
 	t *testing.T,
 	verifier ClickSessionVerifier,
-	enforce bool,
 	procedure string,
 	token string,
 ) sessionResult {
 	t.Helper()
 
 	registry := prometheus.NewRegistry()
-	interceptor := NewSessionInterceptor(verifier, nil, enforce, registry)
+	interceptor := NewSessionInterceptor(verifier, nil, registry)
 
 	result := sessionResult{registry: registry}
 	next := connect.UnaryFunc(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
 		result.ran = true
-		result.sessionID = cpctx.GetSessionID(ctx)
+		result.account = cpctx.GetAccount(ctx)
 		return connect.NewResponse(&planetv1.ClickResponse{}), nil
 	})
 
@@ -83,25 +81,23 @@ func checkSession(
 
 func validVerifier() *fakeVerifier {
 	return &fakeVerifier{
-		valid: map[string]cpsession.ID{"good-token": "abcd1234"},
-		named: map[string]cpsession.ID{"identity-token": "ef567890"},
+		valid: map[string]cpsession.AccountID{"good-token": {15: 1}},
+		named: map[string]cpsession.AccountID{"identity-token": {15: 2}},
 	}
 }
 
-func TestSessionInterceptorWhenEnforcing(t *testing.T) {
-	const enforce = true
-
-	t.Run("lets a click with a valid session through and puts its id on the context", func(t *testing.T) {
-		result := checkSession(t, validVerifier(), enforce, planetv1connect.ClickServiceClickProcedure, "good-token")
+func TestSessionInterceptor(t *testing.T) {
+	t.Run("lets a click with a valid session through and puts its account on the context", func(t *testing.T) {
+		result := checkSession(t, validVerifier(), planetv1connect.ClickServiceClickProcedure, "good-token")
 
 		require.NoError(t, result.err)
 		require.True(t, result.ran)
-		require.Equal(t, "abcd1234", result.sessionID)
+		require.Equal(t, cpsession.AccountID{15: 1}.String(), result.account)
 		require.InDelta(t, 1.0, sessionChecks(t, result.registry, "valid"), 1e-9)
 	})
 
 	t.Run("refuses a click carrying no session at all", func(t *testing.T) {
-		result := checkSession(t, validVerifier(), enforce, planetv1connect.ClickServiceClickProcedure, "")
+		result := checkSession(t, validVerifier(), planetv1connect.ClickServiceClickProcedure, "")
 
 		require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(result.err))
 		require.ErrorIs(t, result.err, ErrNoSession)
@@ -110,7 +106,7 @@ func TestSessionInterceptorWhenEnforcing(t *testing.T) {
 	})
 
 	t.Run("refuses a click carrying a session it did not mint", func(t *testing.T) {
-		result := checkSession(t, validVerifier(), enforce, planetv1connect.ClickServiceClickProcedure, "forged")
+		result := checkSession(t, validVerifier(), planetv1connect.ClickServiceClickProcedure, "forged")
 
 		require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(result.err))
 		require.False(t, result.ran)
@@ -118,22 +114,19 @@ func TestSessionInterceptorWhenEnforcing(t *testing.T) {
 	})
 
 	t.Run("refuses a click whose token only names its holder, so the client passes Turnstile", func(t *testing.T) {
-		result := checkSession(t, validVerifier(), enforce, planetv1connect.ClickServiceClickProcedure, "identity-token")
+		result := checkSession(t, validVerifier(), planetv1connect.ClickServiceClickProcedure, "identity-token")
 
 		require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(result.err))
 		require.False(t, result.ran)
 		require.InDelta(t, 1.0, sessionChecks(t, result.registry, "unattested"), 1e-9)
 	})
 
-	t.Run("refuses every procedure that grants or spends a charge", func(t *testing.T) {
+	t.Run("refuses every procedure that spends a charge", func(t *testing.T) {
 		for _, procedure := range []string{
-			planetv1connect.ClickServiceClaimBonusProcedure,
 			planetv1connect.ClickServiceDropBombProcedure,
 			planetv1connect.ClickServiceUseRefillProcedure,
-			planetv1connect.ClickServiceOpenQuizProcedure,
-			planetv1connect.ClickServiceAnswerQuizProcedure,
 		} {
-			result := checkSession(t, validVerifier(), enforce, procedure, "")
+			result := checkSession(t, validVerifier(), procedure, "")
 
 			require.ErrorIs(t, result.err, ErrNoSession, procedure)
 			require.False(t, result.ran, procedure)
@@ -147,7 +140,7 @@ func TestSessionInterceptorWhenEnforcing(t *testing.T) {
 			planetv1connect.ClickServiceGetMapProcedure,
 			planetv1connect.ClickServiceMapDensityProcedure,
 		} {
-			result := checkSession(t, verifier, enforce, procedure, "")
+			result := checkSession(t, verifier, procedure, "")
 
 			require.NoError(t, result.err, "a session is never needed to load or watch the planet")
 			require.True(t, result.ran)
@@ -155,83 +148,6 @@ func TestSessionInterceptorWhenEnforcing(t *testing.T) {
 
 		require.Empty(t, verifier.asked, "reads are never even offered to the verifier")
 	})
-}
-
-func TestSessionInterceptorWhenObserving(t *testing.T) {
-	const enforce = false
-
-	t.Run("lets a click carrying no session through, and counts it", func(t *testing.T) {
-		result := checkSession(t, validVerifier(), enforce, planetv1connect.ClickServiceClickProcedure, "")
-
-		require.NoError(t, result.err)
-		require.True(t, result.ran)
-		require.Empty(t, result.sessionID)
-		require.InDelta(t, 1.0, sessionChecks(t, result.registry, "missing"), 1e-9)
-	})
-
-	t.Run("lets a click carrying a forged session through, and counts it", func(t *testing.T) {
-		result := checkSession(t, validVerifier(), enforce, planetv1connect.ClickServiceClickProcedure, "forged")
-
-		require.NoError(t, result.err)
-		require.True(t, result.ran)
-		require.InDelta(t, 1.0, sessionChecks(t, result.registry, "invalid"), 1e-9)
-	})
-
-	t.Run("lets a click whose token only names its holder through as if it had none, and counts it", func(t *testing.T) {
-		result := checkSession(t, validVerifier(), enforce, planetv1connect.ClickServiceClickProcedure, "identity-token")
-
-		require.NoError(t, result.err)
-		require.True(t, result.ran)
-		require.Empty(t, result.sessionID)
-		require.InDelta(t, 1.0, sessionChecks(t, result.registry, "unattested"), 1e-9)
-	})
-
-	t.Run("still reports the id of a session it did mint", func(t *testing.T) {
-		result := checkSession(t, validVerifier(), enforce, planetv1connect.ClickServiceClickProcedure, "good-token")
-
-		require.NoError(t, result.err)
-		require.Equal(t, "abcd1234", result.sessionID)
-		require.InDelta(t, 1.0, sessionChecks(t, result.registry, "valid"), 1e-9)
-	})
-}
-
-func TestSessionCheckRunsBeforeTheThrottle(t *testing.T) {
-	interceptor := NewSessionInterceptor(validVerifier(), nil, true, prometheus.NewRegistry())
-
-	limiter := &fakeLimiter{allow: true}
-	server := clickServerWith(t, throttle_click.New(stubService{}, limiter, onePrice, buckets), nil,
-		connect.WithInterceptors(
-			errorNet(),
-			interceptor,
-		))
-
-	require.Equal(t, http.StatusUnauthorized, clickStatus(t, server, "1.2.3.4"))
-	require.Empty(t, limiter.keys, "the refused click never reached the bucket")
-}
-
-func TestSessionRefusalIsA401OverHTTP(t *testing.T) {
-	interceptor := NewSessionInterceptor(validVerifier(), nil, true, prometheus.NewRegistry())
-
-	server := clickServer(t, connect.WithInterceptors(
-		errorNet(),
-		interceptor,
-	))
-
-	click := func(token string) error {
-		req := connect.NewRequest(&planetv1.ClickRequest{TileId: 1, CountryId: "fr"})
-		req.Header().Set("X-Real-IP", "1.2.3.4")
-		if token != "" {
-			req.Header().Set(cpconnect.SessionHeader, token)
-		}
-		_, err := planetv1connect.NewClickServiceClient(server.Client(), server.URL).
-			Click(t.Context(), req)
-		return err
-	}
-
-	require.NoError(t, click("good-token"))
-	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(click("")))
-	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(click("forged")))
-	require.Equal(t, http.StatusUnauthorized, clickStatus(t, server, "1.2.3.4"))
 }
 
 func sessionChecks(t *testing.T, gatherer prometheus.Gatherer, verdict string) float64 {
@@ -299,4 +215,42 @@ func TestAStreamOpenedWithATokenKnowsItsAccount(t *testing.T) {
 	require.Equal(t, account.String(), listen(namedPrefix+account.String()), "watching the planet needs no Turnstile check")
 	require.Empty(t, listen(""))
 	require.Empty(t, listen("forged"))
+}
+
+func TestTheMoveOfferKnowsItsSignedInCaller(t *testing.T) {
+	verifier := &fakeVerifier{named: map[string]cpsession.AccountID{"identity-token": {15: 2}}}
+	interceptor := NewSessionReaderInterceptor(linkedVerifier{verifier}, nil)
+
+	for _, procedure := range []string{
+		planetv1connect.ClickServiceKeepTilesProcedure,
+		planetv1connect.ClickServiceGetHeldTilesProcedure,
+	} {
+		var account string
+		var linked bool
+		next := connect.UnaryFunc(func(ctx context.Context, _ connect.AnyRequest) (connect.AnyResponse, error) {
+			account, linked = cpctx.GetAccount(ctx), cpctx.GetLinked(ctx)
+			return connect.NewResponse(&planetv1.MoveTilesResponse{}), nil
+		})
+		header := http.Header{}
+		header.Set(cpconnect.SessionHeader, "identity-token")
+
+		_, err := interceptor.WrapUnary(next)(t.Context(), fakeRequest{spec: connect.Spec{Procedure: procedure}, header: header})
+
+		require.NoError(t, err, procedure)
+		require.Equal(t, cpsession.AccountID{15: 2}.String(), account, procedure)
+		require.True(t, linked, procedure)
+	}
+}
+
+type linkedVerifier struct {
+	inner *fakeVerifier
+}
+
+func (v linkedVerifier) Verify(ctx context.Context, token string, ip string, at time.Time) (*cpsession.Claims, error) {
+	claims, err := v.inner.Verify(ctx, token, ip, at)
+	if err != nil {
+		return nil, err
+	}
+	claims.Linked = true
+	return claims, nil
 }

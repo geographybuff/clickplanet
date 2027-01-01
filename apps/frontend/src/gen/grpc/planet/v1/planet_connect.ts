@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { AnswerQuizRequest, AnswerQuizResponse, ClaimBonusRequest, ClaimBonusResponse, ClickRequest, ClickResponse, DropBombRequest, DropBombResponse, GetBonusRulesRequest, GetBonusRulesResponse, GetBudgetRequest, GetBudgetResponse, GetChargesRequest, GetChargesResponse, GetMapRequest, GetMapResponse, ListenForEventsRequest, MapDensityRequest, MapDensityResponse, OpenQuizRequest, OpenQuizResponse, PlaceShieldRequest, PlaceShieldResponse, PlanetEvent, UseRefillRequest, UseRefillResponse } from "./planet_pb.js";
+import { CallRallyRequest, CallRallyResponse, ClickRequest, ClickResponse, DropBombRequest, DropBombResponse, GetAllegianceRequest, GetAllegianceResponse, GetBudgetRequest, GetBudgetResponse, GetChargeRulesRequest, GetChargeRulesResponse, GetChargesRequest, GetChargesResponse, GetFortressesRequest, GetFortressesResponse, GetHeldTilesRequest, GetHeldTilesResponse, GetHoldingsRequest, GetHoldingsResponse, GetLandmassRequest, GetLandmassResponse, GetLossRecapRequest, GetLossRecapResponse, GetMapRequest, GetMapResponse, GetMinesRequest, GetMinesResponse, GetProvinceRequest, GetProvinceResponse, GetRalliesRequest, GetRalliesResponse, GetRecentMapHistoryRequest, GetRecentMapHistoryResponse, GetTileHolderRequest, GetTileHolderResponse, GetTrapsRequest, GetTrapsResponse, KeepTilesRequest, KeepTilesResponse, LayMineRequest, LayMineResponse, LayTrapRequest, LayTrapResponse, ListenForEventsRequest, MapDensityRequest, MapDensityResponse, PlaceShieldRequest, PlaceShieldResponse, PlanetEvent, PledgeAllegianceRequest, PledgeAllegianceResponse, UseRefillRequest, UseRefillResponse, UseVirusRequest, UseVirusResponse } from "./planet_pb.js";
 import { MethodIdempotency, MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -53,6 +53,16 @@ export const ClickService = {
       idempotency: MethodIdempotency.NoSideEffects,
     },
     /**
+     * @generated from rpc planet.v1.ClickService.GetHoldings
+     */
+    getHoldings: {
+      name: "GetHoldings",
+      I: GetHoldingsRequest,
+      O: GetHoldingsResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
      * @generated from rpc planet.v1.ClickService.ListenForEvents
      */
     listenForEvents: {
@@ -60,15 +70,6 @@ export const ClickService = {
       I: ListenForEventsRequest,
       O: PlanetEvent,
       kind: MethodKind.ServerStreaming,
-    },
-    /**
-     * @generated from rpc planet.v1.ClickService.ClaimBonus
-     */
-    claimBonus: {
-      name: "ClaimBonus",
-      I: ClaimBonusRequest,
-      O: ClaimBonusResponse,
-      kind: MethodKind.Unary,
     },
     /**
      * @generated from rpc planet.v1.ClickService.DropBomb
@@ -100,32 +101,16 @@ export const ClickService = {
       kind: MethodKind.Unary,
     },
     /**
-     * @generated from rpc planet.v1.ClickService.GetBonusRules
+     * How much of each charge a hand holds and what each does, and the map's knobs the page shows.
+     *
+     * @generated from rpc planet.v1.ClickService.GetChargeRules
      */
-    getBonusRules: {
-      name: "GetBonusRules",
-      I: GetBonusRulesRequest,
-      O: GetBonusRulesResponse,
+    getChargeRules: {
+      name: "GetChargeRules",
+      I: GetChargeRulesRequest,
+      O: GetChargeRulesResponse,
       kind: MethodKind.Unary,
       idempotency: MethodIdempotency.NoSideEffects,
-    },
-    /**
-     * @generated from rpc planet.v1.ClickService.OpenQuiz
-     */
-    openQuiz: {
-      name: "OpenQuiz",
-      I: OpenQuizRequest,
-      O: OpenQuizResponse,
-      kind: MethodKind.Unary,
-    },
-    /**
-     * @generated from rpc planet.v1.ClickService.AnswerQuiz
-     */
-    answerQuiz: {
-      name: "AnswerQuiz",
-      I: AnswerQuizRequest,
-      O: AnswerQuizResponse,
-      kind: MethodKind.Unary,
     },
     /**
      * @generated from rpc planet.v1.ClickService.PlaceShield
@@ -135,6 +120,196 @@ export const ClickService = {
       I: PlaceShieldRequest,
       O: PlaceShieldResponse,
       kind: MethodKind.Unary,
+    },
+    /**
+     * Infects a blank or enemy tile with no shield: it becomes the caller's flag's, and the virus spreads from it on its
+     * own.
+     *
+     * @generated from rpc planet.v1.ClickService.UseVirus
+     */
+    useVirus: {
+      name: "UseVirus",
+      I: UseVirusRequest,
+      O: UseVirusResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lays a mine on a tile of the caller's flag with no mine: a take by another flag sets it off.
+     *
+     * @generated from rpc planet.v1.ClickService.LayMine
+     */
+    layMine: {
+      name: "LayMine",
+      I: LayMineRequest,
+      O: LayMineResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * The mines of the flag the caller plays for: no other flag's. Not NO_SIDE_EFFECTS: the answer is about one caller
+     * now, and a cached one lies.
+     *
+     * @generated from rpc planet.v1.ClickService.GetMines
+     */
+    getMines: {
+      name: "GetMines",
+      I: GetMinesRequest,
+      O: GetMinesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Lays a trap on a tile of the caller's flag with no trap, a mine on it or not: a take by another flag springs it, and
+     * the taker loses clicks from its bank.
+     *
+     * @generated from rpc planet.v1.ClickService.LayTrap
+     */
+    layTrap: {
+      name: "LayTrap",
+      I: LayTrapRequest,
+      O: LayTrapResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * The traps of the flag the caller plays for: no other flag's. Not NO_SIDE_EFFECTS: the answer is about one caller
+     * now, and a cached one lies.
+     *
+     * @generated from rpc planet.v1.ClickService.GetTraps
+     */
+    getTraps: {
+      name: "GetTraps",
+      I: GetTrapsRequest,
+      O: GetTrapsResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Calls a rally on a point of the globe, for the caller's flag: for a while, a click of that flag on a tile inside its
+     * ring costs less.
+     *
+     * @generated from rpc planet.v1.ClickService.CallRally
+     */
+    callRally: {
+      name: "CallRally",
+      I: CallRallyRequest,
+      O: CallRallyResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Every rally still on, of every flag. Not NO_SIDE_EFFECTS: each says the time it has left, and a cached one lies.
+     *
+     * @generated from rpc planet.v1.ClickService.GetRallies
+     */
+    getRallies: {
+      name: "GetRallies",
+      I: GetRalliesRequest,
+      O: GetRalliesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc planet.v1.ClickService.GetFortresses
+     */
+    getFortresses: {
+      name: "GetFortresses",
+      I: GetFortressesRequest,
+      O: GetFortressesResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * @generated from rpc planet.v1.ClickService.GetTileHolder
+     */
+    getTileHolder: {
+      name: "GetTileHolder",
+      I: GetTileHolderRequest,
+      O: GetTileHolderResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * @generated from rpc planet.v1.ClickService.GetLandmass
+     */
+    getLandmass: {
+      name: "GetLandmass",
+      I: GetLandmassRequest,
+      O: GetLandmassResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * @generated from rpc planet.v1.ClickService.GetProvince
+     */
+    getProvince: {
+      name: "GetProvince",
+      I: GetProvinceRequest,
+      O: GetProvinceResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * The world's map over the 24 hours up to the last :00 or :30 UTC, a frame every 30 minutes.
+     *
+     * @generated from rpc planet.v1.ClickService.GetRecentMapHistory
+     */
+    getRecentMapHistory: {
+      name: "GetRecentMapHistory",
+      I: GetRecentMapHistoryRequest,
+      O: GetRecentMapHistoryResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
+     *
+     * @generated from rpc planet.v1.ClickService.GetLossRecap
+     */
+    getLossRecap: {
+      name: "GetLossRecap",
+      I: GetLossRecapRequest,
+      O: GetLossRecapResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Not NO_SIDE_EFFECTS: the answer is about one caller now, and a cached one lies.
+     *
+     * @generated from rpc planet.v1.ClickService.GetAllegiance
+     */
+    getAllegiance: {
+      name: "GetAllegiance",
+      I: GetAllegianceRequest,
+      O: GetAllegianceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Pledges without moving any territory.
+     * Refused within the hour after a change, and while the rules in force lock the flags, as a click for another flag
+     * is.
+     *
+     * @generated from rpc planet.v1.ClickService.PledgeAllegiance
+     */
+    pledgeAllegiance: {
+      name: "PledgeAllegiance",
+      I: PledgeAllegianceRequest,
+      O: PledgeAllegianceResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Dismisses an acquisition prompt without changing the map, the move allowance or allegiance.
+     *
+     * @generated from rpc planet.v1.ClickService.KeepTiles
+     */
+    keepTiles: {
+      name: "KeepTiles",
+      I: KeepTilesRequest,
+      O: KeepTilesResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * @generated from rpc planet.v1.ClickService.GetHeldTiles
+     */
+    getHeldTiles: {
+      name: "GetHeldTiles",
+      I: GetHeldTilesRequest,
+      O: GetHeldTilesResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
     },
   }
 } as const;

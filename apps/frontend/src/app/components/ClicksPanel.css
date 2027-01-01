@@ -9,6 +9,7 @@
     align-items: baseline;
     gap: var(--space-2);
     padding: var(--space-3);
+    color: var(--clicks);
     font-family: var(--font-display);
     line-height: 1;
     text-shadow: var(--text-drop);
@@ -17,18 +18,24 @@
 .clicks-number {
     padding-top: 4px;
     font-size: var(--display-xl);
-    color: var(--gold);
     font-variant-numeric: tabular-nums;
+}
+
+.clicks-number[data-warning="low"] {
+    color: var(--clicks-warning);
+}
+
+.clicks-number[data-warning="debt"] {
+    color: var(--trap-light);
 }
 
 .clicks-of {
     font-size: var(--display-s);
-    color: var(--text-soft);
 }
 
 .clicks-headline {
     margin: 0;
-    font-weight: 600;
+    font-weight: var(--weight-body);
     font-size: var(--text-l);
     color: var(--text);
 }
@@ -44,29 +51,40 @@
     border-collapse: separate;
     border-spacing: 0 4px;
     font-size: var(--text-m);
+    font-weight: var(--weight-body);
     color: var(--text-soft);
 }
 
 .clicks-steps th {
     padding: 0 var(--space-3);
-    font-weight: 600;
+    font-weight: var(--weight-body);
     font-size: var(--text-xs);
     color: var(--text-muted);
-    text-align: left;
+    text-align: start;
 }
 
 .clicks-steps td {
     height: 38px;
     padding: 0 var(--space-3);
+    border-block: var(--outline-thin) solid transparent;
     white-space: nowrap;
 }
 
-.clicks-steps .clicks-steps-refill {
-    text-align: right;
+.clicks-steps td:first-child {
+    border-inline-start: var(--outline-thin) solid transparent;
 }
 
-.clicks-steps-share {
-    padding-top: 2px;
+.clicks-steps td:last-child {
+    border-inline-end: var(--outline-thin) solid transparent;
+}
+
+.clicks-steps .clicks-steps-refill {
+    text-align: end;
+}
+
+/* On the line of the rate beside it: a cell centres its text, so its padding moves it by half. */
+.clicks-steps td.clicks-steps-share {
+    padding-top: max(0px, 0.312em - 2 * var(--display-sink));
     font-family: var(--font-display);
     font-size: var(--display-s);
     color: var(--text);
@@ -74,23 +92,23 @@
 }
 
 .clicks-step--here td {
-    background: color-mix(in srgb, var(--gold) 15%, transparent);
+    background: color-mix(in srgb, var(--clicks) 15%, transparent);
+    border-color: var(--clicks);
     color: var(--text);
-    box-shadow: inset 0 var(--outline-thin) 0 var(--gold), inset 0 calc(-1 * var(--outline-thin)) 0 var(--gold);
 }
 
 .clicks-step--here td:first-child {
-    border-radius: var(--radius-m) 0 0 var(--radius-m);
-    box-shadow: inset var(--outline-thin) var(--outline-thin) 0 var(--gold), inset 0 calc(-1 * var(--outline-thin)) 0 var(--gold);
+    border-start-start-radius: var(--radius-m);
+    border-end-start-radius: var(--radius-m);
 }
 
 .clicks-step--here td:last-child {
-    border-radius: 0 var(--radius-m) var(--radius-m) 0;
-    box-shadow: inset calc(-1 * var(--outline-thin)) var(--outline-thin) 0 var(--gold), inset 0 calc(-1 * var(--outline-thin)) 0 var(--gold);
+    border-start-end-radius: var(--radius-m);
+    border-end-end-radius: var(--radius-m);
 }
 
 .clicks-step--here .clicks-steps-refill {
-    color: var(--gold-light);
+    color: var(--clicks);
 }
 
 .clicks-sign-in {

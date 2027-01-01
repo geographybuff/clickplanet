@@ -24,21 +24,12 @@ func NewSessionInterceptor(verifier cpconnect.SessionVerifier, clock cptime.Cloc
 		verifier,
 		clock,
 		ErrNoSession,
-		true,
 		func(verdict cpconnect.SessionVerdict) { checks.WithLabelValues(string(verdict)).Inc() },
 		cpconnect.Identified(playerv1connect.PlayerServiceGetProfileProcedure),
 		cpconnect.Attested(playerv1connect.PlayerServiceSetNameProcedure),
 		cpconnect.Attested(playerv1connect.PlayerServiceSetColorProcedure),
-		cpconnect.Identified(playerv1connect.PlayerServiceGetStatsProcedure),
+		cpconnect.Identified(playerv1connect.PlayerServiceSetLanguageProcedure),
 		cpconnect.Attested(playerv1connect.PlayerServiceAnnounceProcedure),
 		cpconnect.Identified(playerv1connect.PlayerServiceLeaveProcedure),
-		cpconnect.Identified(playerv1connect.PlayerServiceGetTitlesProcedure),
-		cpconnect.Attested(playerv1connect.PlayerServiceWearTitleProcedure),
-		cpconnect.Identified(playerv1connect.PlayerServiceGetFrontsProcedure),
 	)
-}
-
-func NewStreamSessionReader(verifier cpconnect.SessionVerifier, clock cptime.Clock) connect.Interceptor {
-	return cpconnect.NewSessionReaderInterceptor(verifier, clock,
-		cpconnect.Identified(playerv1connect.PlayerServiceListenForEventsProcedure))
 }

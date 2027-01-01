@@ -62,6 +62,37 @@ func TestLoggingMiddlewareSaysNothingForAnImplicitOK(t *testing.T) {
 	require.Zero(t, out.Len())
 }
 
+func TestStripSessionCookies(t *testing.T) {
+	const cookies = "cp_sid=private; cp_admin=also-private"
+	for _, tc := range []struct {
+		path, token, wantCookie string
+	}{
+		{"/auth.v1.AuthService/ResumeSession", "", cookies},
+		{"/auth.v1.AuthService/CreateSession", "", cookies},
+		{"/auth.v1.AuthService/StartSignIn", "click", cookies},
+		{"/auth.v1.AuthService/CompleteSignIn", "click", cookies},
+		{"/auth.v1.AuthService/CreateSession", "expired", cookies},
+		{"/auth.v1.AuthService/ResumeSession", "expired", cookies},
+		{"/auth.v1.AuthServiceOther/GetProfile", "click", ""},
+		{"/planet.v1.ClickService/GetAllegiance", "expired", ""},
+		{"/chat.v1.ChatService/ListenForEvents", "identity", ""},
+		{"/planet.v1.ClickService/Click", "click", ""},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, tc.path, nil)
+			req.Header.Set("Cookie", cookies)
+			if tc.token != "" {
+				req.Header.Set(cpconnect.SessionHeader, tc.token)
+			}
+			handler := cphttpserver.StripSessionCookies(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, tc.wantCookie, r.Header.Get("Cookie"))
+				assert.Equal(t, tc.token, r.Header.Get(cpconnect.SessionHeader))
+			}))
+			handler.ServeHTTP(httptest.NewRecorder(), req)
+		})
+	}
+}
+
 func TestIPReaderMiddleware(t *testing.T) {
 	readIP := func(r *http.Request) string {
 		seen := ""
@@ -118,4 +149,19 @@ func TestCorsMiddlewareAllowsCredentialsFromTheConfiguredOrigin(t *testing.T) {
 		assert.Equal(t, "true", recorder.Header().Get("Access-Control-Allow-Credentials"), method)
 		assert.Equal(t, "Origin", recorder.Header().Get("Vary"), method)
 	}
+}
+
+func TestEveryResponseNamesTheBootAndThePageMayReadIt(t *testing.T) {
+	handler := cphttpserver.MiddlewareStack(
+		cphttpserver.NewCorsMiddleware("https://clickplanet.lol"),
+		cphttpserver.NewBootMiddleware("b00t"),
+	)(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/x", nil))
+
+	assert.Equal(t, "b00t", recorder.Header().Get(cphttpserver.BootHeader))
+	assert.Contains(t, recorder.Header().Get("Access-Control-Expose-Headers"), cphttpserver.BootHeader)
 }

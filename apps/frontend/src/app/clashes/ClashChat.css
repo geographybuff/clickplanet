@@ -1,0 +1,53 @@
+/* Keep the lobby scroller from moving the chat header or taking over at the end of the log. */
+:is(.menu-body, .sheet-body):has(> .clashes > .clash-chat) {
+    overflow: clip;
+}
+
+.clashes:has(> .clash-chat) {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.clash-chat {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-height: 0;
+    min-width: 0;
+}
+
+.clash-chat-head {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.clash-chat-title {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.clash-chat-body {
+    margin-top: 0;
+}
+
+.clash-chat-body .chat-log {
+    overscroll-behavior-y: none;
+}
+
+.clash-chat-closed {
+    margin: 0;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.clash-chat-open {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}

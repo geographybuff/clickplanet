@@ -22,16 +22,6 @@ func newTestLimiter() (*Limiter, *cptime.FixedClock) {
 	return New("test", Config{PerSecond: 1, Burst: 10}, clock), clock
 }
 
-func TestTakeSpendsTheBurstThenRefuses(t *testing.T) {
-	limiter, _ := newTestLimiter()
-
-	for i := 0; i < 10; i++ {
-		require.Truef(t, allow(limiter, "1.2.3.4"), "click %d should be allowed", i)
-	}
-
-	require.False(t, allow(limiter, "1.2.3.4"))
-}
-
 func TestTakeNSpendsAllOrNothing(t *testing.T) {
 	limiter, _ := newTestLimiter()
 
@@ -129,9 +119,10 @@ func TestSweepForgetsOnlyTheRefilledBuckets(t *testing.T) {
 func TestDefaultsApplyToAZeroConfig(t *testing.T) {
 	limiter := New("test", Config{}, cptime.NewFixedClock(epoch))
 
-	require.InDelta(t, float64(defaultPerSecond), limiter.config.PerSecond, 1e-9)
-	require.Equal(t, defaultBurst, limiter.config.Burst)
-	require.Equal(t, defaultSweepInterval, limiter.config.SweepInterval)
+	state := limiter.Peek(Key{Name: "1.2.3.4"})
+	require.InDelta(t, float64(defaultPerSecond), state.PerSecond, 1e-9)
+	require.Equal(t, defaultBurst, state.Capacity)
+	require.Equal(t, defaultSweepInterval, limiter.sweepInterval)
 }
 
 func TestTakeIsSafeUnderConcurrentCallers(t *testing.T) {

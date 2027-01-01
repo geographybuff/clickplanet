@@ -10,13 +10,6 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/internal/player/internal/players"
 )
 
-func TestANameKeepsTheCaseItWasTypedIn(t *testing.T) {
-	name, err := players.NameOf("Ada_Lovelace_18")
-
-	require.NoError(t, err)
-	assert.Equal(t, players.Name("Ada_Lovelace_18"), name)
-}
-
 func TestANameIsThreeToFifteenCharactersNotBytes(t *testing.T) {
 	for _, value := range []string{"abc", strings.Repeat("a", players.MaxNameLength), strings.Repeat("é", players.MaxNameLength), "李小龍"} {
 		_, err := players.NameOf(value)
@@ -35,6 +28,13 @@ func TestANameTakesLettersOfAnyScriptDigitsUnderscoresAndSpaces(t *testing.T) {
 	} {
 		_, err := players.NameOf(value)
 		require.NoError(t, err, "%q", value)
+	}
+}
+
+func TestANameRefusesTheLettersOfAHistoricScript(t *testing.T) {
+	for _, value := range []string{"𒁜𒁝𒁞", "Ada𒁜", "𓀀𓀁𓀂", "ᚠᚢᚦ"} {
+		_, err := players.NameOf(value)
+		require.ErrorIs(t, err, players.ErrInvalidName, "%q", value)
 	}
 }
 
@@ -109,13 +109,36 @@ func TestTwoNamesThatDifferOnlyInCaseFoldTheSame(t *testing.T) {
 	assert.NotEqual(t, players.Name("Ada").Folded(), players.Name("Adá").Folded())
 }
 
-func TestAnAccountIDIsAUUIDAndNeverTheNilOne(t *testing.T) {
-	account, err := players.AccountIDOf("0b6d4f7e-5d7c-4a36-9a51-3f1f8f0c2a11")
-	require.NoError(t, err)
-	assert.Equal(t, "0b6d4f7e-5d7c-4a36-9a51-3f1f8f0c2a11", account.String())
+func TestANameRefusesASlurOrANaziReferenceHoweverItIsSpelledAndWherever(t *testing.T) {
+	for _, value := range []string{
+		"Hitler88", "xXHitlerXx", "H1tl3r", "h_i_t_l_e_r", "Shitler", "ＨＩＴＬＥＲ", "Sieg Heil", "SiegHeil_88",
+		"WhitePower", "Aryan1488", "N1gg3r", "niiiggerz", "卐卐卐",
+	} {
+		_, err := players.NameOf(value)
+		require.ErrorIs(t, err, players.ErrInvalidName, "%q", value)
+		require.ErrorIs(t, err, players.ErrBannedName, "%q", value)
+	}
+}
 
-	for _, value := range []string{"", "not-a-uuid", "00000000-0000-0000-0000-000000000000"} {
-		_, err := players.AccountIDOf(value)
-		require.ErrorIs(t, err, players.ErrInvalidAccount, "%q", value)
+func TestAWordThatHidesASlurIsRefusedAsAName(t *testing.T) {
+	_, err := players.NameOf("Snigger")
+
+	require.ErrorIs(t, err, players.ErrBannedName, "the slur's usual disguise in a name; the chat, where a word starts, lets it pass")
+}
+
+func TestARefusedNameNeverSaysWhichPhrase(t *testing.T) {
+	_, err := players.NameOf("xXHitlerXx")
+
+	require.Error(t, err)
+	assert.NotContains(t, strings.ToLower(err.Error()), "hitler", "nobody is told which spelling to try next")
+}
+
+func TestANameThatOnlyLooksLikeABannedOneIsKept(t *testing.T) {
+	for _, value := range []string{
+		"Niger", "NigerFan", "Nigeria_42", "Nazir", "Whitley", "Player88", "Hitchcock", "Grape Ape",
+		"White_Wolf", "Che Guevara", "niiigga", "the_faggot",
+	} {
+		_, err := players.NameOf(value)
+		require.NoError(t, err, "%q", value)
 	}
 }

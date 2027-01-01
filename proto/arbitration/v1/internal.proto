@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package arbitration.v1;
+
+import "arbitration/v1/decision.proto";
+
+service InternalService {
+  rpc Arbitrate(ArbitrateRequest) returns (ArbitrateResponse);
+}
+
+message ArbitrateRequest {
+  reserved 1, 6;
+  reserved "task", "replay_context";
+  string task_name = 7;
+  string subject = 2;
+  repeated Instruction instructions = 3;
+  Content content = 4;
+  string answer_schema = 5;
+}
+
+message ArbitrateResponse {
+  reserved 6;
+  reserved "rejected";
+  string decision_id = 7;
+  oneof outcome {
+    Answered answered = 1;
+    Refused refused = 2;
+    Stopped stopped = 3;
+    NoKey no_key = 4;
+    Capped capped = 5;
+    InvalidRequest invalid_request = 8;
+  }
+}
+
+message Answered {
+  optional string text = 1;
+}
+
+message Refused {
+  string category = 1;
+}
+
+message Stopped {
+  string stop_reason = 1;
+}
+
+message NoKey {}
+
+message Capped {}
+
+message InvalidRequest {
+  string why = 1;
+}

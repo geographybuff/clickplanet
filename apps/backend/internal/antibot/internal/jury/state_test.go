@@ -7,8 +7,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/bans"
 	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/detect"
-	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/shadowban"
+	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/warnings"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpatomic"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
 
@@ -18,13 +20,22 @@ type saying struct {
 }
 
 func (s *saying) Name() string                                         { return "saying" }
+func (s *saying) Enabled() bool                                        { return true }
 func (s *saying) Attempted(detect.Click)                               {}
 func (s *saying) Committed(detect.Click)                               {}
 func (s *saying) Watch(detect.Click) (detect.Verdict, detect.Evidence) { return s.verdict, s.evidence }
 
 func newJury(clock cptime.Clock, hooks Hooks, watchdog detect.Watchdog) *Jury {
-	banner := shadowban.NewBans(shadowban.Config{Enforce: true}, clock, shadowban.NewMemoryStore(), shadowban.NewMemoryStore())
-	return New(Config{TrackWindow: time.Hour}, banner, clock, hooks, watchdog)
+	ladder := func() bans.Rules {
+		return bans.Rules{Enforce: true, BanDurations: []time.Duration{time.Hour}, ReflagInterval: 5 * time.Minute}
+	}
+	banner := bans.NewBook(ladder, 72*time.Hour, clock, bans.NewMemoryStore(), bans.NewMemoryStore(), cpatomic.FakeTransactioner{}, &bans.MemoryEnforcer{}, &bans.MemoryHistory{})
+	warner := warnings.NewBook(banner, clock, warnings.NewMemoryStore(), &warnings.MemoryFeed{})
+	return New(Config{TrackWindow: time.Hour}, shipped, banner, warner, &MemoryTurns{}, clock, hooks, watchdog)
+}
+
+func shipped() Rules {
+	return Rules{MinSuspects: 2, SuspicionWindow: 10 * time.Minute}
 }
 
 func TestTheCallerAndItsOpinionsSurviveASaveAndLoad(t *testing.T) {
@@ -32,7 +43,7 @@ func TestTheCallerAndItsOpinionsSurviveASaveAndLoad(t *testing.T) {
 
 	watchdog := &saying{
 		verdict: detect.Suspect,
-		evidence: detect.Evidence{Rule: "stride", Fields: []detect.Field{
+		evidence: detect.Evidence{Rule: "stride", Zeal: true, Fields: []detect.Field{
 			{Key: "share", Value: 0.8},
 			{Key: "spread", Value: 120 * time.Millisecond},
 			{Key: "tiles", Value: []uint32{1, 2}},
@@ -62,13 +73,14 @@ func TestTheCallerAndItsOpinionsSurviveASaveAndLoad(t *testing.T) {
 	require.NoError(t, restarted.Load(data))
 	restarted.Resume(detect.Outage{From: savedAt, To: clock.Now()})
 
-	loaded := restarted.callers["caller"].opinions["saying"]
-	assert.Equal(t, j.callers["caller"].opinions["saying"].String(), loaded.String(), "the log line reads the same")
-	assert.Equal(t, detect.Suspect, loaded.Verdict)
+	readings := restarted.Examine("caller", "", false).Readings
+	require.Len(t, readings, 1)
+	assert.Equal(t, j.Examine("caller", "", false).Readings[0].Evidence, readings[0].Evidence, "the log line reads the same")
+	assert.Equal(t, "suspect", readings[0].Level)
 
 	clock.Advance(time.Second)
 	watchdog.verdict = detect.Certain
-	require.True(t, inspect(t, restarted, detect.Click{Scope: "caller", Tile: 20, Country: "FR", At: clock.Now()}))
+	inspect(t, restarted, detect.Click{Scope: "caller", Tile: 20, Country: "FR", At: clock.Now()})
 	require.Len(t, reports, 1)
 	assert.Equal(t, []detect.Verdict{detect.Certain}, rises, "suspect was already standing before the restart")
 
@@ -78,6 +90,22 @@ func TestTheCallerAndItsOpinionsSurviveASaveAndLoad(t *testing.T) {
 	assert.Equal(t, 20*time.Second, report.ActiveFor, "the outage is not time the caller was seen")
 	assert.Equal(t, time.Second, report.LongestGap, "a restart is not the caller stopping")
 	assert.Len(t, report.Tiles, keptTiles)
+}
+
+func TestAReadingOfTurnsStillCountsForNothingAfterARestart(t *testing.T) {
+	clock := cptime.NewFixedClock(time.Date(2026, 10, 19, 18, 0, 0, 0, time.UTC))
+
+	watchdog := &saying{verdict: detect.Suspect, evidence: detect.Evidence{Rule: "rotation", Turns: true}}
+	j := newJury(clock, Hooks{}, watchdog)
+	inspect(t, j, detect.Click{Scope: "caller", Tile: 1, Country: "FR", At: clock.Now()})
+
+	data, err := j.Save()
+	require.NoError(t, err)
+
+	restarted := newJury(clock, Hooks{}, watchdog)
+	require.NoError(t, restarted.Load(data))
+
+	assert.Zero(t, restarted.Examine("caller", "", false).Suspects)
 }
 
 func TestForgetDropsSilentCallersAndOldOpinions(t *testing.T) {
@@ -90,6 +118,24 @@ func TestForgetDropsSilentCallersAndOldOpinions(t *testing.T) {
 
 	j.Forget(clock.Now().Add(-time.Minute))
 
-	require.Len(t, j.callers, 1)
-	assert.Contains(t, j.callers, "active")
+	assert.False(t, j.Examine("silent", "", false).Tracked)
+	assert.True(t, j.Examine("active", "", false).Tracked)
+}
+
+func TestWhereEachAccountClickedLastSurvivesASaveAndLoad(t *testing.T) {
+	clock := cptime.NewFixedClock(time.Date(2026, 10, 26, 12, 0, 0, 0, time.UTC))
+	j := newJury(clock, Hooks{}, &saying{verdict: detect.Clear})
+	inspect(t, j, detect.Click{Scope: "old", Account: "gone", Tile: 1, Country: "FR", At: clock.Now()})
+	clock.Advance(time.Hour)
+	inspect(t, j, detect.Click{Scope: "home", Account: "player", Tile: 1, Country: "FR", At: clock.Now()})
+
+	data, err := j.Accounts().Save()
+	require.NoError(t, err)
+
+	restarted := newJury(clock, Hooks{}, &saying{verdict: detect.Clear})
+	require.NoError(t, restarted.Accounts().Load(data))
+	restarted.Accounts().Forget(clock.Now().Add(-time.Minute))
+
+	assert.Equal(t, "home", restarted.Examine("", "player", false).Scope)
+	assert.Empty(t, restarted.Examine("", "gone", false).Scope, "a sighting past the retention is forgotten")
 }

@@ -5,8 +5,6 @@
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
 import { Message, proto3, protoInt64 } from "@bufbuild/protobuf";
-import { NameColor } from "../../player/v1/color_pb.js";
-import { Title } from "../../player/v1/title_pb.js";
 
 /**
  * @generated from enum chat.v1.Reaction
@@ -119,6 +117,32 @@ proto3.util.setEnumType(Reaction, "chat.v1.Reaction", [
 ]);
 
 /**
+ * What a mute takes away.
+ *
+ * @generated from enum chat.v1.MuteKind
+ */
+export enum MuteKind {
+  /**
+   * The whole chat: every post and every reaction.
+   *
+   * @generated from enum value: MUTE_KIND_CHAT = 0;
+   */
+  CHAT = 0,
+
+  /**
+   * A post with a GIF. The player still writes and reacts.
+   *
+   * @generated from enum value: MUTE_KIND_GIFS = 1;
+   */
+  GIFS = 1,
+}
+// Retrieve enum metadata with: proto3.getEnumType(MuteKind)
+proto3.util.setEnumType(MuteKind, "chat.v1.MuteKind", [
+  { no: 0, name: "MUTE_KIND_CHAT" },
+  { no: 1, name: "MUTE_KIND_GIFS" },
+]);
+
+/**
  * @generated from message chat.v1.ReactionCount
  */
 export class ReactionCount extends Message<ReactionCount> {
@@ -138,9 +162,9 @@ export class ReactionCount extends Message<ReactionCount> {
   mine = false;
 
   /**
-   * @generated from field: repeated string reactors = 4;
+   * @generated from field: repeated string reactor_account_ids = 5;
    */
-  reactors: string[] = [];
+  reactorAccountIds: string[] = [];
 
   constructor(data?: PartialMessage<ReactionCount>) {
     super();
@@ -153,7 +177,7 @@ export class ReactionCount extends Message<ReactionCount> {
     { no: 1, name: "reaction", kind: "enum", T: proto3.getEnumType(Reaction) },
     { no: 2, name: "count", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
     { no: 3, name: "mine", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
-    { no: 4, name: "reactors", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 5, name: "reactor_account_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ReactionCount {
@@ -188,24 +212,28 @@ export class ChatMessage extends Message<ChatMessage> {
   sentAtUnixMs = protoInt64.zero;
 
   /**
-   * @generated from field: string author_name = 3;
-   */
-  authorName = "";
-
-  /**
    * @generated from field: string country_id = 5;
    */
   countryId = "";
 
   /**
-   * @generated from field: string text = 6;
+   * Neither once an operator removed it.
+   *
+   * @generated from oneof chat.v1.ChatMessage.body
    */
-  text = "";
-
-  /**
-   * @generated from field: bool author_admin = 7;
-   */
-  authorAdmin = false;
+  body: {
+    /**
+     * @generated from field: string text = 6;
+     */
+    value: string;
+    case: "text";
+  } | {
+    /**
+     * @generated from field: chat.v1.Gif gif = 16;
+     */
+    value: Gif;
+    case: "gif";
+  } | { case: undefined; value?: undefined } = { case: undefined };
 
   /**
    * @generated from field: repeated chat.v1.ReactionCount reactions = 8;
@@ -218,19 +246,30 @@ export class ChatMessage extends Message<ChatMessage> {
   reactionsVersion = protoInt64.zero;
 
   /**
-   * @generated from field: player.v1.NameColor author_color = 10;
+   * @generated from field: chat.v1.Quote reply_to = 13;
    */
-  authorColor = NameColor.UNSPECIFIED;
+  replyTo?: Quote;
 
   /**
-   * @generated from field: uint32 author_streak = 11;
+   * An account the other players can no longer name was deleted.
+   *
+   * @generated from field: string author_account_id = 14;
    */
-  authorStreak = 0;
+  authorAccountId = "";
 
   /**
-   * @generated from field: player.v1.Title author_title = 12;
+   * An operator removed it: it keeps its place, with no body and no reactions.
+   *
+   * @generated from field: bool removed = 15;
    */
-  authorTitle?: Title;
+  removed = false;
+
+  /**
+   * Whether the sender used an owned emote. Absent for older messages.
+   *
+   * @generated from field: optional bool emote = 17;
+   */
+  emote?: boolean;
 
   constructor(data?: PartialMessage<ChatMessage>) {
     super();
@@ -242,15 +281,15 @@ export class ChatMessage extends Message<ChatMessage> {
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "sent_at_unix_ms", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
-    { no: 3, name: "author_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 5, name: "country_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 6, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 7, name: "author_admin", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 6, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "body" },
+    { no: 16, name: "gif", kind: "message", T: Gif, oneof: "body" },
     { no: 8, name: "reactions", kind: "message", T: ReactionCount, repeated: true },
     { no: 9, name: "reactions_version", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
-    { no: 10, name: "author_color", kind: "enum", T: proto3.getEnumType(NameColor) },
-    { no: 11, name: "author_streak", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
-    { no: 12, name: "author_title", kind: "message", T: Title },
+    { no: 13, name: "reply_to", kind: "message", T: Quote },
+    { no: 14, name: "author_account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 15, name: "removed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 17, name: "emote", kind: "scalar", T: 8 /* ScalarType.BOOL */, opt: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ChatMessage {
@@ -271,23 +310,174 @@ export class ChatMessage extends Message<ChatMessage> {
 }
 
 /**
+ * A GIF from KLIPY, at the address KLIPY gave for it.
+ *
+ * @generated from message chat.v1.Gif
+ */
+export class Gif extends Message<Gif> {
+  /**
+   * @generated from field: string url = 1;
+   */
+  url = "";
+
+  /**
+   * @generated from field: uint32 width = 2;
+   */
+  width = 0;
+
+  /**
+   * @generated from field: uint32 height = 3;
+   */
+  height = 0;
+
+  constructor(data?: PartialMessage<Gif>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.Gif";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "url", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "width", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 3, name: "height", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Gif {
+    return new Gif().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): Gif {
+    return new Gif().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): Gif {
+    return new Gif().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: Gif | PlainMessage<Gif> | undefined, b: Gif | PlainMessage<Gif> | undefined): boolean {
+    return proto3.util.equals(Gif, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.Quote
+ */
+export class Quote extends Message<Quote> {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  /**
+   * @generated from field: string author_account_id = 7;
+   */
+  authorAccountId = "";
+
+  /**
+   * Neither when the message quoted was removed.
+   *
+   * @generated from oneof chat.v1.Quote.body
+   */
+  body: {
+    /**
+     * @generated from field: string text = 4;
+     */
+    value: string;
+    case: "text";
+  } | {
+    /**
+     * @generated from field: chat.v1.Gif gif = 6;
+     */
+    value: Gif;
+    case: "gif";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  /**
+   * @generated from field: bool removed = 5;
+   */
+  removed = false;
+
+  constructor(data?: PartialMessage<Quote>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.Quote";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "author_account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "body" },
+    { no: 6, name: "gif", kind: "message", T: Gif, oneof: "body" },
+    { no: 5, name: "removed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): Quote {
+    return new Quote().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): Quote {
+    return new Quote().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): Quote {
+    return new Quote().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: Quote | PlainMessage<Quote> | undefined, b: Quote | PlainMessage<Quote> | undefined): boolean {
+    return proto3.util.equals(Quote, a, b);
+  }
+}
+
+/**
  * @generated from message chat.v1.SendMessageRequest
  */
 export class SendMessageRequest extends Message<SendMessageRequest> {
-  /**
-   * @generated from field: string author_id = 2;
-   */
-  authorId = "";
-
   /**
    * @generated from field: string country_id = 3;
    */
   countryId = "";
 
   /**
-   * @generated from field: string text = 4;
+   * @generated from oneof chat.v1.SendMessageRequest.body
    */
-  text = "";
+  body: {
+    /**
+     * @generated from field: string text = 4;
+     */
+    value: string;
+    case: "text";
+  } | {
+    /**
+     * Refused, PermissionDenied, from a guest, and from an account a mute of the GIFs holds.
+     *
+     * @generated from field: chat.v1.Gif gif = 7;
+     */
+    value: Gif;
+    case: "gif";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  /**
+   * @generated from field: string reply_to_message_id = 5;
+   */
+  replyToMessageId = "";
+
+  /**
+   * The flag whose room it goes to: only the accounts that play for that flag read and write there. Empty for the chat
+   * everyone reads.
+   *
+   * @generated from field: string flag_room = 6;
+   */
+  flagRoom = "";
+
+  /**
+   * The clash whose room it goes to: anyone signed in reads there, and only the players seated in the clash write,
+   * until it ends. Not with flag_room, InvalidArgument.
+   *
+   * @generated from field: string clash_room = 8;
+   */
+  clashRoom = "";
 
   constructor(data?: PartialMessage<SendMessageRequest>) {
     super();
@@ -297,9 +487,12 @@ export class SendMessageRequest extends Message<SendMessageRequest> {
   static readonly runtime: typeof proto3 = proto3;
   static readonly typeName = "chat.v1.SendMessageRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 2, name: "author_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 3, name: "country_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
-    { no: 4, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "body" },
+    { no: 7, name: "gif", kind: "message", T: Gif, oneof: "body" },
+    { no: 5, name: "reply_to_message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "flag_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "clash_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SendMessageRequest {
@@ -365,6 +558,11 @@ export class MuteRefusal extends Message<MuteRefusal> {
    */
   mutedUntilUnixMs = protoInt64.zero;
 
+  /**
+   * @generated from field: chat.v1.MuteKind kind = 2;
+   */
+  kind = MuteKind.CHAT;
+
   constructor(data?: PartialMessage<MuteRefusal>) {
     super();
     proto3.util.initPartial(data, this);
@@ -374,6 +572,7 @@ export class MuteRefusal extends Message<MuteRefusal> {
   static readonly typeName = "chat.v1.MuteRefusal";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "muted_until_unix_ms", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 2, name: "kind", kind: "enum", T: proto3.getEnumType(MuteKind) },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MuteRefusal {
@@ -397,6 +596,20 @@ export class MuteRefusal extends Message<MuteRefusal> {
  * @generated from message chat.v1.GetHistoryRequest
  */
 export class GetHistoryRequest extends Message<GetHistoryRequest> {
+  /**
+   * As SendMessageRequest.flag_room. A flag's room has no announcements.
+   *
+   * @generated from field: string flag_room = 1;
+   */
+  flagRoom = "";
+
+  /**
+   * As SendMessageRequest.clash_room. A clash's room shows only the lines told in it.
+   *
+   * @generated from field: string clash_room = 2;
+   */
+  clashRoom = "";
+
   constructor(data?: PartialMessage<GetHistoryRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -405,6 +618,8 @@ export class GetHistoryRequest extends Message<GetHistoryRequest> {
   static readonly runtime: typeof proto3 = proto3;
   static readonly typeName = "chat.v1.GetHistoryRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "flag_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "clash_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetHistoryRequest {
@@ -498,6 +713,21 @@ export class GetHistoryResponse extends Message<GetHistoryResponse> {
    */
   seenUntilUnixMs = protoInt64.zero;
 
+  /**
+   * Whether the caller may write in the room now: false for a guest without an account, a closed flag's room, a clash
+   * it does not sit in, and a clash that ended.
+   *
+   * @generated from field: bool may_write = 4;
+   */
+  mayWrite = false;
+
+  /**
+   * A room closed for good: read, never written again. Never the world or a flag's room.
+   *
+   * @generated from field: bool closed = 5;
+   */
+  closed = false;
+
   constructor(data?: PartialMessage<GetHistoryResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -509,6 +739,8 @@ export class GetHistoryResponse extends Message<GetHistoryResponse> {
     { no: 1, name: "messages", kind: "message", T: ChatMessage, repeated: true },
     { no: 2, name: "announcements", kind: "message", T: Announcement, repeated: true },
     { no: 3, name: "seen_until_unix_ms", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 4, name: "may_write", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 5, name: "closed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetHistoryResponse {
@@ -537,6 +769,20 @@ export class MarkSeenRequest extends Message<MarkSeenRequest> {
    */
   seenUntilUnixMs = protoInt64.zero;
 
+  /**
+   * As SendMessageRequest.flag_room: each room keeps its own mark.
+   *
+   * @generated from field: string flag_room = 2;
+   */
+  flagRoom = "";
+
+  /**
+   * As SendMessageRequest.clash_room.
+   *
+   * @generated from field: string clash_room = 3;
+   */
+  clashRoom = "";
+
   constructor(data?: PartialMessage<MarkSeenRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -546,6 +792,8 @@ export class MarkSeenRequest extends Message<MarkSeenRequest> {
   static readonly typeName = "chat.v1.MarkSeenRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "seen_until_unix_ms", kind: "scalar", T: 3 /* ScalarType.INT64 */ },
+    { no: 2, name: "flag_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "clash_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MarkSeenRequest {
@@ -692,6 +940,20 @@ export class ReactResponse extends Message<ReactResponse> {
  * @generated from message chat.v1.ListenForEventsRequest
  */
 export class ListenForEventsRequest extends Message<ListenForEventsRequest> {
+  /**
+   * As SendMessageRequest.flag_room. A flag's stream ends, FailedPrecondition, once the caller pledges another flag.
+   *
+   * @generated from field: string flag_room = 1;
+   */
+  flagRoom = "";
+
+  /**
+   * As SendMessageRequest.clash_room.
+   *
+   * @generated from field: string clash_room = 2;
+   */
+  clashRoom = "";
+
   constructor(data?: PartialMessage<ListenForEventsRequest>) {
     super();
     proto3.util.initPartial(data, this);
@@ -700,6 +962,8 @@ export class ListenForEventsRequest extends Message<ListenForEventsRequest> {
   static readonly runtime: typeof proto3 = proto3;
   static readonly typeName = "chat.v1.ListenForEventsRequest";
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "flag_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "clash_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListenForEventsRequest {
@@ -750,6 +1014,18 @@ export class ChatEvent extends Message<ChatEvent> {
      */
     value: Announcement;
     case: "announcement";
+  } | {
+    /**
+     * @generated from field: chat.v1.MessageRemoved message_removed = 5;
+     */
+    value: MessageRemoved;
+    case: "messageRemoved";
+  } | {
+    /**
+     * @generated from field: chat.v1.RoomAccess access = 6;
+     */
+    value: RoomAccess;
+    case: "access";
   } | { case: undefined; value?: undefined } = { case: undefined };
 
   constructor(data?: PartialMessage<ChatEvent>) {
@@ -764,6 +1040,8 @@ export class ChatEvent extends Message<ChatEvent> {
     { no: 2, name: "heartbeat", kind: "message", T: Heartbeat, oneof: "event" },
     { no: 3, name: "reactions", kind: "message", T: ReactionsChanged, oneof: "event" },
     { no: 4, name: "announcement", kind: "message", T: Announcement, oneof: "event" },
+    { no: 5, name: "message_removed", kind: "message", T: MessageRemoved, oneof: "event" },
+    { no: 6, name: "access", kind: "message", T: RoomAccess, oneof: "event" },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ChatEvent {
@@ -780,6 +1058,91 @@ export class ChatEvent extends Message<ChatEvent> {
 
   static equals(a: ChatEvent | PlainMessage<ChatEvent> | undefined, b: ChatEvent | PlainMessage<ChatEvent> | undefined): boolean {
     return proto3.util.equals(ChatEvent, a, b);
+  }
+}
+
+/**
+ * What the caller may do in a clash's room changed. Only that caller's stream hears a writer's change; every stream of
+ * the room hears its close. A client shows the input from it as from GetHistoryResponse.
+ *
+ * @generated from message chat.v1.RoomAccess
+ */
+export class RoomAccess extends Message<RoomAccess> {
+  /**
+   * @generated from field: bool may_write = 1;
+   */
+  mayWrite = false;
+
+  /**
+   * @generated from field: bool closed = 2;
+   */
+  closed = false;
+
+  constructor(data?: PartialMessage<RoomAccess>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.RoomAccess";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "may_write", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "closed", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RoomAccess {
+    return new RoomAccess().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RoomAccess {
+    return new RoomAccess().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RoomAccess {
+    return new RoomAccess().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RoomAccess | PlainMessage<RoomAccess> | undefined, b: RoomAccess | PlainMessage<RoomAccess> | undefined): boolean {
+    return proto3.util.equals(RoomAccess, a, b);
+  }
+}
+
+/**
+ * An operator removed it: a client keeps it in its place with no text and no reactions, and empties every quote of it.
+ *
+ * @generated from message chat.v1.MessageRemoved
+ */
+export class MessageRemoved extends Message<MessageRemoved> {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  constructor(data?: PartialMessage<MessageRemoved>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.MessageRemoved";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MessageRemoved {
+    return new MessageRemoved().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MessageRemoved {
+    return new MessageRemoved().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MessageRemoved {
+    return new MessageRemoved().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MessageRemoved | PlainMessage<MessageRemoved> | undefined, b: MessageRemoved | PlainMessage<MessageRemoved> | undefined): boolean {
+    return proto3.util.equals(MessageRemoved, a, b);
   }
 }
 

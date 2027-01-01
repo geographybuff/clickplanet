@@ -11,40 +11,104 @@
             document.head.appendChild(referrer)
         }
     </script>
+    <!-- Before every /assets/ file: a page whose /assets/ file fails reloads, at most twice in a minute
+         (docs/stale-build.md). -->
+    <script>
+        (function () {
+            var KEY = "clickplanet-stale-reload"
+            var AGAIN_MS = 60000
+            var REFETCH_MS = 3000
+            var assets = location.origin + "/assets/"
+
+            function triesSoFar() {
+                var kept = JSON.parse(sessionStorage.getItem(KEY) || "null")
+                return kept && Date.now() - kept.at < AGAIN_MS ? kept.tries : 0
+            }
+
+            function askedFor() {
+                var urls = {}
+                var tags = document.querySelectorAll("script[src], link[href]")
+                var entries = performance.getEntriesByType("resource")
+                for (var i = 0; i < tags.length; i++) urls[tags[i].src || tags[i].href] = true
+                for (var j = 0; j < entries.length; j++) urls[entries[j].name] = true
+                return Object.keys(urls).filter(function (url) {
+                    return url.indexOf(assets) === 0
+                })
+            }
+
+            function reload() {
+                location.reload()
+            }
+
+            // The first reload brings the current page, never kept, for a page from an older build. The second asks
+            // for every file past the browser's cache before: a fallback kept under a current name is replaced.
+            var recovering = false
+
+            function recover() {
+                if (recovering) return true
+                var tries
+                try {
+                    tries = triesSoFar()
+                    if (tries >= 2) return false
+                    sessionStorage.setItem(KEY, JSON.stringify({at: Date.now(), tries: tries + 1}))
+                } catch (e) {
+                    return false
+                }
+                recovering = true
+                if (tries === 0) {
+                    reload()
+                    return true
+                }
+                setTimeout(reload, REFETCH_MS)
+                Promise.all(askedFor().map(function (url) {
+                    return fetch(url, {cache: "reload"}).catch(function () {})
+                })).then(reload)
+                return true
+            }
+
+            addEventListener("error", function (e) {
+                var url = e.target && (e.target.src || e.target.href)
+                if (typeof url === "string" && url.indexOf(assets) === 0) recover()
+            }, true)
+            addEventListener("vite:preloadError", function (e) {
+                if (recover()) e.preventDefault()
+            })
+        })()
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <meta name="description" content="Conquer the world with your flag, one click at a time"/>
-    <meta name="author" content="Raphaël Oester"/>
+    <meta name="color-scheme" content="only light"/>
+    <meta name="description" content="A live world map shared by players everywhere. Pick your country's flag, click tiles and take land from other countries. Free in the browser, no download."/>
     <meta name="keywords" content="clickplanet, click, planet, multiplayer, online, game, conquer, world, map"/>
     <link rel="canonical" href="https://clickplanet.lol/play"/>
 
-    <meta property="og:title" content="ClickPlanet"/>
-    <meta property="og:description" content="Conquer the world with your flag, one click at a time"/>
+    <meta property="og:title" content="Play ClickPlanet · The live flag war on a world map"/>
+    <meta property="og:description" content="A live world map shared by players everywhere. Pick your country's flag, click tiles and take land from other countries. Free in the browser, no download."/>
     <meta property="og:type" content="website"/>
     <meta property="og:url" content="https://clickplanet.lol/play"/>
     <meta property="og:site_name" content="ClickPlanet"/>
     <meta property="og:locale" content="en_US"/>
 
-    <meta property="og:image" content="https://clickplanet.lol/static/og-image-2e919462.jpg"/>
-    <meta property="og:image:secure_url" content="https://clickplanet.lol/static/og-image-2e919462.jpg"/>
+    <meta property="og:image" content="https://clickplanet.lol/static/og-image-79bd016a.jpg"/>
+    <meta property="og:image:secure_url" content="https://clickplanet.lol/static/og-image-79bd016a.jpg"/>
     <meta property="og:image:type" content="image/jpeg"/>
     <meta property="og:image:width" content="1200"/>
     <meta property="og:image:height" content="627"/>
     <meta property="og:image:alt" content="The ClickPlanet home page: Paint the planet with your flag, beside the game with its globe covered in flags and its country leaderboard"/>
 
     <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="twitter:title" content="ClickPlanet"/>
-    <meta name="twitter:description" content="Conquer the world with your flag, one click at a time"/>
-    <meta name="twitter:image" content="https://clickplanet.lol/static/og-image-2e919462.jpg"/>
+    <meta name="twitter:title" content="Play ClickPlanet · The live flag war on a world map"/>
+    <meta name="twitter:description" content="A live world map shared by players everywhere. Pick your country's flag, click tiles and take land from other countries. Free in the browser, no download."/>
+    <meta name="twitter:image" content="https://clickplanet.lol/static/og-image-79bd016a.jpg"/>
     <meta name="twitter:image:alt" content="The ClickPlanet home page: Paint the planet with your flag, beside the game with its globe covered in flags and its country leaderboard"/>
     <meta name="twitter:site" content="@raphael_oester"/>
 
     <meta name="google-adsense-account" content="ca-pub-3182218128474835">
     
-    <title>ClickPlanet</title>
+    <title>Play ClickPlanet · The live flag war on a world map</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Rubik:wght@400;500;600;700&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Rubik:wght@400;500;600;700;800&display=swap"
           rel="stylesheet">
     <link rel="icon" href="/static/favicon.png" type="image/x-icon">
     <style>

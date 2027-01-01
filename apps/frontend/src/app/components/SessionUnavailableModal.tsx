@@ -1,22 +1,26 @@
 import Modal from "./Modal.tsx";
+import RefusalHead from "./RefusalHead.tsx";
+import {BotIcon} from "@clickplanet/ui/icons.tsx";
+import {useRefusedClicks} from "../clicks/refusedClicksStore.ts";
+import {t} from "../../i18n/page.ts";
+import {rich} from "../../i18n/rich.tsx";
 import "./SessionUnavailableModal.css"
 
-export type SessionUnavailableModalProps = {
-    onClose: () => void
-}
+export default function SessionUnavailableModal() {
+    const reason = useRefusedClicks((refused) => refused.sessionFailure)
+    const dismiss = useRefusedClicks((refused) => refused.dismissSessionUnavailable)
+    if (!reason) return null
 
-export default function SessionUnavailableModal(props: SessionUnavailableModalProps) {
     return <Modal
-        title="Couldn't verify your browser"
-        footer={<button type="button" className="button button-action" onClick={props.onClose}>Got it</button>}
-        onClose={props.onClose}>
+        title={t(reason === "verification" ? "dialog.browserCheckTitle" : "dialog.browserCheckHead")}
+        footer={<button type="button" className="button button-action" onClick={dismiss}>{t("dialog.gotIt")}</button>}
+        onClose={dismiss}>
         <div className="session-unavailable-text">
-            <h3>That click didn't go through 🤖</h3>
-            <p>Before you can paint, the game asks your browser to prove it's a browser. That
-                check didn't complete, so the server turned the click down.</p>
-            <p>Reloading the page usually fixes it. If it keeps happening, an ad blocker or a
-                privacy extension is probably blocking <code>challenges.cloudflare.com</code> —
-                allow it for this site and try again.</p>
+            {reason === "verification" ? <>
+                <RefusalHead icon={<BotIcon size={26}/>}>{t("dialog.browserCheckHead")}</RefusalHead>
+                <p>{t("dialog.browserCheckWhy")}</p>
+                <p>{rich("dialog.browserCheckFix", {host: <code>challenges.cloudflare.com</code>})}</p>
+            </> : <p>{t(reason === "rate-limited" ? "auth.tooManyTries" : "support.failure.noSession")}</p>}
         </div>
     </Modal>
 }

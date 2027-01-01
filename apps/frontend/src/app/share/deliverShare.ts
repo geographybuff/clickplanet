@@ -11,11 +11,22 @@ export type ShareOutcome =
     | "copied"
     | "downloaded"
 
+export type LinkDelivery = "sheet" | "copy"
+
+export type LinkOutcome = Exclude<ShareOutcome, "downloaded">
+
 export function deliveriesOffered(): ShareDelivery[] {
     // Desktop share sheets pass canShare({files}) and then some targets drop the image.
     if (isPhone() && takesFilesThroughShareSheet()) return ["sheet"]
 
     return takesImagesOnClipboard() ? ["copy", "download"] : ["download"]
+}
+
+// A video goes out through a phone's share sheet; an iPhone's sheet may lack TikTok, so it can also be saved. A computer
+// saves it.
+export function videoDeliveriesOffered(): ShareDelivery[] {
+    if (!isPhone() || !takesFilesThroughShareSheet("clickplanet.mp4", "video/mp4")) return ["download"]
+    return isIPhone() ? ["sheet", "download"] : ["sheet"]
 }
 
 export async function deliverShare(
@@ -42,15 +53,32 @@ export async function deliverShare(
     }
 }
 
+export function linkDeliveryOffered(): LinkDelivery {
+    return isPhone() && !!navigator.share ? "sheet" : "copy"
+}
+
+export async function deliverLink(delivery: LinkDelivery, url: string, text: string): Promise<LinkOutcome> {
+    switch (delivery) {
+        case "sheet":
+            return await offerLinkToShareSheet(url, text) ?? copyLink(url)
+        case "copy":
+            return copyLink(url)
+    }
+}
+
 function isPhone(): boolean {
     return window.matchMedia?.("(pointer: coarse)").matches ?? false
 }
 
-function takesFilesThroughShareSheet(): boolean {
+function takesFilesThroughShareSheet(name = "clickplanet.png", type = "image/png"): boolean {
     if (!navigator.share || !navigator.canShare) return false
 
-    const probe = new File([], "clickplanet.png", {type: "image/png"})
+    const probe = new File([], name, {type})
     return navigator.canShare({files: [probe]})
+}
+
+function isIPhone(): boolean {
+    return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
 }
 
 function takesImagesOnClipboard(): boolean {
@@ -67,6 +95,50 @@ async function offerToShareSheet(file: File, text: string): Promise<ShareOutcome
     } catch (error) {
         if (isAbort(error)) return "cancelled"
         return undefined
+    }
+}
+
+async function offerLinkToShareSheet(url: string, text: string): Promise<LinkOutcome | undefined> {
+    try {
+        await navigator.share({title: "ClickPlanet", text, url})
+        return "shared"
+    } catch (error) {
+        if (isAbort(error)) return "cancelled"
+        return undefined
+    }
+}
+
+async function copyLink(url: string): Promise<LinkOutcome> {
+    if (!await writeToClipboard(url)) {
+        throw new Error("the clipboard would not take the link")
+    }
+    return "copied"
+}
+
+async function writeToClipboard(text: string): Promise<boolean> {
+    try {
+        await navigator.clipboard.writeText(text)
+        return true
+    } catch {
+        // An in-app browser often refuses the clipboard API and still copies a selection.
+        return copySelected(text)
+    }
+}
+
+function copySelected(text: string): boolean {
+    const box = document.createElement("textarea")
+    box.value = text
+    box.readOnly = true
+    box.style.position = "fixed"
+    box.style.opacity = "0"
+    document.body.appendChild(box)
+    box.select()
+    try {
+        return document.execCommand("copy")
+    } catch {
+        return false
+    } finally {
+        box.remove()
     }
 }
 

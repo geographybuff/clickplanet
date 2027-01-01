@@ -1,5 +1,4 @@
 import {CSSProperties, FormEvent, useId, useState} from "react"
-import {PROVIDER_NAMES} from "../../backends/account.ts"
 import {
     isValidUsername,
     MAX_USERNAME_LENGTH,
@@ -9,14 +8,25 @@ import {
     usernameOf,
 } from "../../backends/player.ts"
 import {AccountState, AccountStore} from "./accountStore.ts"
-import {colorMessageOf, messageOf, providerList, usernameMessageOf} from "./authMessages.ts"
+import {colorMessageOf, messageOf, providerList, providerName, usernameMessageOf} from "./authMessages.ts"
 import {factor} from "../../domain/clickPrice.ts"
-import {NAME_COLORS} from "../../domain/authorColor.ts"
+import {NAME_COLORS, PickedColor} from "../../domain/authorColor.ts"
 import {authorStyle} from "../chat/authorStyle.ts"
+import WornLook from "../cosmetics/WornLook.tsx"
+import {useCountry} from "../countryStore.ts"
+import {useScreen} from "../hud/screenStore.ts"
+import Tabs, {TabPanel} from "@clickplanet/ui/Tabs.tsx"
 import ProviderButton from "./ProviderButton.tsx"
 import EmailSignIn from "./EmailSignIn.tsx"
 import ProgressTab from "./ProgressTab.tsx"
-import {ListenForClicks} from "../viewer/acceptedClicks.ts"
+import ClipsSwitch from "../clips/ClipsSwitch.tsx"
+import {ClipsNameBackend} from "../../backends/clips.ts"
+import {MarketingEmailsBackend} from "../../backends/emails.ts"
+import EmailsSwitch from "./EmailsSwitch.tsx"
+import MarketingBox from "./MarketingBox.tsx"
+import {ListenForClicks} from "../clicks/acceptedClicks.ts"
+import {t, translator} from "../../i18n/page.ts"
+import {Key} from "../../i18n/translator.ts"
 import "./Account.css"
 
 type Ready = Extract<AccountState, {kind: "ready"}>
@@ -26,8 +36,10 @@ export type AccountPanelProps = {
     store: AccountStore
     onDelete: () => void
     linkedMultiplier?: number
-    playerInfo?: PlayerInfoBackend
+    playerInfo: PlayerInfoBackend
     listenForClicks?: ListenForClicks
+    clips: ClipsNameBackend
+    emails: MarketingEmailsBackend
 }
 
 type Tab = "progress" | "settings"
@@ -35,90 +47,108 @@ type Tab = "progress" | "settings"
 export default function AccountPanel(props: AccountPanelProps) {
     const [tab, setTab] = useState<Tab>("progress")
     const tabsId = useId()
+    const countryId = useCountry(store => store.country.code)
+    const closeSheet = useScreen(screen => screen.closeSheet)
 
     if (props.state.me.linked.length === 0) return <AccountSettings {...props}/>
 
-    const tabButton = (value: Tab, label: string) => <button type="button"
-                                                              role="tab"
-                                                              id={`${tabsId}-${value}`}
-                                                              aria-selected={tab === value}
-                                                              aria-controls={`${tabsId}-panel`}
-                                                              className={`button button-mini account-tab${tab === value ? " button-secondary" : ""}`}
-                                                              onClick={() => setTab(value)}>
-        {label}
-    </button>
-
-    const name = props.state.username
+    const {username, accountId, color} = props.state
+    const name = username && <p className="account-who" style={authorStyle({color, guest: false})}>
+        <bdi>{username}</bdi>
+    </p>
     return <div className="account-tabbed">
-        {name && <p className="account-who" style={authorStyle({color: props.state.color, guest: false})}>
-            {name}
-        </p>}
-        <div className="account-tabs" role="tablist" aria-label="Account">
-            {tabButton("progress", "Progress")}
-            {tabButton("settings", "Account")}
-        </div>
-        <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-${tab}`}>
+        {accountId
+            ? <WornLook accountId={accountId} countryId={countryId} name={username ?? t("menu.you")}
+                        color={color} own onClose={closeSheet}>
+                {name}
+            </WornLook>
+            : name}
+        <Tabs label={t("account.title")}
+              id={tabsId}
+              tabs={[{value: "progress", label: t("account.progressTab")}, {value: "settings", label: t("account.title")}]}
+              picked={tab}
+              onPick={setTab}/>
+        <TabPanel id={tabsId} picked={tab}>
             {tab === "progress"
                 ? <ProgressTab store={props.store}
                                me={props.state.me}
-                               stats={props.playerInfo && name ? {backend: props.playerInfo, name} : undefined}
+                               stats={username && accountId
+                                   ? {backend: props.playerInfo, accountId}
+                                   : undefined}
                                listenForClicks={props.listenForClicks}/>
                 : <AccountSettings {...props}/>}
-        </div>
+        </TabPanel>
     </div>
 }
 
-function AccountSettings({state, store, onDelete, linkedMultiplier}: AccountPanelProps) {
+export function AccountSettings({state, store, onDelete, linkedMultiplier, clips, emails}: Omit<AccountPanelProps, "playerInfo">) {
     const busy = state.busy !== undefined
     const linked = state.me.linked
     const toLink = state.offered.filter((p) => !linked.includes(p))
     const buttons = toLink.filter((p) => p !== "email")
+    // A guest's sign-in buttons carry the marketing box; a signed-in account's links do not, its switch is here.
+    const [marketing, setMarketing] = useState(true)
+    const signingIn = linked.length === 0
 
-    return <div className="account-panel" aria-busy={busy}>
-        {linked.length === 0
-            ? <p className="account-text">
-                {linkedMultiplier
-                    ? `Sign in to click ${factor(linkedMultiplier)}× faster and keep your stats on every device.`
-                    : "Sign in to keep your stats on every device."} You do not need an account to play.
-            </p>
-            : <p className="account-text">Signed in with {providerList(linked)}.</p>}
+    return <div className={signingIn ? "account-panel account-panel-guest" : "account-panel"} aria-busy={busy}>
+        {signingIn
+            ? <div className="account-pitch">
+                {linkedMultiplier ? <span className="burst account-pitch-burst" dir="ltr" aria-hidden="true">
+                    {t("clicks.factor", {factor: factor(linkedMultiplier)})}
+                </span> : undefined}
+                <p className="account-text account-pitch-text">
+                    {linkedMultiplier
+                        ? t("account.signInFaster", {times: factor(linkedMultiplier)})
+                        : t("account.signInStats")}
+                </p>
+            </div>
+            : <p className="account-text">{t("account.signedInWith", {providers: providerList(linked)})}</p>}
 
         {linked.length > 0 && <UsernameForm key={state.username ?? ""} state={state} store={store}/>}
         {linked.length > 0 && state.username !== undefined && <ColorPicker name={state.username} state={state} store={store}/>}
+        {linked.length > 0 && state.username !== undefined && <ClipsSwitch key={`clips:${state.accountId}`} clips={clips}/>}
+        {linked.length > 0 && state.me.hasEmail === true && <EmailsSwitch key={`emails:${state.accountId}`} emails={emails}/>}
 
         {buttons.map((provider) => <ProviderButton key={provider}
                                                    provider={provider}
-                                                   label={`${linked.length === 0 ? "Sign in with" : "Link"} ${PROVIDER_NAMES[provider]}`}
+                                                   label={t(linked.length === 0 ? "account.signInWith" : "account.link", {provider: providerName(provider)})}
                                                    disabled={busy}
-                                                   onClick={() => void (linked.length === 0 ? store.signIn(provider) : store.link(provider))}/>)}
+                                                   onClick={() => void (signingIn ? store.signIn(provider, marketing) : store.link(provider))}/>)}
 
-        {toLink.includes("email") && <EmailSignIn state={state} store={store} intent={linked.length === 0 ? "signIn" : "link"}/>}
+        {toLink.includes("email") && <EmailSignIn state={state}
+                                                  store={store}
+                                                  intent={signingIn ? "signIn" : "link"}
+                                                  marketing={signingIn ? marketing : undefined}/>}
+
+        {signingIn && toLink.length > 0 && <MarketingBox ticked={marketing} disabled={busy} onTick={setMarketing}/>}
 
         {linked.length > 0 && <>
             <button type="button"
-                    className="button account-button"
+                    className="button button-secondary account-button"
                     disabled={busy}
                     onClick={() => void store.signOut()}>
-                Sign out
+                {t("account.signOut")}
             </button>
             <button type="button"
-                    className="button account-button"
+                    className="button button-secondary account-button"
                     disabled={busy}
                     onClick={() => void store.signOutEverywhere()}>
-                Sign out everywhere
+                {t("account.signOutEverywhere")}
             </button>
+        </>}
+        {linked.length > 0 && <>
             <button type="button"
-                    className="button account-button account-delete"
+                    className="button button-secondary account-button account-delete"
                     disabled={busy}
                     onClick={onDelete}>
-                Delete account
+                {t("account.delete")}
             </button>
         </>}
 
         {state.failure && <p className="account-failure" role="alert">{messageOf(state.failure)}</p>}
 
         <p className="account-legal">
-            <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+            <a href="/privacy" target="_blank" rel="noopener noreferrer">{t("account.privacyPolicy")}</a>
         </p>
     </div>
 }
@@ -126,25 +156,29 @@ function AccountSettings({state, store, onDelete, linkedMultiplier}: AccountPane
 // maxLength counts UTF-16 units; the username rule counts code points.
 const MAX_INPUT_LENGTH = MAX_USERNAME_LENGTH * 2
 
-function UsernameForm({state, store}: {state: Ready, store: AccountStore}) {
+const RENAME_DATE: Intl.DateTimeFormatOptions = {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}
+
+export function UsernameForm({state, store}: {state: Ready, store: AccountStore}) {
     const current = state.username ?? ""
     const [draft, setDraft] = useState(current)
     const inputId = useId()
     const hintId = useId()
 
     const name = usernameOf(draft)
-    const blocked = state.busy !== undefined || state.naming === true
+    const waiting = state.renamableAt !== undefined && state.renamableAt > Date.now() ? state.renamableAt : undefined
+    const blocked = state.busy !== undefined || state.naming === true || waiting !== undefined
     const canSave = !blocked && name !== current && isValidUsername(name)
+    const failure = state.nameFailure === "tooSoon" && waiting !== undefined ? undefined : state.nameFailure
 
     const submit = (event: FormEvent) => {
         event.preventDefault()
         if (canSave) void store.setUsername(name)
     }
 
-    return <form className="account-name" onSubmit={submit} aria-busy={state.naming === true}>
+    return <form className="panel-box account-name" onSubmit={submit} aria-busy={state.naming === true}>
         <div className="account-name-head">
-            <label className="menu-label" htmlFor={inputId}>Username</label>
-            <span className="menu-label account-name-current">{current || "none yet"}</span>
+            <label className="menu-label" htmlFor={inputId}>{t("username.label")}</label>
+            <span className="menu-label account-name-current">{current || t("username.noneYet")}</span>
         </div>
         <div className="account-name-row">
             <input id={inputId}
@@ -154,29 +188,48 @@ function UsernameForm({state, store}: {state: Ready, store: AccountStore}) {
                    autoCapitalize="off"
                    spellCheck={false}
                    maxLength={MAX_INPUT_LENGTH}
-                   placeholder="Pick a username"
+                   placeholder={t("username.placeholder")}
                    aria-describedby={hintId}
+                   disabled={waiting !== undefined}
                    onChange={(e) => setDraft(e.target.value)}/>
             <button type="submit"
-                    className="button button-mini button-secondary account-name-save"
+                    className="button button-mini button-action account-name-save"
                     disabled={!canSave}>
-                Save
+                {t("common.save")}
             </button>
         </div>
         <p className="account-name-hint" id={hintId}>
-            {MIN_USERNAME_LENGTH}–{MAX_USERNAME_LENGTH} letters, digits, spaces or _. Shown in the chat.
+            {waiting === undefined
+                ? t("username.rule", {min: MIN_USERNAME_LENGTH, max: MAX_USERNAME_LENGTH})
+                : t("username.changeOn", {date: translator().dateTime(waiting, RENAME_DATE)})}
         </p>
-        {state.nameFailure && <p className="account-failure" role="alert">{usernameMessageOf(state.nameFailure)}</p>}
+        {failure && <p className="account-failure" role="alert">{usernameMessageOf(failure)}</p>}
     </form>
 }
 
-function ColorPicker({name, state, store}: {name: string, state: Ready, store: AccountStore}) {
+const COLOR_NAMES: Record<PickedColor, Key> = {
+    [NameColor.RED]: "color.red",
+    [NameColor.ORANGE]: "color.orange",
+    [NameColor.YELLOW]: "color.yellow",
+    [NameColor.LIME]: "color.lime",
+    [NameColor.GREEN]: "color.green",
+    [NameColor.TEAL]: "color.teal",
+    [NameColor.CYAN]: "color.cyan",
+    [NameColor.BLUE]: "color.blue",
+    [NameColor.INDIGO]: "color.indigo",
+    [NameColor.VIOLET]: "color.violet",
+    [NameColor.MAGENTA]: "color.magenta",
+    [NameColor.PINK]: "color.pink",
+}
+
+export function ColorPicker({name, state, store}: {name: string, state: Ready, store: AccountStore}) {
     const labelId = useId()
     const chosen = state.color
     const blocked = state.busy !== undefined || state.naming === true
 
-    const swatch = (color: NameColor, label: string, hue: number) => {
+    const swatch = (color: PickedColor, hue: number) => {
         const selected = color === chosen
+        const label = t(COLOR_NAMES[color])
         return <button key={color}
                        type="button"
                        className="account-color-swatch"
@@ -190,17 +243,17 @@ function ColorPicker({name, state, store}: {name: string, state: Ready, store: A
                        }}/>
     }
 
-    return <div className="account-color" aria-busy={state.coloring === true}>
+    return <div className="panel-box account-color" aria-busy={state.coloring === true}>
         <div className="account-name-head">
-            <span className="menu-label" id={labelId}>Name color</span>
+            <span className="menu-label" id={labelId}>{t("account.nameColor")}</span>
             <span className="menu-label account-color-preview" style={authorStyle({color: chosen, guest: false})}>
                 {name}
             </span>
         </div>
         <div className="account-color-swatches" role="group" aria-labelledby={labelId}>
-            {NAME_COLORS.map((choice) => swatch(choice.color, choice.label, choice.hue))}
+            {NAME_COLORS.map((choice) => swatch(choice.color, choice.hue))}
         </div>
-        <p className="account-name-hint">Everyone sees it in the chat and the player list. Grey until you pick one.</p>
+        <p className="account-name-hint">{t("account.nameColorHint")}</p>
         {state.colorFailure && <p className="account-failure" role="alert">{colorMessageOf(state.colorFailure)}</p>}
     </div>
 }

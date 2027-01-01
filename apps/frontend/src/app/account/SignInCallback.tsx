@@ -2,6 +2,7 @@ import {useEffect, useRef, useState} from "react"
 import {AuthFailure, failureOf, Provider} from "../../backends/account.ts"
 import {SignInCallback as Callback} from "../../domain/signInCallback.ts"
 import {messageOf, retryOf} from "./authMessages.ts"
+import {t} from "../../i18n/page.ts"
 import "./Account.css"
 
 export type SignInCallbackProps = {
@@ -49,50 +50,50 @@ export default function SignInCallback(props: SignInCallbackProps) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
-    const back = <button type="button" className="button" onClick={props.onDone}>
-        Back to the game
+    const back = <button type="button" className="button button-secondary" onClick={props.onDone}>
+        {t("signIn.backToGame")}
     </button>
 
     if (props.callback.kind === "declined") {
-        return <Card title="You did not sign in">
-            <p>You can play without an account.</p>
+        return <CallbackCard title={t("signIn.declined")}>
+            <p>{t("signIn.playWithout")}</p>
             <div className="sign-in-callback-actions">
                 {props.startAgain && <button type="button" className="button button-action" onClick={() => void startAgain()}>
-                    Try again
+                    {t("common.retry")}
                 </button>}
                 {back}
             </div>
-        </Card>
+        </CallbackCard>
     }
 
     if (props.callback.kind === "invalid") {
-        return <Card title="This sign-in link is not complete">
-            <p>Start the sign-in again from the menu.</p>
+        return <CallbackCard title={t("signIn.linkIncomplete")}>
+            <p>{t("signIn.startFromMenu")}</p>
             <div className="sign-in-callback-actions">{back}</div>
-        </Card>
+        </CallbackCard>
     }
 
     if (step.kind === "working") {
-        return <Card title="Signing you in…" working/>
+        return <CallbackCard title={t("signIn.working")} working/>
     }
 
     const retry = retryOf(step.failure)
     const notLinked = step.failure === "linkedElsewhere" || step.failure === "alreadyLinked"
-    return <Card title={notLinked ? "Not linked" : "Sign-in did not work"}>
+    return <CallbackCard title={t(notLinked ? "signIn.notLinked" : "signIn.failed")}>
         <p role="alert">{messageOf(step.failure, props.provider)}</p>
         <div className="sign-in-callback-actions">
             {retry === "complete" && <button type="button" className="button button-action" onClick={() => void complete()}>
-                Try again
+                {t("common.retry")}
             </button>}
             {retry === "start" && props.startAgain && <button type="button" className="button button-action" onClick={() => void startAgain()}>
-                Try again
+                {t("common.retry")}
             </button>}
             {back}
         </div>
-    </Card>
+    </CallbackCard>
 }
 
-function Card(props: {title: string, working?: boolean, children?: React.ReactNode}) {
+export function CallbackCard(props: {title: string, working?: boolean, children?: React.ReactNode}) {
     return <main className="sign-in-callback">
         <div className="panel sign-in-callback-card" aria-live="polite">
             {props.working && <div className="sign-in-callback-spinner"/>}

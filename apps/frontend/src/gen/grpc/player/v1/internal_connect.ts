@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { GetAuthorRequest, GetAuthorResponse, GetAuthorsRequest, GetAuthorsResponse } from "./internal_pb.js";
+import { GetAccountsRequest, GetAccountsResponse, GetEmailRequest, GetEmailResponse, GetLanguagesRequest, GetLanguagesResponse, GetLastSeenRequest, GetLastSeenResponse, GetLeavingRequest, GetLeavingResponse, GetPlayersRequest, GetPlayersResponse, IntroducePlayerRequest, IntroducePlayerResponse, SetPresenceFlagsRequest, SetPresenceFlagsResponse } from "./internal_pb.js";
 import { MethodIdempotency, MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -13,23 +13,106 @@ export const InternalService = {
   typeName: "player.v1.InternalService",
   methods: {
     /**
-     * @generated from rpc player.v1.InternalService.GetAuthor
+     * The player an account is, for the chat about to show who posts. Not a pure read: a guest is given its code the
+     * first time it is introduced, as the roster's announce gives it.
+     *
+     * @generated from rpc player.v1.InternalService.IntroducePlayer
      */
-    getAuthor: {
-      name: "GetAuthor",
-      I: GetAuthorRequest,
-      O: GetAuthorResponse,
+    introducePlayer: {
+      name: "IntroducePlayer",
+      I: IntroducePlayerRequest,
+      O: IntroducePlayerResponse,
       kind: MethodKind.Unary,
     },
     /**
-     * @generated from rpc player.v1.InternalService.GetAuthors
+     * The players a page of accounts are, for a module showing many at once. A pure read: it draws nobody a guest code.
+     *
+     * @generated from rpc player.v1.InternalService.GetPlayers
      */
-    getAuthors: {
-      name: "GetAuthors",
-      I: GetAuthorsRequest,
-      O: GetAuthorsResponse,
+    getPlayers: {
+      name: "GetPlayers",
+      I: GetPlayersRequest,
+      O: GetPlayersResponse,
       kind: MethodKind.Unary,
       idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * What auth says of a page of accounts, for a module that must not ask auth: whether each signed in with a
+     * provider, and when it was made. An account auth does not answer is left out: read it as not linked, made at 0.
+     *
+     * @generated from rpc player.v1.InternalService.GetAccounts
+     */
+    getAccounts: {
+      name: "GetAccounts",
+      I: GetAccountsRequest,
+      O: GetAccountsResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * The address auth would write to an account at, for a module that must not ask auth: the oldest verified one it
+     * holds. InvalidArgument for an id that is not an account's.
+     *
+     * @generated from rpc player.v1.InternalService.GetEmail
+     */
+    getEmail: {
+      name: "GetEmail",
+      I: GetEmailRequest,
+      O: GetEmailResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * The language each of a page of accounts reads the game in, for what a module writes to it away from the page. An
+     * account that keeps none is left out: write to it in English.
+     *
+     * @generated from rpc player.v1.InternalService.GetLanguages
+     */
+    getLanguages: {
+      name: "GetLanguages",
+      I: GetLanguagesRequest,
+      O: GetLanguagesResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Which of a page of accounts their players asked to delete, and did not bring back since: what PlayerLeaving and
+     * PlayerReturned told, read now, for a module that must not write to such an account and may not have heard every
+     * leaving. InvalidArgument for an id that is not an account's.
+     *
+     * @generated from rpc player.v1.InternalService.GetLeaving
+     */
+    getLeaving: {
+      name: "GetLeaving",
+      I: GetLeavingRequest,
+      O: GetLeavingResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * When the account's presence was last recorded, including after a server restart.
+     *
+     * @generated from rpc player.v1.InternalService.GetLastSeen
+     */
+    getLastSeen: {
+      name: "GetLastSeen",
+      I: GetLastSeenRequest,
+      O: GetLastSeenResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Replace the temporary flags shown on the roster. A browser cannot grant
+     * itself one. No visit is created or extended by this call.
+     *
+     * @generated from rpc player.v1.InternalService.SetPresenceFlags
+     */
+    setPresenceFlags: {
+      name: "SetPresenceFlags",
+      I: SetPresenceFlagsRequest,
+      O: SetPresenceFlagsResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.Idempotent,
     },
   }
 } as const;

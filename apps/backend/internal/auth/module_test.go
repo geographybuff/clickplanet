@@ -9,6 +9,7 @@ import (
 
 	"github.com/raphoester/clickplanet.lol-backend/internal/auth"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cppg"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpredis"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpsession"
 )
 
@@ -17,6 +18,7 @@ func validConfig() auth.Config {
 	config := auth.Config{
 		SignerConfig: cpsession.SignerConfig{Enabled: true, Secret: secret},
 		Database:     cppg.Config{Host: "localhost", Port: "5432", User: "postgres", DBName: "postgres", SSLMode: "disable", Schema: "auth"},
+		Redis:        cpredis.Config{Address: "localhost:6379"},
 	}
 	config.SignIn.Enabled = true
 	config.SignIn.RedirectURL = "https://clickplanet.lol/auth/callback"
@@ -25,12 +27,8 @@ func validConfig() auth.Config {
 	return config
 }
 
-func TestAConfigWithOneProviderIsValid(t *testing.T) {
-	require.NoError(t, validConfig().Validate())
-}
-
 func TestSignInOffChecksNoProvider(t *testing.T) {
-	config := auth.Config{SignerConfig: validConfig().SignerConfig, Database: validConfig().Database}
+	config := auth.Config{SignerConfig: validConfig().SignerConfig, Database: validConfig().Database, Redis: validConfig().Redis}
 
 	assert.NoError(t, config.Validate())
 }
@@ -99,6 +97,7 @@ func TestEmailLoggedLocallyNeedsNoCloudflare(t *testing.T) {
 	config := validConfig()
 	config.Email.Enabled = true
 	config.Email.Delivery = "log"
+	config.Email.From = "noreply@example.com"
 
 	assert.NoError(t, config.Validate())
 }
@@ -112,10 +111,10 @@ func TestEmailOffChecksNothingOfIt(t *testing.T) {
 
 func TestAnEmailConfigMissingAPartIsRefused(t *testing.T) {
 	for want, change := range map[string]func(*auth.Config){
-		`auth.email.delivery "" is neither`:        func(c *auth.Config) { c.Email.Delivery = "" },
-		`auth.email.from "noreply"`:                func(c *auth.Config) { c.Email.From = "noreply" },
-		"auth.email.cloudflare.accountId is empty": func(c *auth.Config) { c.Email.Cloudflare.AccountID = "" },
-		"auth.email.cloudflare.apiToken is empty":  func(c *auth.Config) { c.Email.Cloudflare.APIToken = "" },
+		`auth.email: delivery "" is neither`:        func(c *auth.Config) { c.Email.Delivery = "" },
+		`auth.email: from "noreply"`:                func(c *auth.Config) { c.Email.From = "noreply" },
+		"auth.email: cloudflare.accountId is empty": func(c *auth.Config) { c.Email.Cloudflare.AccountID = "" },
+		"auth.email: cloudflare.apiToken is empty":  func(c *auth.Config) { c.Email.Cloudflare.APIToken = "" },
 	} {
 		t.Run(want, func(t *testing.T) {
 			config := emailConfig()

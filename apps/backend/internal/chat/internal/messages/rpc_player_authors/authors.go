@@ -12,11 +12,10 @@ import (
 )
 
 type Player interface {
-	GetAuthor(ctx context.Context, req *connect.Request[playerv1.GetAuthorRequest]) (*connect.Response[playerv1.GetAuthorResponse], error)
-	GetAuthors(
+	IntroducePlayer(
 		ctx context.Context,
-		req *connect.Request[playerv1.GetAuthorsRequest],
-	) (*connect.Response[playerv1.GetAuthorsResponse], error)
+		req *connect.Request[playerv1.IntroducePlayerRequest],
+	) (*connect.Response[playerv1.IntroducePlayerResponse], error)
 }
 
 const askTimeout = time.Second
@@ -33,46 +32,19 @@ func (a *Authors) Author(ctx context.Context, account messages.AccountID) (messa
 	ctx, cancel := context.WithTimeout(ctx, askTimeout)
 	defer cancel()
 
-	res, err := a.player.GetAuthor(ctx,
-		connect.NewRequest(&playerv1.GetAuthorRequest{AccountId: account.String()}))
+	res, err := a.player.IntroducePlayer(ctx,
+		connect.NewRequest(&playerv1.IntroducePlayerRequest{AccountId: account.String()}))
 	if err != nil {
 		return messages.Author{}, fmt.Errorf("failed to ask the player module who posts: %w", err)
 	}
 
-	return messages.AuthorOf(res.Msg.GetName(), res.Msg.GetAdmin(), int32(res.Msg.GetColor()), res.Msg.GetStreak(), titleOf(res.Msg.GetWornTitle())), nil
-}
-
-func (a *Authors) Authors(
-	ctx context.Context,
-	accounts []messages.AccountID,
-) (map[messages.AccountID]messages.Author, error) {
-	found := make(map[messages.AccountID]messages.Author, len(accounts))
-	if len(accounts) == 0 {
-		return found, nil
+	player := res.Msg.GetPlayer()
+	switch {
+	case player.GetGuest():
+		return messages.GuestOf(player.GetName()), nil
+	case player.GetAdmin():
+		return messages.AdminOf(player.GetName()), nil
+	default:
+		return messages.AuthorOf(player.GetName()), nil
 	}
-
-	ids := make([]string, 0, len(accounts))
-	for _, account := range accounts {
-		ids = append(ids, account.String())
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, askTimeout)
-	defer cancel()
-
-	res, err := a.player.GetAuthors(ctx,
-		connect.NewRequest(&playerv1.GetAuthorsRequest{AccountIds: ids}))
-	if err != nil {
-		return nil, fmt.Errorf("failed to ask the player module who these accounts are: %w", err)
-	}
-
-	for _, author := range res.Msg.GetAuthors() {
-		found[messages.AccountIDOf(author.GetAccountId())] = messages.AuthorOf(author.GetName(), author.GetAdmin(), int32(author.GetColor()), author.GetStreak(), titleOf(author.GetWornTitle()))
-	}
-	return found, nil
-}
-
-func titleOf(title *playerv1.Title) messages.Title {
-	rank := title.GetRank()
-	return messages.TitleOf(title.GetId(), title.GetName(),
-		messages.RankOf(rank.GetTrackId(), rank.GetTrackName(), rank.GetNumber(), rank.GetCount()))
 }

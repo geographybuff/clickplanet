@@ -1,16 +1,12 @@
-import {createPromiseClient, PromiseClient} from "@connectrpc/connect"
-import {createConnectTransport} from "@connectrpc/connect-web"
+import {Code, ConnectError, createPromiseClient, PromiseClient} from "@connectrpc/connect"
+import {clientTransport} from "./clientTransport.ts"
 import {AuthService} from "../gen/grpc/auth/v1/auth_connect.ts"
 import {SessionProvider, SessionUnavailableError} from "./session.ts"
-import {Config} from "./transport.ts"
+import {Config} from "@clickplanet/net/transport.ts"
+import {Landing} from "../domain/landing.ts"
 
 export function newAuthServiceClient(config: Config): PromiseClient<typeof AuthService> {
-    return createPromiseClient(AuthService, createConnectTransport({
-        baseUrl: config.baseUrl,
-        useBinaryFormat: true,
-        defaultTimeoutMs: config.timeoutMs ?? 5000,
-        fetch: (input, init) => globalThis.fetch(input, {...init, credentials: "include"}),
-    }))
+    return createPromiseClient(AuthService, clientTransport(config, "auth"))
 }
 
 export type Attester = () => Promise<string>
@@ -42,6 +38,8 @@ export type SessionClientOptions = {
     refreshMarginMs?: number
     now?: () => number
     store?: TokenStore
+    // Settles once the name in a player's address is read, or at once.
+    landing?: Promise<Landing>
 }
 
 export class SessionClient implements SessionProvider {
@@ -49,10 +47,12 @@ export class SessionClient implements SessionProvider {
     private pending?: Promise<string>
     private resuming?: Promise<string | undefined>
     private generation = 0
+    private readonly tokenListeners = new Set<(token: string) => void>()
 
     private readonly refreshMarginMs: number
     private readonly now: () => number
     private readonly store: TokenStore
+    private readonly landing?: Promise<Landing>
 
     constructor(
         private readonly client: PromiseClient<typeof AuthService>,
@@ -62,6 +62,7 @@ export class SessionClient implements SessionProvider {
         this.refreshMarginMs = options.refreshMarginMs ?? REFRESH_MARGIN_MS
         this.now = options.now ?? (() => Date.now())
         this.store = options.store ?? NO_STORE
+        this.landing = options.landing
 
         const kept = this.store.read()
         if (kept && this.now() < kept.expiresAt - this.refreshMarginMs) this.current = kept
@@ -85,12 +86,31 @@ export class SessionClient implements SessionProvider {
         return this.fresh()?.value
     }
 
-    public invalidate(): void {
+    public async recoverIdentity(rejected: string): Promise<string | undefined> {
+        // A late refusal cannot discard a newer token, interrupt a click mint or undo a sign-out.
+        if (this.current?.value === rejected) {
+            this.invalidate(rejected)
+            await this.resume()
+        } else if (this.resuming) {
+            await this.resuming
+        }
+        return this.heldIdentity()
+    }
+
+    public listenForTokens(onToken: (token: string) => void): () => void {
+        this.tokenListeners.add(onToken)
+        return () => this.tokenListeners.delete(onToken)
+    }
+
+    public invalidate(rejected?: string): void {
+        if (rejected !== undefined && this.current?.value !== rejected) return
         this.current = undefined
-        this.pending = undefined
-        this.resuming = undefined
-        this.generation++
         this.store.clear()
+        if (rejected === undefined) {
+            this.pending = undefined
+            this.resuming = undefined
+            this.generation++
+        }
     }
 
     private fresh(): HeldSession | undefined {
@@ -116,8 +136,7 @@ export class SessionClient implements SessionProvider {
 
             // A click token minted meanwhile names the same account and proves more: it stays.
             if (generation === this.generation && !this.fresh()) {
-                this.current = {value: res.token, expiresAt: Number(res.expiresAtUnixMs), identity: true}
-                this.store.write(this.current)
+                this.hold({value: res.token, expiresAt: Number(res.expiresAtUnixMs), identity: true})
             }
 
             return res.token
@@ -139,16 +158,14 @@ export class SessionClient implements SessionProvider {
     }
 
     private async createSession(generation: number): Promise<string> {
+        let verifiedInBrowser = false
         try {
             const attestationToken = await this.attest()
-            const res = await this.client.createSession({attestationToken})
+            verifiedInBrowser = true
+            const res = await this.client.createSession({attestationToken, landing: await this.landing})
 
             if (generation === this.generation) {
-                this.current = {
-                    value: res.token,
-                    expiresAt: Number(res.expiresAtUnixMs),
-                }
-                this.store.write(this.current)
+                this.hold({value: res.token, expiresAt: Number(res.expiresAtUnixMs)})
             }
 
             return res.token
@@ -157,8 +174,24 @@ export class SessionClient implements SessionProvider {
                 this.current = undefined
                 this.store.clear()
             }
-            throw new SessionUnavailableError({cause: e})
+            const code = e instanceof ConnectError ? e.code : undefined
+            const reason = !verifiedInBrowser || code === Code.PermissionDenied ? "verification"
+                : code === Code.ResourceExhausted ? "rate-limited" : "session"
+            throw new SessionUnavailableError({cause: e, reason})
         }
+    }
+
+    // A listener that fails must not fail the mint or the resume that told it.
+    private hold(session: HeldSession): void {
+        this.current = session
+        this.store.write(session)
+        this.tokenListeners.forEach((listener) => {
+            try {
+                listener(session.value)
+            } catch (e) {
+                console.error("A listener of the session's tokens failed", e)
+            }
+        })
     }
 }
 
@@ -202,6 +235,9 @@ const SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js?render
 
 const ATTESTATION_TIMEOUT_MS = 30_000
 
+// A person who has to find and tick the box needs more than the 30 s an invisible check gets.
+const ASKING_TIMEOUT_MS = 5 * 60_000
+
 type TurnstileOptions = {
     sitekey: string
     action: string
@@ -209,6 +245,8 @@ type TurnstileOptions = {
     callback: (token: string) => void
     "error-callback": (code?: string) => void
     "timeout-callback": () => void
+    "before-interactive-callback": () => void
+    "after-interactive-callback": () => void
 }
 
 type TurnstileApi = {
@@ -269,11 +307,19 @@ function turnstileHost(): HTMLElement {
     return host
 }
 
+let askingWidgets = 0
+
+function countAsking(change: 1 | -1): void {
+    askingWidgets += change
+    turnstileHost().classList.toggle("asking", askingWidgets > 0)
+}
+
 export function turnstileAttester(sitekey: string, action: string): Attester {
     return () => new Promise<string>((resolve, reject) => {
         loadTurnstile().then((turnstile) => {
             let widgetId: string | undefined
             let settled = false
+            let asking = false
 
             const discard = () => {
                 if (widgetId === undefined) return
@@ -281,18 +327,24 @@ export function turnstileAttester(sitekey: string, action: string): Attester {
                 widgetId = undefined
             }
 
+            const stopAsking = () => {
+                if (!asking) return
+                asking = false
+                countAsking(-1)
+            }
+
             const finish = (outcome: () => void) => {
                 if (settled) return
                 settled = true
                 clearTimeout(timer)
+                stopAsking()
                 discard()
                 outcome()
             }
 
-            const timer = setTimeout(
-                () => finish(() => reject(new Error("Turnstile did not answer in time"))),
-                ATTESTATION_TIMEOUT_MS,
-            )
+            const expire = () => finish(() => reject(new Error("Turnstile did not answer in time")))
+
+            let timer = setTimeout(expire, ATTESTATION_TIMEOUT_MS)
 
             widgetId = turnstile.render(turnstileHost(), {
                 sitekey,
@@ -301,6 +353,14 @@ export function turnstileAttester(sitekey: string, action: string): Attester {
                 callback: (token) => finish(() => resolve(token)),
                 "error-callback": (code) => finish(() => reject(new Error(`Turnstile failed: ${code ?? "unknown"}`))),
                 "timeout-callback": () => finish(() => reject(new Error("the Turnstile challenge timed out"))),
+                "before-interactive-callback": () => {
+                    if (settled || asking) return
+                    asking = true
+                    countAsking(1)
+                    clearTimeout(timer)
+                    timer = setTimeout(expire, ASKING_TIMEOUT_MS)
+                },
+                "after-interactive-callback": stopAsking,
             })
 
             if (widgetId === undefined) {

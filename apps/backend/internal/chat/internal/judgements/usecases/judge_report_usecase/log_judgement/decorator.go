@@ -1,0 +1,44 @@
+package log_judgement
+
+import (
+	"context"
+	"log/slog"
+
+	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/judgements"
+	"github.com/raphoester/clickplanet.lol-backend/internal/chat/internal/judgements/usecases/judge_report_usecase"
+)
+
+func New(inner judge_report_usecase.Executor, logger *slog.Logger) *Logged {
+	return &Logged{inner: inner, logger: logger}
+}
+
+type Logged struct {
+	inner  judge_report_usecase.Executor
+	logger *slog.Logger
+}
+
+var _ judge_report_usecase.Executor = (*Logged)(nil)
+
+// Only a flagged report that still needs a decision warrants a warning.
+// A failure is the subscriber's log line, and the bus tries it again.
+func (l *Logged) Execute(ctx context.Context, report judgements.Report) (judge_report_usecase.Out, error) {
+	out, err := l.inner.Execute(ctx, report)
+	if err != nil {
+		return out, err //nolint:wrapcheck // a decorator adds a log line, not a sentence.
+	}
+
+	judged := out.Judgement.TakeSnapshot()
+	attributes := []any{
+		slog.String("report", report.ID.String()), slog.String("verdict", judged.Verdict.String()),
+	}
+
+	switch {
+	case out.Again:
+		l.logger.Debug("chat report told again", attributes...)
+	case judged.Flagged && judged.Verdict == judgements.LeftOpen:
+		l.logger.Warn("chat report left to the operator", attributes...)
+	default:
+		l.logger.Info("chat report judged", attributes...)
+	}
+	return out, nil
+}

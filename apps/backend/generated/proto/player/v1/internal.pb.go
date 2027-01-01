@@ -9,6 +9,7 @@ package playerv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -21,27 +22,28 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type GetAuthorRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+type SetPresenceFlagsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Account id to temporary flag. Removing the last one sends an empty map.
+	Flags         map[string]string `protobuf:"bytes,1,rep,name=flags,proto3" json:"flags,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetAuthorRequest) Reset() {
-	*x = GetAuthorRequest{}
+func (x *SetPresenceFlagsRequest) Reset() {
+	*x = SetPresenceFlagsRequest{}
 	mi := &file_player_v1_internal_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetAuthorRequest) String() string {
+func (x *SetPresenceFlagsRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetAuthorRequest) ProtoMessage() {}
+func (*SetPresenceFlagsRequest) ProtoMessage() {}
 
-func (x *GetAuthorRequest) ProtoReflect() protoreflect.Message {
+func (x *SetPresenceFlagsRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_player_v1_internal_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -53,115 +55,75 @@ func (x *GetAuthorRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetAuthorRequest.ProtoReflect.Descriptor instead.
-func (*GetAuthorRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SetPresenceFlagsRequest.ProtoReflect.Descriptor instead.
+func (*SetPresenceFlagsRequest) Descriptor() ([]byte, []int) {
 	return file_player_v1_internal_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *GetAuthorRequest) GetAccountId() string {
+func (x *SetPresenceFlagsRequest) GetFlags() map[string]string {
 	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-type GetAuthorResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Admin         bool                   `protobuf:"varint,3,opt,name=admin,proto3" json:"admin,omitempty"`
-	Color         NameColor              `protobuf:"varint,4,opt,name=color,proto3,enum=player.v1.NameColor" json:"color,omitempty"`
-	Streak        uint32                 `protobuf:"varint,5,opt,name=streak,proto3" json:"streak,omitempty"`
-	WornTitle     *Title                 `protobuf:"bytes,6,opt,name=worn_title,json=wornTitle,proto3" json:"worn_title,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetAuthorResponse) Reset() {
-	*x = GetAuthorResponse{}
-	mi := &file_player_v1_internal_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetAuthorResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetAuthorResponse) ProtoMessage() {}
-
-func (x *GetAuthorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_player_v1_internal_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetAuthorResponse.ProtoReflect.Descriptor instead.
-func (*GetAuthorResponse) Descriptor() ([]byte, []int) {
-	return file_player_v1_internal_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *GetAuthorResponse) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *GetAuthorResponse) GetAdmin() bool {
-	if x != nil {
-		return x.Admin
-	}
-	return false
-}
-
-func (x *GetAuthorResponse) GetColor() NameColor {
-	if x != nil {
-		return x.Color
-	}
-	return NameColor_NAME_COLOR_UNSPECIFIED
-}
-
-func (x *GetAuthorResponse) GetStreak() uint32 {
-	if x != nil {
-		return x.Streak
-	}
-	return 0
-}
-
-func (x *GetAuthorResponse) GetWornTitle() *Title {
-	if x != nil {
-		return x.WornTitle
+		return x.Flags
 	}
 	return nil
 }
 
-type GetAuthorsRequest struct {
+type SetPresenceFlagsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPresenceFlagsResponse) Reset() {
+	*x = SetPresenceFlagsResponse{}
+	mi := &file_player_v1_internal_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPresenceFlagsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPresenceFlagsResponse) ProtoMessage() {}
+
+func (x *SetPresenceFlagsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPresenceFlagsResponse.ProtoReflect.Descriptor instead.
+func (*SetPresenceFlagsResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{1}
+}
+
+type GetLeavingRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AccountIds    []string               `protobuf:"bytes,1,rep,name=account_ids,json=accountIds,proto3" json:"account_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetAuthorsRequest) Reset() {
-	*x = GetAuthorsRequest{}
+func (x *GetLeavingRequest) Reset() {
+	*x = GetLeavingRequest{}
 	mi := &file_player_v1_internal_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetAuthorsRequest) String() string {
+func (x *GetLeavingRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetAuthorsRequest) ProtoMessage() {}
+func (*GetLeavingRequest) ProtoMessage() {}
 
-func (x *GetAuthorsRequest) ProtoReflect() protoreflect.Message {
+func (x *GetLeavingRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_player_v1_internal_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -173,39 +135,40 @@ func (x *GetAuthorsRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetAuthorsRequest.ProtoReflect.Descriptor instead.
-func (*GetAuthorsRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetLeavingRequest.ProtoReflect.Descriptor instead.
+func (*GetLeavingRequest) Descriptor() ([]byte, []int) {
 	return file_player_v1_internal_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *GetAuthorsRequest) GetAccountIds() []string {
+func (x *GetLeavingRequest) GetAccountIds() []string {
 	if x != nil {
 		return x.AccountIds
 	}
 	return nil
 }
 
-type GetAuthorsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Authors       []*Author              `protobuf:"bytes,1,rep,name=authors,proto3" json:"authors,omitempty"`
+type GetLeavingResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The leaving ones among the accounts asked, once each, in no order.
+	AccountIds    []string `protobuf:"bytes,1,rep,name=account_ids,json=accountIds,proto3" json:"account_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetAuthorsResponse) Reset() {
-	*x = GetAuthorsResponse{}
+func (x *GetLeavingResponse) Reset() {
+	*x = GetLeavingResponse{}
 	mi := &file_player_v1_internal_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetAuthorsResponse) String() string {
+func (x *GetLeavingResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetAuthorsResponse) ProtoMessage() {}
+func (*GetLeavingResponse) ProtoMessage() {}
 
-func (x *GetAuthorsResponse) ProtoReflect() protoreflect.Message {
+func (x *GetLeavingResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_player_v1_internal_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -217,45 +180,39 @@ func (x *GetAuthorsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetAuthorsResponse.ProtoReflect.Descriptor instead.
-func (*GetAuthorsResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetLeavingResponse.ProtoReflect.Descriptor instead.
+func (*GetLeavingResponse) Descriptor() ([]byte, []int) {
 	return file_player_v1_internal_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *GetAuthorsResponse) GetAuthors() []*Author {
+func (x *GetLeavingResponse) GetAccountIds() []string {
 	if x != nil {
-		return x.Authors
+		return x.AccountIds
 	}
 	return nil
 }
 
-type Author struct {
+type IntroducePlayerRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Admin         bool                   `protobuf:"varint,3,opt,name=admin,proto3" json:"admin,omitempty"`
-	Color         NameColor              `protobuf:"varint,4,opt,name=color,proto3,enum=player.v1.NameColor" json:"color,omitempty"`
-	Streak        uint32                 `protobuf:"varint,5,opt,name=streak,proto3" json:"streak,omitempty"`
-	WornTitle     *Title                 `protobuf:"bytes,6,opt,name=worn_title,json=wornTitle,proto3" json:"worn_title,omitempty"`
-	Guest         bool                   `protobuf:"varint,7,opt,name=guest,proto3" json:"guest,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Author) Reset() {
-	*x = Author{}
+func (x *IntroducePlayerRequest) Reset() {
+	*x = IntroducePlayerRequest{}
 	mi := &file_player_v1_internal_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Author) String() string {
+func (x *IntroducePlayerRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Author) ProtoMessage() {}
+func (*IntroducePlayerRequest) ProtoMessage() {}
 
-func (x *Author) ProtoReflect() protoreflect.Message {
+func (x *IntroducePlayerRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_player_v1_internal_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -267,94 +224,686 @@ func (x *Author) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Author.ProtoReflect.Descriptor instead.
-func (*Author) Descriptor() ([]byte, []int) {
+// Deprecated: Use IntroducePlayerRequest.ProtoReflect.Descriptor instead.
+func (*IntroducePlayerRequest) Descriptor() ([]byte, []int) {
 	return file_player_v1_internal_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *Author) GetAccountId() string {
+func (x *IntroducePlayerRequest) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
 	}
 	return ""
 }
 
-func (x *Author) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
+type IntroducePlayerResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Player        *Player                `protobuf:"bytes,1,opt,name=player,proto3" json:"player,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Author) GetAdmin() bool {
-	if x != nil {
-		return x.Admin
-	}
-	return false
+func (x *IntroducePlayerResponse) Reset() {
+	*x = IntroducePlayerResponse{}
+	mi := &file_player_v1_internal_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
 }
 
-func (x *Author) GetColor() NameColor {
-	if x != nil {
-		return x.Color
-	}
-	return NameColor_NAME_COLOR_UNSPECIFIED
+func (x *IntroducePlayerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
 }
 
-func (x *Author) GetStreak() uint32 {
+func (*IntroducePlayerResponse) ProtoMessage() {}
+
+func (x *IntroducePlayerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[5]
 	if x != nil {
-		return x.Streak
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
 	}
-	return 0
+	return mi.MessageOf(x)
 }
 
-func (x *Author) GetWornTitle() *Title {
+// Deprecated: Use IntroducePlayerResponse.ProtoReflect.Descriptor instead.
+func (*IntroducePlayerResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *IntroducePlayerResponse) GetPlayer() *Player {
 	if x != nil {
-		return x.WornTitle
+		return x.Player
 	}
 	return nil
 }
 
-func (x *Author) GetGuest() bool {
+type GetPlayersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountIds    []string               `protobuf:"bytes,1,rep,name=account_ids,json=accountIds,proto3" json:"account_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPlayersRequest) Reset() {
+	*x = GetPlayersRequest{}
+	mi := &file_player_v1_internal_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPlayersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPlayersRequest) ProtoMessage() {}
+
+func (x *GetPlayersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[6]
 	if x != nil {
-		return x.Guest
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPlayersRequest.ProtoReflect.Descriptor instead.
+func (*GetPlayersRequest) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetPlayersRequest) GetAccountIds() []string {
+	if x != nil {
+		return x.AccountIds
+	}
+	return nil
+}
+
+type GetPlayersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Players       []*Player              `protobuf:"bytes,1,rep,name=players,proto3" json:"players,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPlayersResponse) Reset() {
+	*x = GetPlayersResponse{}
+	mi := &file_player_v1_internal_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPlayersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPlayersResponse) ProtoMessage() {}
+
+func (x *GetPlayersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPlayersResponse.ProtoReflect.Descriptor instead.
+func (*GetPlayersResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetPlayersResponse) GetPlayers() []*Player {
+	if x != nil {
+		return x.Players
+	}
+	return nil
+}
+
+type GetAccountsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountIds    []string               `protobuf:"bytes,1,rep,name=account_ids,json=accountIds,proto3" json:"account_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAccountsRequest) Reset() {
+	*x = GetAccountsRequest{}
+	mi := &file_player_v1_internal_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAccountsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAccountsRequest) ProtoMessage() {}
+
+func (x *GetAccountsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAccountsRequest.ProtoReflect.Descriptor instead.
+func (*GetAccountsRequest) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetAccountsRequest) GetAccountIds() []string {
+	if x != nil {
+		return x.AccountIds
+	}
+	return nil
+}
+
+type GetAccountsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Accounts      []*Account             `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAccountsResponse) Reset() {
+	*x = GetAccountsResponse{}
+	mi := &file_player_v1_internal_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAccountsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAccountsResponse) ProtoMessage() {}
+
+func (x *GetAccountsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAccountsResponse.ProtoReflect.Descriptor instead.
+func (*GetAccountsResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetAccountsResponse) GetAccounts() []*Account {
+	if x != nil {
+		return x.Accounts
+	}
+	return nil
+}
+
+type Account struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	AccountId       string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Linked          bool                   `protobuf:"varint,2,opt,name=linked,proto3" json:"linked,omitempty"`
+	CreatedAtUnixMs int64                  `protobuf:"varint,3,opt,name=created_at_unix_ms,json=createdAtUnixMs,proto3" json:"created_at_unix_ms,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *Account) Reset() {
+	*x = Account{}
+	mi := &file_player_v1_internal_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Account) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Account) ProtoMessage() {}
+
+func (x *Account) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Account.ProtoReflect.Descriptor instead.
+func (*Account) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *Account) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *Account) GetLinked() bool {
+	if x != nil {
+		return x.Linked
 	}
 	return false
+}
+
+func (x *Account) GetCreatedAtUnixMs() int64 {
+	if x != nil {
+		return x.CreatedAtUnixMs
+	}
+	return 0
+}
+
+type GetEmailRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetEmailRequest) Reset() {
+	*x = GetEmailRequest{}
+	mi := &file_player_v1_internal_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetEmailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetEmailRequest) ProtoMessage() {}
+
+func (x *GetEmailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetEmailRequest.ProtoReflect.Descriptor instead.
+func (*GetEmailRequest) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetEmailRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type GetEmailResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset: the account holds no verified address, a guest's.
+	Email         *string `protobuf:"bytes,1,opt,name=email,proto3,oneof" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetEmailResponse) Reset() {
+	*x = GetEmailResponse{}
+	mi := &file_player_v1_internal_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetEmailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetEmailResponse) ProtoMessage() {}
+
+func (x *GetEmailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetEmailResponse.ProtoReflect.Descriptor instead.
+func (*GetEmailResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetEmailResponse) GetEmail() string {
+	if x != nil && x.Email != nil {
+		return *x.Email
+	}
+	return ""
+}
+
+type GetLanguagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountIds    []string               `protobuf:"bytes,1,rep,name=account_ids,json=accountIds,proto3" json:"account_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLanguagesRequest) Reset() {
+	*x = GetLanguagesRequest{}
+	mi := &file_player_v1_internal_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLanguagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLanguagesRequest) ProtoMessage() {}
+
+func (x *GetLanguagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLanguagesRequest.ProtoReflect.Descriptor instead.
+func (*GetLanguagesRequest) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetLanguagesRequest) GetAccountIds() []string {
+	if x != nil {
+		return x.AccountIds
+	}
+	return nil
+}
+
+type GetLanguagesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Languages     []*AccountLanguage     `protobuf:"bytes,1,rep,name=languages,proto3" json:"languages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLanguagesResponse) Reset() {
+	*x = GetLanguagesResponse{}
+	mi := &file_player_v1_internal_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLanguagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLanguagesResponse) ProtoMessage() {}
+
+func (x *GetLanguagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLanguagesResponse.ProtoReflect.Descriptor instead.
+func (*GetLanguagesResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetLanguagesResponse) GetLanguages() []*AccountLanguage {
+	if x != nil {
+		return x.Languages
+	}
+	return nil
+}
+
+type AccountLanguage struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Language      *Language              `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AccountLanguage) Reset() {
+	*x = AccountLanguage{}
+	mi := &file_player_v1_internal_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountLanguage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountLanguage) ProtoMessage() {}
+
+func (x *AccountLanguage) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountLanguage.ProtoReflect.Descriptor instead.
+func (*AccountLanguage) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *AccountLanguage) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *AccountLanguage) GetLanguage() *Language {
+	if x != nil {
+		return x.Language
+	}
+	return nil
+}
+
+type GetLastSeenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLastSeenRequest) Reset() {
+	*x = GetLastSeenRequest{}
+	mi := &file_player_v1_internal_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLastSeenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLastSeenRequest) ProtoMessage() {}
+
+func (x *GetLastSeenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLastSeenRequest.ProtoReflect.Descriptor instead.
+func (*GetLastSeenRequest) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetLastSeenRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type GetLastSeenResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when no presence has been recorded for the account.
+	LastSeenAt    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLastSeenResponse) Reset() {
+	*x = GetLastSeenResponse{}
+	mi := &file_player_v1_internal_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLastSeenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLastSeenResponse) ProtoMessage() {}
+
+func (x *GetLastSeenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_internal_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLastSeenResponse.ProtoReflect.Descriptor instead.
+func (*GetLastSeenResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_internal_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetLastSeenResponse) GetLastSeenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSeenAt
+	}
+	return nil
 }
 
 var File_player_v1_internal_proto protoreflect.FileDescriptor
 
 const file_player_v1_internal_proto_rawDesc = "" +
 	"\n" +
-	"\x18player/v1/internal.proto\x12\tplayer.v1\x1a\x15player/v1/color.proto\x1a\x15player/v1/title.proto\";\n" +
-	"\x10GetAuthorRequest\x12\x1d\n" +
+	"\x18player/v1/internal.proto\x12\tplayer.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16player/v1/player.proto\"\x98\x01\n" +
+	"\x17SetPresenceFlagsRequest\x12C\n" +
+	"\x05flags\x18\x01 \x03(\v2-.player.v1.SetPresenceFlagsRequest.FlagsEntryR\x05flags\x1a8\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountIdJ\x04\b\x02\x10\x03R\x02ip\"\xbd\x01\n" +
-	"\x11GetAuthorResponse\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
-	"\x05admin\x18\x03 \x01(\bR\x05admin\x12*\n" +
-	"\x05color\x18\x04 \x01(\x0e2\x14.player.v1.NameColorR\x05color\x12\x16\n" +
-	"\x06streak\x18\x05 \x01(\rR\x06streak\x12/\n" +
+	"FlagsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x1a\n" +
+	"\x18SetPresenceFlagsResponse\"4\n" +
+	"\x11GetLeavingRequest\x12\x1f\n" +
+	"\vaccount_ids\x18\x01 \x03(\tR\n" +
+	"accountIds\"5\n" +
+	"\x12GetLeavingResponse\x12\x1f\n" +
+	"\vaccount_ids\x18\x01 \x03(\tR\n" +
+	"accountIds\"7\n" +
+	"\x16IntroducePlayerRequest\x12\x1d\n" +
 	"\n" +
-	"worn_title\x18\x06 \x01(\v2\x10.player.v1.TitleR\twornTitleJ\x04\b\x02\x10\x03R\x03tag\"4\n" +
-	"\x11GetAuthorsRequest\x12\x1f\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"D\n" +
+	"\x17IntroducePlayerResponse\x12)\n" +
+	"\x06player\x18\x01 \x01(\v2\x11.player.v1.PlayerR\x06player\"4\n" +
+	"\x11GetPlayersRequest\x12\x1f\n" +
 	"\vaccount_ids\x18\x01 \x03(\tR\n" +
 	"accountIds\"A\n" +
-	"\x12GetAuthorsResponse\x12+\n" +
-	"\aauthors\x18\x01 \x03(\v2\x11.player.v1.AuthorR\aauthors\"\xdc\x01\n" +
-	"\x06Author\x12\x1d\n" +
+	"\x12GetPlayersResponse\x12+\n" +
+	"\aplayers\x18\x01 \x03(\v2\x11.player.v1.PlayerR\aplayers\"5\n" +
+	"\x12GetAccountsRequest\x12\x1f\n" +
+	"\vaccount_ids\x18\x01 \x03(\tR\n" +
+	"accountIds\"E\n" +
+	"\x13GetAccountsResponse\x12.\n" +
+	"\baccounts\x18\x01 \x03(\v2\x12.player.v1.AccountR\baccounts\"m\n" +
+	"\aAccount\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05admin\x18\x03 \x01(\bR\x05admin\x12*\n" +
-	"\x05color\x18\x04 \x01(\x0e2\x14.player.v1.NameColorR\x05color\x12\x16\n" +
-	"\x06streak\x18\x05 \x01(\rR\x06streak\x12/\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x16\n" +
+	"\x06linked\x18\x02 \x01(\bR\x06linked\x12+\n" +
+	"\x12created_at_unix_ms\x18\x03 \x01(\x03R\x0fcreatedAtUnixMs\"0\n" +
+	"\x0fGetEmailRequest\x12\x1d\n" +
 	"\n" +
-	"worn_title\x18\x06 \x01(\v2\x10.player.v1.TitleR\twornTitle\x12\x14\n" +
-	"\x05guest\x18\a \x01(\bR\x05guest2\xa9\x01\n" +
-	"\x0fInternalService\x12F\n" +
-	"\tGetAuthor\x12\x1b.player.v1.GetAuthorRequest\x1a\x1c.player.v1.GetAuthorResponse\x12N\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"7\n" +
+	"\x10GetEmailResponse\x12\x19\n" +
+	"\x05email\x18\x01 \x01(\tH\x00R\x05email\x88\x01\x01B\b\n" +
+	"\x06_email\"6\n" +
+	"\x13GetLanguagesRequest\x12\x1f\n" +
+	"\vaccount_ids\x18\x01 \x03(\tR\n" +
+	"accountIds\"P\n" +
+	"\x14GetLanguagesResponse\x128\n" +
+	"\tlanguages\x18\x01 \x03(\v2\x1a.player.v1.AccountLanguageR\tlanguages\"a\n" +
+	"\x0fAccountLanguage\x12\x1d\n" +
 	"\n" +
-	"GetAuthors\x12\x1c.player.v1.GetAuthorsRequest\x1a\x1d.player.v1.GetAuthorsResponse\"\x03\x90\x02\x01B\xb5\x01\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12/\n" +
+	"\blanguage\x18\x02 \x01(\v2\x13.player.v1.LanguageR\blanguage\"3\n" +
+	"\x12GetLastSeenRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"S\n" +
+	"\x13GetLastSeenResponse\x12<\n" +
+	"\flast_seen_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastSeenAt2\xb3\x05\n" +
+	"\x0fInternalService\x12X\n" +
+	"\x0fIntroducePlayer\x12!.player.v1.IntroducePlayerRequest\x1a\".player.v1.IntroducePlayerResponse\x12N\n" +
+	"\n" +
+	"GetPlayers\x12\x1c.player.v1.GetPlayersRequest\x1a\x1d.player.v1.GetPlayersResponse\"\x03\x90\x02\x01\x12Q\n" +
+	"\vGetAccounts\x12\x1d.player.v1.GetAccountsRequest\x1a\x1e.player.v1.GetAccountsResponse\"\x03\x90\x02\x01\x12H\n" +
+	"\bGetEmail\x12\x1a.player.v1.GetEmailRequest\x1a\x1b.player.v1.GetEmailResponse\"\x03\x90\x02\x01\x12T\n" +
+	"\fGetLanguages\x12\x1e.player.v1.GetLanguagesRequest\x1a\x1f.player.v1.GetLanguagesResponse\"\x03\x90\x02\x01\x12N\n" +
+	"\n" +
+	"GetLeaving\x12\x1c.player.v1.GetLeavingRequest\x1a\x1d.player.v1.GetLeavingResponse\"\x03\x90\x02\x01\x12Q\n" +
+	"\vGetLastSeen\x12\x1d.player.v1.GetLastSeenRequest\x1a\x1e.player.v1.GetLastSeenResponse\"\x03\x90\x02\x01\x12`\n" +
+	"\x10SetPresenceFlags\x12\".player.v1.SetPresenceFlagsRequest\x1a#.player.v1.SetPresenceFlagsResponse\"\x03\x90\x02\x02B\xb5\x01\n" +
 	"\rcom.player.v1B\rInternalProtoP\x01ZPgithub.com/raphoester/clickplanet.lol-backend/generated/proto/player/v1;playerv1\xa2\x02\x03PXX\xaa\x02\tPlayer.V1\xca\x02\tPlayer\\V1\xe2\x02\x15Player\\V1\\GPBMetadata\xea\x02\n" +
 	"Player::V1b\x06proto3"
 
@@ -370,31 +919,60 @@ func file_player_v1_internal_proto_rawDescGZIP() []byte {
 	return file_player_v1_internal_proto_rawDescData
 }
 
-var file_player_v1_internal_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_player_v1_internal_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_player_v1_internal_proto_goTypes = []any{
-	(*GetAuthorRequest)(nil),   // 0: player.v1.GetAuthorRequest
-	(*GetAuthorResponse)(nil),  // 1: player.v1.GetAuthorResponse
-	(*GetAuthorsRequest)(nil),  // 2: player.v1.GetAuthorsRequest
-	(*GetAuthorsResponse)(nil), // 3: player.v1.GetAuthorsResponse
-	(*Author)(nil),             // 4: player.v1.Author
-	(NameColor)(0),             // 5: player.v1.NameColor
-	(*Title)(nil),              // 6: player.v1.Title
+	(*SetPresenceFlagsRequest)(nil),  // 0: player.v1.SetPresenceFlagsRequest
+	(*SetPresenceFlagsResponse)(nil), // 1: player.v1.SetPresenceFlagsResponse
+	(*GetLeavingRequest)(nil),        // 2: player.v1.GetLeavingRequest
+	(*GetLeavingResponse)(nil),       // 3: player.v1.GetLeavingResponse
+	(*IntroducePlayerRequest)(nil),   // 4: player.v1.IntroducePlayerRequest
+	(*IntroducePlayerResponse)(nil),  // 5: player.v1.IntroducePlayerResponse
+	(*GetPlayersRequest)(nil),        // 6: player.v1.GetPlayersRequest
+	(*GetPlayersResponse)(nil),       // 7: player.v1.GetPlayersResponse
+	(*GetAccountsRequest)(nil),       // 8: player.v1.GetAccountsRequest
+	(*GetAccountsResponse)(nil),      // 9: player.v1.GetAccountsResponse
+	(*Account)(nil),                  // 10: player.v1.Account
+	(*GetEmailRequest)(nil),          // 11: player.v1.GetEmailRequest
+	(*GetEmailResponse)(nil),         // 12: player.v1.GetEmailResponse
+	(*GetLanguagesRequest)(nil),      // 13: player.v1.GetLanguagesRequest
+	(*GetLanguagesResponse)(nil),     // 14: player.v1.GetLanguagesResponse
+	(*AccountLanguage)(nil),          // 15: player.v1.AccountLanguage
+	(*GetLastSeenRequest)(nil),       // 16: player.v1.GetLastSeenRequest
+	(*GetLastSeenResponse)(nil),      // 17: player.v1.GetLastSeenResponse
+	nil,                              // 18: player.v1.SetPresenceFlagsRequest.FlagsEntry
+	(*Player)(nil),                   // 19: player.v1.Player
+	(*Language)(nil),                 // 20: player.v1.Language
+	(*timestamppb.Timestamp)(nil),    // 21: google.protobuf.Timestamp
 }
 var file_player_v1_internal_proto_depIdxs = []int32{
-	5, // 0: player.v1.GetAuthorResponse.color:type_name -> player.v1.NameColor
-	6, // 1: player.v1.GetAuthorResponse.worn_title:type_name -> player.v1.Title
-	4, // 2: player.v1.GetAuthorsResponse.authors:type_name -> player.v1.Author
-	5, // 3: player.v1.Author.color:type_name -> player.v1.NameColor
-	6, // 4: player.v1.Author.worn_title:type_name -> player.v1.Title
-	0, // 5: player.v1.InternalService.GetAuthor:input_type -> player.v1.GetAuthorRequest
-	2, // 6: player.v1.InternalService.GetAuthors:input_type -> player.v1.GetAuthorsRequest
-	1, // 7: player.v1.InternalService.GetAuthor:output_type -> player.v1.GetAuthorResponse
-	3, // 8: player.v1.InternalService.GetAuthors:output_type -> player.v1.GetAuthorsResponse
-	7, // [7:9] is the sub-list for method output_type
-	5, // [5:7] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	18, // 0: player.v1.SetPresenceFlagsRequest.flags:type_name -> player.v1.SetPresenceFlagsRequest.FlagsEntry
+	19, // 1: player.v1.IntroducePlayerResponse.player:type_name -> player.v1.Player
+	19, // 2: player.v1.GetPlayersResponse.players:type_name -> player.v1.Player
+	10, // 3: player.v1.GetAccountsResponse.accounts:type_name -> player.v1.Account
+	15, // 4: player.v1.GetLanguagesResponse.languages:type_name -> player.v1.AccountLanguage
+	20, // 5: player.v1.AccountLanguage.language:type_name -> player.v1.Language
+	21, // 6: player.v1.GetLastSeenResponse.last_seen_at:type_name -> google.protobuf.Timestamp
+	4,  // 7: player.v1.InternalService.IntroducePlayer:input_type -> player.v1.IntroducePlayerRequest
+	6,  // 8: player.v1.InternalService.GetPlayers:input_type -> player.v1.GetPlayersRequest
+	8,  // 9: player.v1.InternalService.GetAccounts:input_type -> player.v1.GetAccountsRequest
+	11, // 10: player.v1.InternalService.GetEmail:input_type -> player.v1.GetEmailRequest
+	13, // 11: player.v1.InternalService.GetLanguages:input_type -> player.v1.GetLanguagesRequest
+	2,  // 12: player.v1.InternalService.GetLeaving:input_type -> player.v1.GetLeavingRequest
+	16, // 13: player.v1.InternalService.GetLastSeen:input_type -> player.v1.GetLastSeenRequest
+	0,  // 14: player.v1.InternalService.SetPresenceFlags:input_type -> player.v1.SetPresenceFlagsRequest
+	5,  // 15: player.v1.InternalService.IntroducePlayer:output_type -> player.v1.IntroducePlayerResponse
+	7,  // 16: player.v1.InternalService.GetPlayers:output_type -> player.v1.GetPlayersResponse
+	9,  // 17: player.v1.InternalService.GetAccounts:output_type -> player.v1.GetAccountsResponse
+	12, // 18: player.v1.InternalService.GetEmail:output_type -> player.v1.GetEmailResponse
+	14, // 19: player.v1.InternalService.GetLanguages:output_type -> player.v1.GetLanguagesResponse
+	3,  // 20: player.v1.InternalService.GetLeaving:output_type -> player.v1.GetLeavingResponse
+	17, // 21: player.v1.InternalService.GetLastSeen:output_type -> player.v1.GetLastSeenResponse
+	1,  // 22: player.v1.InternalService.SetPresenceFlags:output_type -> player.v1.SetPresenceFlagsResponse
+	15, // [15:23] is the sub-list for method output_type
+	7,  // [7:15] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_player_v1_internal_proto_init() }
@@ -402,15 +980,15 @@ func file_player_v1_internal_proto_init() {
 	if File_player_v1_internal_proto != nil {
 		return
 	}
-	file_player_v1_color_proto_init()
-	file_player_v1_title_proto_init()
+	file_player_v1_player_proto_init()
+	file_player_v1_internal_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_player_v1_internal_proto_rawDesc), len(file_player_v1_internal_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

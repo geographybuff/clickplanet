@@ -1,48 +1,24 @@
-import {useEffect, useRef, useState} from "react";
-import {CopyIcon, DownloadIcon, ShareIcon} from "../components/icons.tsx";
+import {useState} from "react";
+import {CopyIcon, DownloadIcon} from "@clickplanet/ui/icons.tsx"
+import Art from "../art/Art.tsx"
+;
 import {deliveriesOffered, deliverShare, ShareDelivery, ShareOutcome} from "./deliverShare.ts";
+import {DeliveryState, useDelivery} from "./useDelivery.ts";
+import {t} from "../../i18n/page.ts";
 import "./ShareActions.css"
 
 export type ShareActionsProps = {
     file: File
     text: string
+    // The ways this browser lets go of the file: a picture's by default.
+    offered?: () => ShareDelivery[]
 }
 
-type ShareState =
-    | {kind: "idle"}
-    | {kind: "working", delivery: ShareDelivery}
-    | {kind: "done", delivery: ShareDelivery, outcome: ShareOutcome}
-    | {kind: "failed", delivery: ShareDelivery}
+type ShareState = DeliveryState<ShareDelivery, ShareOutcome>
 
-const SETTLE_MS = 2_500
-
-export default function ShareActions({file, text}: ShareActionsProps) {
-    const [deliveries] = useState(deliveriesOffered)
-    const [state, setState] = useState<ShareState>({kind: "idle"})
-    const settling = useRef<number | undefined>(undefined)
-
-    useEffect(() => () => window.clearTimeout(settling.current), [])
-
-    const run = async (delivery: ShareDelivery) => {
-        window.clearTimeout(settling.current)
-        setState({kind: "working", delivery})
-
-        const next = await attempt(delivery)
-        setState(next)
-        if (next.kind === "idle") return
-
-        settling.current = window.setTimeout(() => setState({kind: "idle"}), SETTLE_MS)
-    }
-
-    const attempt = async (delivery: ShareDelivery): Promise<ShareState> => {
-        try {
-            const outcome = await deliverShare(delivery, file, text)
-            return outcome === "cancelled" ? {kind: "idle"} : {kind: "done", delivery, outcome}
-        } catch (error) {
-            console.error(`Failed to deliver the picture (${delivery})`, error)
-            return {kind: "failed", delivery}
-        }
-    }
+export default function ShareActions({file, text, offered = deliveriesOffered}: ShareActionsProps) {
+    const [deliveries] = useState(offered)
+    const {state, run} = useDelivery((delivery: ShareDelivery) => deliverShare(delivery, file, text))
 
     return <div className="share-actions">
         {deliveries.map((delivery) =>
@@ -60,7 +36,7 @@ export default function ShareActions({file, text}: ShareActionsProps) {
 function Icon({delivery}: {delivery: ShareDelivery}) {
     switch (delivery) {
         case "sheet":
-            return <ShareIcon/>
+            return <Art name="share" size={24}/>
         case "copy":
             return <CopyIcon/>
         case "download":
@@ -72,9 +48,9 @@ function label(delivery: ShareDelivery, state: ShareState): string {
     if (state.kind !== "idle" && state.delivery === delivery) {
         switch (state.kind) {
             case "working":
-                return "One sec…"
+                return t("share.working")
             case "failed":
-                return "Try again"
+                return t("common.retry")
             case "done":
                 return outcomeLabel(state.outcome)
         }
@@ -86,23 +62,21 @@ function label(delivery: ShareDelivery, state: ShareState): string {
 function resting(delivery: ShareDelivery): string {
     switch (delivery) {
         case "sheet":
-            return "Share"
+            return t("common.share")
         case "copy":
-            return "Copy"
+            return t("common.copy")
         case "download":
-            return "Save"
+            return t("share.download")
     }
 }
 
-function outcomeLabel(outcome: ShareOutcome): string {
+function outcomeLabel(outcome: Exclude<ShareOutcome, "cancelled">): string {
     switch (outcome) {
         case "shared":
-            return "Shared!"
+            return t("share.shared")
         case "copied":
-            return "Copied!"
+            return t("common.copied")
         case "downloaded":
-            return "Saved!"
-        default:
-            return "Share"
+            return t("share.downloaded")
     }
 }

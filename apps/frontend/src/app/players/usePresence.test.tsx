@@ -5,7 +5,7 @@ import {PresenceBackend} from "../../backends/player.ts"
 import {Announcing} from "../../domain/presence.ts"
 import {usePresence} from "./usePresence.ts"
 
-function Harness({backend, announcing}: {backend?: PresenceBackend, announcing: Announcing}) {
+function Harness({backend, announcing}: {backend: PresenceBackend, announcing: Announcing}) {
     usePresence(backend, announcing)
     return null
 }
@@ -13,7 +13,6 @@ function Harness({backend, announcing}: {backend?: PresenceBackend, announcing: 
 function backendHolding(session: {current: string | undefined}) {
     return {
         heldSession: vi.fn(() => session.current),
-        heldIdentity: vi.fn(() => session.current),
         announce: vi.fn(async () => true),
         leave: vi.fn(),
         listenForRoster: vi.fn(() => () => {}),

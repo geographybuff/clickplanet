@@ -1,0 +1,29 @@
+.shekel-amount {
+    color: var(--shekels);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    vertical-align: middle;
+}
+
+/* A price button supplies its own contrast, including a euro top-up and disabled purchases. */
+.button .shekel-amount {
+    color: inherit;
+}
+
+.shekel-buy {
+    max-width: 100%;
+    gap: var(--space-1);
+}
+
+.shekel-buy-label {
+    overflow-wrap: anywhere;
+}
+
+/* A signed amount ("+125") is set left to right in Arabic, or the sign moves after the number. */
+.shekel-amount:dir(rtl) > bdi {
+    direction: ltr;
+    unicode-bidi: isolate;
+}

@@ -8,6 +8,11 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
 
+// The messages stay: only who sent them from where goes.
+type Addresses interface {
+	ForgetAddressesBefore(ctx context.Context, cutoff time.Time) (int64, error)
+}
+
 type Pruner interface {
 	DeleteBefore(ctx context.Context, cutoff time.Time) (int64, error)
 }
@@ -18,25 +23,29 @@ type Executor interface {
 
 const timeout = 30 * time.Second
 
-func New(retention time.Duration, clock cptime.Clock, pruners ...Pruner) *UseCase {
-	return &UseCase{retention: retention, clock: clock, pruners: pruners}
+func New(clock cptime.Clock, retention time.Duration, addresses Addresses, pruners ...Pruner) *UseCase {
+	return &UseCase{clock: clock, retention: retention, addresses: addresses, pruners: pruners}
 }
 
 type UseCase struct {
-	retention time.Duration
 	clock     cptime.Clock
+	retention time.Duration
+	addresses Addresses
 	pruners   []Pruner
 }
 
 var _ Executor = (*UseCase)(nil)
 
+// The rows changed: the messages whose address went, and the rows deleted.
 func (u *UseCase) Execute(ctx context.Context) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	cutoff := u.clock.Now().Add(-u.retention)
-
-	var total int64
+	total, err := u.addresses.ForgetAddressesBefore(ctx, cutoff)
+	if err != nil {
+		return total, fmt.Errorf("failed to forget the chat's old addresses: %w", err)
+	}
 	for _, pruner := range u.pruners {
 		deleted, err := pruner.DeleteBefore(ctx, cutoff)
 		total += deleted

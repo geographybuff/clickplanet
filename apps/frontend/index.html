@@ -4,7 +4,34 @@
     <meta charset="UTF-8"/>
     <script>
         try {
-            if (location.hash !== "#home" && localStorage.getItem("clickplanet-country") !== null) {
+            var address = /^\/([^/]+)(?:\/([^/]+))?\/?$/.exec(location.pathname)
+            var first = address && address[1].toLowerCase()
+            var query = new URLSearchParams(location.search)
+            var opened = false
+            if (first && !address[2] && " t y r v ".indexOf(" " + first + " ") !== -1) {
+                // A tracked address: its one letter is the source, the flag and the name ride in the query.
+                query.set("s", first)
+                opened = true
+            } else if (first && " __FLAG_CODES__ ".indexOf(" " + first + " ") !== -1) {
+                // The old player's address, /<flag> and /<flag>/<name>, already shared: still a recruit link.
+                query.set("f", first)
+                query.set("s", "r")
+                query.delete("r")
+                try {
+                    if (address[2]) query.set("r", decodeURIComponent(address[2]))
+                } catch (e) {
+                    // Not a name: the game still opens on the flag.
+                }
+                opened = true
+            }
+            if (opened) {
+                try {
+                    sessionStorage.setItem("clickplanet-referrer", document.referrer)
+                } catch (e) {
+                    // No storage: the game takes this page for the one before.
+                }
+                location.replace("/play?" + query + location.hash)
+            } else if (location.hash !== "#home" && localStorage.getItem("clickplanet-country") !== null) {
                 location.replace("/play" + location.search + location.hash)
             }
         } catch (e) {
@@ -12,30 +39,30 @@
         }
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="color-scheme" content="only light"/>
     <meta name="description"
-          content="A free multiplayer game in your browser. Pick a country and paint a live 3D globe with its flag, one click at a time."/>
-    <meta name="author" content="Raphaël Oester"/>
+          content="A live world map shared by players everywhere. Pick your country's flag, click tiles and take land from other countries. Free in the browser, no download."/>
     <meta name="keywords" content="clickplanet, click, planet, multiplayer, online, game, conquer, world, map"/>
     <link rel="canonical" href="https://clickplanet.lol/"/>
 
-    <meta property="og:title" content="ClickPlanet"/>
-    <meta property="og:description" content="Conquer the world with your flag, one click at a time"/>
+    <meta property="og:title" content="ClickPlanet · Paint the planet with your flag"/>
+    <meta property="og:description" content="A live world map shared by players everywhere. Pick your country's flag, click tiles and take land from other countries. Free in the browser, no download."/>
     <meta property="og:type" content="website"/>
     <meta property="og:url" content="https://clickplanet.lol/"/>
     <meta property="og:site_name" content="ClickPlanet"/>
     <meta property="og:locale" content="en_US"/>
 
-    <meta property="og:image" content="https://clickplanet.lol/static/og-image-2e919462.jpg"/>
-    <meta property="og:image:secure_url" content="https://clickplanet.lol/static/og-image-2e919462.jpg"/>
+    <meta property="og:image" content="https://clickplanet.lol/static/og-image-79bd016a.jpg"/>
+    <meta property="og:image:secure_url" content="https://clickplanet.lol/static/og-image-79bd016a.jpg"/>
     <meta property="og:image:type" content="image/jpeg"/>
     <meta property="og:image:width" content="1200"/>
     <meta property="og:image:height" content="627"/>
     <meta property="og:image:alt" content="The ClickPlanet home page: Paint the planet with your flag, beside the game with its globe covered in flags and its country leaderboard"/>
 
     <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="twitter:title" content="ClickPlanet"/>
-    <meta name="twitter:description" content="Conquer the world with your flag, one click at a time"/>
-    <meta name="twitter:image" content="https://clickplanet.lol/static/og-image-2e919462.jpg"/>
+    <meta name="twitter:title" content="ClickPlanet · Paint the planet with your flag"/>
+    <meta name="twitter:description" content="A live world map shared by players everywhere. Pick your country's flag, click tiles and take land from other countries. Free in the browser, no download."/>
+    <meta name="twitter:image" content="https://clickplanet.lol/static/og-image-79bd016a.jpg"/>
     <meta name="twitter:image:alt" content="The ClickPlanet home page: Paint the planet with your flag, beside the game with its globe covered in flags and its country leaderboard"/>
     <meta name="twitter:site" content="@raphael_oester"/>
 
@@ -43,10 +70,40 @@
 
     <title>ClickPlanet · Paint the planet with your flag</title>
 
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "WebSite",
+                    "@id": "https://clickplanet.lol/#website",
+                    "name": "ClickPlanet",
+                    "alternateName": ["Click Planet", "clickplanet.lol"],
+                    "url": "https://clickplanet.lol/"
+                },
+                {
+                    "@type": "VideoGame",
+                    "@id": "https://clickplanet.lol/#game",
+                    "name": "ClickPlanet",
+                    "alternateName": "Click Planet",
+                    "url": "https://clickplanet.lol/",
+                    "description": "A live world map shared by players everywhere. Pick your country's flag, click tiles and take land from other countries. Free in the browser, no download.",
+                    "image": "https://clickplanet.lol/static/og-image-79bd016a.jpg",
+                    "genre": ["Multiplayer", "Strategy"],
+                    "gamePlatform": "Web browser",
+                    "playMode": "MultiPlayer",
+                    "isAccessibleForFree": true,
+                    "author": {"@type": "Person", "name": "Raphaël Oester"},
+                    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}
+                }
+            ]
+        }
+    </script>
+
     <link rel="icon" href="/static/favicon.png" type="image/x-icon">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Rubik:wght@400;500;600;700&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Rubik:wght@400;500;600;700;800&display=swap"
           rel="stylesheet">
     <link rel="stylesheet" href="/src/tokens.css">
     <style>
@@ -149,12 +206,15 @@
         }
 
         .button:active {
-            transform: translateY(4px);
+            transform: translateY(var(--rise-m));
             box-shadow: none;
         }
 
-        .button-action {
+        .button-action, .button-action:hover, .button-action:focus-visible {
+            color: var(--gold-ink);
+            text-shadow: none;
             background: var(--action);
+            box-shadow: inset 0 var(--edge) 0 var(--action-light), inset 0 calc(-1 * var(--lip)) 0 var(--action-shade), var(--drop-m);
         }
 
         .button-secondary {
@@ -168,11 +228,10 @@
         .button-large {
             height: 68px;
             font-size: var(--display-xl);
-            box-shadow: var(--drop-l);
         }
 
-        .button-large:active {
-            transform: translateY(5px);
+        .button.button-action:active {
+            box-shadow: inset 0 var(--edge) 0 var(--action-light), inset 0 calc(-0.5 * var(--lip)) 0 var(--action-shade);
         }
 
 
@@ -304,7 +363,7 @@
 
         .stats {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: max-content repeat(2, minmax(0, 1fr));
             margin: 0;
             padding: 0;
             list-style: none;
@@ -314,7 +373,7 @@
             display: flex;
             flex-direction: column;
             gap: 6px;
-            padding: 18px 20px 16px;
+            padding: 18px 16px 16px;
         }
 
         .stats li + li {
@@ -335,8 +394,19 @@
             line-height: 1.3;
         }
 
-        .season-pill {
+        .hero-pills {
             align-self: flex-start;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            max-width: 100%;
+        }
+
+        .hero-pills:not(:has(> :not([hidden]))) {
+            display: none;
+        }
+
+        .season-pill {
             display: inline-flex;
             align-items: center;
             gap: 10px;
@@ -356,7 +426,7 @@
             filter: brightness(1.12);
         }
 
-        .season-pill svg {
+        .season-pill img {
             flex-shrink: 0;
         }
 
@@ -367,6 +437,10 @@
             white-space: nowrap;
         }
 
+        .battle-pill, .battle-pill:hover, .battle-pill:focus-visible, .battle-pill .season-pill-left {
+            color: var(--war);
+        }
+
         .season-pill-left {
             padding-top: 0.15em;
             font-family: var(--font-display);
@@ -375,22 +449,6 @@
             color: var(--gold);
             text-shadow: var(--text-drop);
             white-space: nowrap;
-        }
-
-        .season-pill.finale-live {
-            animation: finale-pill-live 2.4s ease-in-out infinite;
-        }
-
-        .when-live {
-            display: none;
-        }
-
-        .finale-live .when-live {
-            display: inline;
-        }
-
-        .finale-live .when-before {
-            display: none;
         }
 
         .hero-shot {
@@ -411,7 +469,6 @@
             width: 100%;
             height: 640px;
             object-fit: cover;
-            object-position: left center;
             border: var(--outline) solid var(--ink);
             border-radius: var(--radius-l);
             box-shadow: var(--drop-l);
@@ -457,7 +514,7 @@
             border: var(--outline) solid var(--ink);
             border-radius: var(--radius-pill);
             background: var(--gold);
-            box-shadow: var(--drop-m), inset -3px -4px 0 var(--gold-shade), inset 3px 3px 0 var(--gold-light);
+            box-shadow: var(--drop-m), inset 0 -1px 0 var(--gold-shade), inset 0 1px 0 var(--gold-light);
             color: var(--gold-ink);
             font-family: var(--font-display);
             font-size: var(--display-xl);
@@ -479,10 +536,6 @@
             align-items: center;
             gap: 40px 64px;
             padding: 48px;
-        }
-
-        .finale-live .finale-panel {
-            animation: finale-panel-live 2.4s ease-in-out infinite;
         }
 
         .finale-text {
@@ -565,7 +618,7 @@
         .finale-facts {
             grid-column: 1 / -1;
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 24px;
             margin: 0;
             padding: 32px 0 0;
@@ -592,85 +645,9 @@
             box-shadow: var(--drop-s);
         }
 
-        .finale-art--bomb {
-            background: var(--bomb);
-        }
-
-        .finale-art svg {
-            width: 36px;
-            height: 36px;
-            overflow: visible;
-            stroke: var(--ink);
-            stroke-width: 2.5;
-            stroke-linejoin: round;
-            stroke-linecap: round;
-        }
-
-        .bonus-icon-fuse, .bonus-icon-shine, .season-art-pole, .season-art-handle-ink, .season-art-handle, .season-art-shine {
-            fill: none;
-        }
-
-        .bonus-icon-fuse {
-            stroke-width: 3;
-        }
-
-        .bonus-icon-dark {
-            fill: var(--ink);
-        }
-
-        .bonus-icon-shine {
-            stroke: var(--cream);
-            stroke-width: 3;
-            opacity: 0.8;
-        }
-
-        .bonus-icon-spark {
-            fill: var(--gold-light);
-            stroke-width: 1.5;
-        }
-
-        .season-art-tile {
-            fill: var(--gain);
-            stroke-width: 3;
-        }
-
-        .season-art-pole {
-            stroke-width: 3.5;
-        }
-
-        .season-art-flag {
-            fill: var(--cream);
-            stroke-width: 2.8;
-        }
-
-        .season-art-handle-ink {
-            stroke-width: 7;
-        }
-
-        .season-art-handle {
-            stroke: var(--gold-shade);
-            stroke-width: 3;
-        }
-
-        .season-art-gold {
-            fill: var(--gold);
-        }
-
-        .season-art-gold-shade {
-            fill: var(--gold-shade);
-        }
-
-        .season-art-shine {
-            stroke: var(--gold-light);
-        }
-
-        .season-art-well {
-            fill: var(--panel-sunk);
-        }
-
-        .season-art-star {
-            fill: var(--cream);
-            stroke-width: 1.6;
+        .finale-art img {
+            width: 38px;
+            height: 38px;
         }
 
         .finale-fact h3 {
@@ -685,21 +662,64 @@
             line-height: 1.4;
         }
 
-        @keyframes finale-pill-live {
-            0%, 100% {
-                box-shadow: var(--drop-s), 0 0 12px color-mix(in srgb, var(--action) 35%, transparent);
-            }
-            50% {
-                box-shadow: var(--drop-s), 0 0 22px color-mix(in srgb, var(--action) 65%, transparent);
-            }
+        .finale-battle {
+            position: relative;
+            margin-top: 32px;
+            padding-top: 64px;
+            overflow: hidden;
+            box-shadow: var(--drop-l), inset 0 2px 0 var(--sheen), 0 0 28px color-mix(in srgb, var(--war) 30%, transparent);
         }
 
-        @keyframes finale-panel-live {
-            0%, 100% {
-                box-shadow: var(--drop-l), inset 0 2px 0 var(--sheen), 0 0 18px color-mix(in srgb, var(--action) 30%, transparent);
-            }
+        .finale-battle::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 12px;
+            background: var(--tape);
+            border-bottom: var(--outline-thin) solid var(--ink);
+            pointer-events: none;
+        }
+
+        .finale-battle[data-live] {
+            animation: finale-battle-live 2.4s ease-in-out infinite;
+        }
+
+        .finale-battle .eyebrow, .finale-battle[data-live] .finale-clock-label {
+            color: var(--war);
+        }
+
+        .finale-live, .finale-battle[data-live] .finale-soon {
+            display: none;
+        }
+
+        .finale-battle[data-live] .finale-live {
+            display: inline;
+        }
+
+        .finale-rules {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            max-width: 520px;
+            padding: 14px 18px;
+            background: var(--panel-raised);
+            border: var(--outline-thin) solid var(--ink);
+            border-radius: var(--radius-m);
+            box-shadow: var(--drop-s);
+            font-size: var(--text-l);
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        .finale-rules img {
+            flex-shrink: 0;
+        }
+
+        @keyframes finale-battle-live {
             50% {
-                box-shadow: var(--drop-l), inset 0 2px 0 var(--sheen), 0 0 36px color-mix(in srgb, var(--action) 60%, transparent);
+                box-shadow: var(--drop-l), inset 0 2px 0 var(--sheen), 0 0 52px color-mix(in srgb, var(--war) 65%, transparent);
             }
         }
 
@@ -739,7 +759,7 @@
             flex: 1;
         }
 
-        .rivalry img {
+        .rivalry > img {
             flex-shrink: 0;
             width: 240px;
             height: 440px;
@@ -795,7 +815,6 @@
             width: 100%;
             min-height: 260px;
             object-fit: cover;
-            object-position: 20% 40%;
             border-top: var(--outline) solid var(--ink);
         }
 
@@ -922,7 +941,7 @@
             border-radius: 50%;
             object-fit: cover;
             border: var(--outline) solid var(--ink);
-            box-shadow: 0 0 0 4px var(--gold), 0 0 0 7px var(--ink), 0 4px 0 7px var(--ink);
+            box-shadow: 0 0 0 2px var(--gold), 0 0 0 3px var(--ink);
         }
 
         .creator-text {
@@ -1018,16 +1037,8 @@
                 transform: none;
             }
 
-            .season-pill.finale-live, .finale-live .finale-panel {
+            .finale-battle[data-live] {
                 animation: none;
-            }
-
-            .season-pill.finale-live {
-                box-shadow: var(--drop-s), 0 0 16px color-mix(in srgb, var(--action) 50%, transparent);
-            }
-
-            .finale-live .finale-panel {
-                box-shadow: var(--drop-l), inset 0 2px 0 var(--sheen), 0 0 28px color-mix(in srgb, var(--action) 45%, transparent);
             }
         }
 
@@ -1056,10 +1067,6 @@
 
             .finale-clock {
                 align-items: flex-start;
-            }
-
-            .finale-facts {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
             .rally {
@@ -1187,7 +1194,6 @@
 
             .hero-shot img {
                 aspect-ratio: 1;
-                object-position: 78% center;
             }
 
             .section-head {
@@ -1238,6 +1244,16 @@
                 padding: 28px 20px;
             }
 
+            .finale-battle {
+                margin-top: 24px;
+                padding-top: 40px;
+            }
+
+            .finale-rules {
+                padding: 12px 14px;
+                font-size: var(--text-m);
+            }
+
             .finale h2 {
                 font-size: 44px;
             }
@@ -1282,9 +1298,9 @@
                 height: 44px;
             }
 
-            .finale-art svg {
-                width: 30px;
-                height: 30px;
+            .finale-art img {
+                width: 32px;
+                height: 32px;
             }
 
             .showcase {
@@ -1308,9 +1324,9 @@
                 height: 34px;
             }
 
-            .perk-icon svg {
-                width: 18px;
-                height: 18px;
+            .perk-icon img {
+                width: 22px;
+                height: 22px;
             }
 
             .rivalry {
@@ -1320,7 +1336,7 @@
                 padding: 28px 24px 0;
             }
 
-            .rivalry img {
+            .rivalry > img {
                 align-self: center;
                 height: 300px;
                 border-radius: var(--radius-m) var(--radius-m) 0 0;
@@ -1419,7 +1435,7 @@
 <header class="header">
     <div class="wrap">
         <a class="brand" href="#home">
-            <img src="/static/logo.svg" alt="" width="44" height="44"/>
+            <img src="/static/logo-planet.svg" alt="" width="44" height="44"/>
             <span>ClickPlanet</span>
         </a>
         <nav class="nav" aria-label="Sections">
@@ -1428,8 +1444,7 @@
             <a href="#creator">Who made it</a>
         </nav>
         <div class="header-actions">
-            <a class="button button-discord" href="%DISCORD_INVITE%" target="_blank"
-               rel="noopener noreferrer">Discord</a>
+            <a class="button button-discord" href="/play?discord=join">Discord</a>
             <a class="button button-action" href="/play">Play</a>
         </div>
     </div>
@@ -1439,19 +1454,21 @@
     <section class="hero">
         <div class="wrap">
             <div class="hero-text">
-                <a class="season-pill" href="#final-battle" data-finale hidden>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="13" r="8"/>
-                        <path d="M12 9v4l2.5 2.5M9 2h6"/>
-                    </svg>
-                    <span class="season-pill-label">
-                        <span class="season-pill-season">Season <span data-season-number></span> ·</span>
-                        <span class="when-before">Final Battle in</span>
-                        <span class="when-live">Final Battle ends in</span>
-                    </span>
-                    <span class="season-pill-left" role="timer" data-finale-left></span>
-                </a>
+                <div class="hero-pills">
+                    <a class="season-pill" href="#season" data-season hidden>
+                        <img src="/src/app/art/clock.svg" alt="" width="22" height="22"/>
+                        <span class="season-pill-label">
+                            <span class="season-pill-season">Season <span data-season-number></span> ·</span>
+                            <span>ends in</span>
+                        </span>
+                        <span class="season-pill-left" role="timer" data-season-left></span>
+                    </a>
+                    <a class="season-pill battle-pill" href="/play" data-battle hidden>
+                        <img src="/src/app/art/swords.svg" alt="" width="22" height="22"/>
+                        <span class="season-pill-label" data-battle-label>Next battle in</span>
+                        <span class="season-pill-left" role="timer" data-battle-left></span>
+                    </a>
+                </div>
                 <ul class="chips">
                     <li>Free</li>
                     <li>In your browser</li>
@@ -1462,38 +1479,34 @@
                     globe to paint them with its flag. Everyone plays on the same planet, live.</p>
                 <div class="hero-actions">
                     <a class="button button-action button-large" href="/play">Play now</a>
-                    <a class="button button-discord button-large" href="%DISCORD_INVITE%" target="_blank"
-                       rel="noopener noreferrer">Discord</a>
+                    <a class="button button-discord button-large" href="/play?discord=join">Discord</a>
                 </div>
                 <ul class="stats panel">
-                    <li><strong>262,000</strong><span>tiles to take</span></li>
-                    <li><strong>239</strong><span>flags to fly</span></li>
+                    <li><strong>1,000,000</strong><span>tiles to take</span></li>
+                    <li><strong>235</strong><span>flags to fly</span></li>
                     <li><strong>1</strong><span>planet, shared live</span></li>
                 </ul>
                 <noscript><p class="note">The game needs JavaScript and WebGL.</p></noscript>
             </div>
             <div class="hero-shot">
-                <img src="/static/home/play-desktop.jpg" width="1600" height="1000"
-                     alt="The ClickPlanet game: a 3D globe painted with flags, the board of countries beside it"/>
+                <img src="/static/home/game-desktop.jpg" width="1600" height="1000"
+                     alt="The ClickPlanet game: a 3D globe painted with flags, the menu beside it and the clicks left below"/>
             </div>
         </div>
     </section>
 
-    <section id="final-battle" class="finale" data-finale hidden>
+    <section id="season" class="finale" data-season hidden>
         <div class="wrap">
             <div class="panel finale-panel">
                 <div class="finale-text">
-                    <span class="eyebrow">Season <span data-season-number></span> finale</span>
-                    <h2>The Final Battle</h2>
-                    <p class="finale-when"><span data-finale-date></span> · <span data-finale-time></span></p>
-                    <p class="finale-pitch">One last fight for the planet, with every country on it. Rally yours
-                        and be there when it starts.</p>
+                    <span class="eyebrow">Season <span data-season-number></span></span>
+                    <h2>The race for the planet</h2>
+                    <p class="finale-when">Ends <span data-season-ends></span></p>
+                    <p class="finale-pitch">One planet, with every country on it. Rally yours and take the most
+                        ground before the season ends.</p>
                 </div>
                 <div class="finale-clock">
-                    <span class="finale-clock-label">
-                        <span class="when-before">Starts in</span>
-                        <span class="when-live">Ends in</span>
-                    </span>
+                    <span class="finale-clock-label">Ends in</span>
                     <ol class="countdown" role="timer">
                         <li><strong data-countdown-days></strong><span>days</span></li>
                         <li><strong data-countdown-hours></strong><span>hours</span></li>
@@ -1504,45 +1517,17 @@
                 </div>
                 <ul class="finale-facts">
                     <li class="finale-fact">
-                        <span class="finale-art finale-art--bomb">
-                            <svg viewBox="0 0 48 48" aria-hidden="true">
-                                <path class="bonus-icon-fuse" d="M32 14 Q34 5 40 8"/>
-                                <rect class="bonus-icon-dark" x="27" y="11" width="9" height="8" rx="1.5"
-                                      transform="rotate(40 31.5 15)"/>
-                                <circle class="bonus-icon-dark" cx="22" cy="29" r="14"/>
-                                <path class="bonus-icon-shine" d="M13 27 A 9 9 0 0 1 20 20"/>
-                                <polygon class="bonus-icon-spark"
-                                         points="41,2 42.6,6.4 47,8 42.6,9.6 41,14 39.4,9.6 35,8 39.4,6.4"/>
-                            </svg>
-                        </span>
-                        <div>
-                            <h3>Power-ups for all</h3>
-                            <p>Everybody gets tons of them.</p>
-                        </div>
-                    </li>
-                    <li class="finale-fact">
                         <span class="finale-art">
-                            <svg viewBox="0 0 48 48" aria-hidden="true">
-                                <polygon class="season-art-tile" points="24,18 36.5,25 36.5,39 24,46 11.5,39 11.5,25"/>
-                                <path class="season-art-pole" d="M24 32V3"/>
-                                <path class="season-art-flag" d="M25.5 4h15l-4 5.5 4 5.5h-15z"/>
-                            </svg>
+                            <img src="/src/app/art/flag.svg" alt="" width="38" height="38"/>
                         </span>
                         <div>
                             <h3>Win the day</h3>
-                            <p>Each day, the countries that held the most ground score points. The Final Battle scores triple.</p>
+                            <p>Each day, the countries that hold the most ground and gain the most score points.</p>
                         </div>
                     </li>
                     <li class="finale-fact">
                         <span class="finale-art">
-                            <svg viewBox="0 0 48 48" aria-hidden="true">
-                                <path class="season-art-handle-ink" d="M33 10h6a4 4 0 0 1 0 8h-6M15 10H9a4 4 0 0 0 0 8h6"/>
-                                <path class="season-art-handle" d="M33 10h6a4 4 0 0 1 0 8h-6M15 10H9a4 4 0 0 0 0 8h6"/>
-                                <path class="season-art-gold" d="M14 6h20v10a10 10 0 0 1-20 0z"/>
-                                <path class="season-art-gold-shade" d="M21 27h6v7h-6z"/>
-                                <path class="season-art-gold" d="M15 34h18v7H15z"/>
-                                <path class="season-art-shine" d="M19 9v7"/>
-                            </svg>
+                            <img src="/src/app/art/trophy.svg" alt="" width="38" height="38"/>
                         </span>
                         <div>
                             <h3>Win</h3>
@@ -1551,18 +1536,67 @@
                     </li>
                     <li class="finale-fact">
                         <span class="finale-art">
-                            <svg viewBox="0 0 48 48" aria-hidden="true">
-                                <path class="season-art-gold-shade" d="M14 3h8l5 14h-8z"/>
-                                <path class="season-art-gold-shade" d="M34 3h-8l-5 14h8z"/>
-                                <circle class="season-art-gold" cx="24" cy="30" r="13"/>
-                                <circle class="season-art-well" cx="24" cy="30" r="8.5"/>
-                                <polygon class="season-art-star"
-                                         points="24,24 25.8,28.2 30.2,28.4 26.8,31.2 28,35.5 24,33 20,35.5 21.2,31.2 17.8,28.4 22.2,28.2"/>
-                            </svg>
+                            <img src="/src/app/art/medal.svg" alt="" width="38" height="38"/>
                         </span>
                         <div>
                             <h3>Titles</h3>
                             <p>Every signed-in player gets a title, and one more if their country wins.</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+            <div class="panel finale-panel finale-battle" data-mood="battle" data-finale hidden>
+                <div class="finale-text">
+                    <span class="eyebrow">Season <span data-season-number></span> finale</span>
+                    <h2>The Final Battle</h2>
+                    <p class="finale-when" data-finale-when></p>
+                    <p class="finale-pitch">The season ends with one last fight for the whole planet. Rally your
+                        country and take the most ground before the end.</p>
+                    <p class="finale-rules" data-finale-rules hidden>
+                        <img src="/src/app/art/battle.svg" alt="" width="28" height="28"/>
+                        <span data-finale-words></span>
+                    </p>
+                </div>
+                <div class="finale-clock">
+                    <span class="finale-clock-label">
+                        <span class="finale-soon">Starts in</span>
+                        <span class="finale-live">Live now · ends in</span>
+                    </span>
+                    <ol class="countdown" role="timer">
+                        <li><strong data-finale-days></strong><span>days</span></li>
+                        <li><strong data-finale-hours></strong><span>hours</span></li>
+                        <li><strong data-finale-minutes></strong><span>min</span></li>
+                        <li><strong data-finale-seconds></strong><span>sec</span></li>
+                    </ol>
+                    <a class="button button-action button-large" href="/play">Play now</a>
+                </div>
+                <ul class="finale-facts">
+                    <li class="finale-fact">
+                        <span class="finale-art">
+                            <img src="/src/app/art/hourglass.svg" alt="" width="38" height="38"/>
+                        </span>
+                        <div>
+                            <h3><span data-finale-length></span> of war</h3>
+                            <p>The end of the season, with every country fighting at once, live.</p>
+                        </div>
+                    </li>
+                    <li class="finale-fact" data-finale-times-row>
+                        <span class="finale-art">
+                            <img src="/src/app/art/swords.svg" alt="" width="38" height="38"/>
+                        </span>
+                        <div>
+                            <h3>Points ×<span data-finale-times></span></h3>
+                            <p>The countries that gain the most ground during it score the points of
+                                <span data-finale-times></span> days.</p>
+                        </div>
+                    </li>
+                    <li class="finale-fact">
+                        <span class="finale-art">
+                            <img src="/src/app/art/trophy.svg" alt="" width="38" height="38"/>
+                        </span>
+                        <div>
+                            <h3>The last word</h3>
+                            <p>Nothing scores after it. It closes the season and crowns its champion.</p>
                         </div>
                     </li>
                 </ul>
@@ -1608,29 +1642,20 @@
                         <ul class="perks">
                             <li>
                                 <span class="perk-icon" aria-hidden="true">
-                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                         stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M9 18V5l12-2v13"/>
-                                        <circle cx="6" cy="18" r="3"/>
-                                        <circle cx="18" cy="16" r="3"/>
-                                    </svg>
+                                    <img src="/src/app/art/note.svg" alt="" width="26" height="26"/>
                                 </span>
                                 <span>First place plays its anthem to every player.</span>
                             </li>
                             <li>
                                 <span class="perk-icon" aria-hidden="true">
-                                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                         stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="13" r="8"/>
-                                        <path d="M12 9v4l2.5 2.5M9 2h6"/>
-                                    </svg>
+                                    <img src="/src/app/art/clock.svg" alt="" width="26" height="26"/>
                                 </span>
                                 <span>Each season ends with a Final Battle.</span>
                             </li>
                         </ul>
                     </div>
-                    <img src="/static/home/board.jpg" width="720" height="1438" loading="lazy"
-                         alt="The board: Poland first, then France and Algeria, with Bulgaria fourth"/>
+                    <img src="/static/home/countries-board.jpg" width="720" height="1320" loading="lazy"
+                         alt="The board of countries: Poland first, then Hungary, Germany and Sweden"/>
                 </div>
                 <div class="panel map">
                     <div class="showcase-text">
@@ -1638,7 +1663,7 @@
                         <h2>Whole continents, flag by flag</h2>
                         <p>Zoom in to aim at a single tile. Zoom out to see who holds the world.</p>
                     </div>
-                    <img src="/static/home/globe-close.jpg" width="1200" height="812" loading="lazy"
+                    <img src="/static/home/map-close.jpg" width="1200" height="812" loading="lazy"
                          alt="A close view of the globe: Europe, Africa and Asia painted with flags"/>
                 </div>
             </div>
@@ -1655,7 +1680,7 @@
                 <a class="button button-action button-large" href="/play">Play now</a>
             </div>
             <div class="phone">
-                <img src="/static/home/play-phone.jpg" width="600" height="1298" loading="lazy"
+                <img src="/static/home/game-phone.jpg" width="600" height="1298" loading="lazy"
                      alt="ClickPlanet on a phone: Europe and Africa painted with flags"/>
             </div>
         </div>
@@ -1670,8 +1695,7 @@
                     <p>Talk to the whole planet in the live chat. Plan your next attack with your country on
                         Discord.</p>
                 </div>
-                <a class="button button-discord button-large" href="%DISCORD_INVITE%" target="_blank"
-                   rel="noopener noreferrer">Join Discord</a>
+                <a class="button button-discord button-large" href="/play?discord=join">Join Discord</a>
             </div>
         </div>
     </section>
@@ -1700,14 +1724,17 @@
                 <li><h3>Game</h3></li>
                 <li><a href="/play">Play</a></li>
                 <li><a href="#how">How it works</a></li>
-                <li><a href="%DISCORD_INVITE%" target="_blank" rel="noopener noreferrer">Discord</a></li>
+                <li><a href="/play?discord=join">Discord</a></li>
                 <li><a href="%TIKTOK_PROFILE%" target="_blank" rel="noopener noreferrer">TikTok</a></li>
+                <li><a href="%YOUTUBE_CHANNEL%" target="_blank" rel="noopener noreferrer">YouTube</a></li>
                 <li><a href="%INSTAGRAM_PROFILE%" target="_blank" rel="noopener noreferrer">Instagram</a></li>
             </ul>
             <ul class="footer-column">
                 <li><h3>Legal</h3></li>
                 <li><a href="/privacy">Privacy policy</a></li>
                 <li><a href="/terms">Terms of service</a></li>
+                <li><a href="/sale">Terms of sale</a></li>
+                <li><a href="/refunds">Refunds</a></li>
             </ul>
             <ul class="footer-column">
                 <li><h3>Contact</h3></li>
@@ -1718,7 +1745,7 @@
         </div>
         <div class="copyright">
             <a class="brand" href="#home">
-                <img src="/static/logo.svg" alt="" width="30" height="30"/>
+                <img src="/static/logo-planet.svg" alt="" width="30" height="30"/>
                 <span>ClickPlanet</span>
             </a>
             <p>© ClickPlanet · A free multiplayer game in your browser</p>

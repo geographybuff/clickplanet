@@ -2,47 +2,129 @@ syntax = "proto3";
 
 package player.v1;
 
-import "player/v1/color.proto";
-import "player/v1/title.proto";
+import "google/protobuf/timestamp.proto";
+import "player/v1/player.proto";
 
 service InternalService {
-  rpc GetAuthor(GetAuthorRequest) returns (GetAuthorResponse);
+  // The player an account is, for the chat about to show who posts. Not a pure read: a guest is given its code the
+  // first time it is introduced, as the roster's announce gives it.
+  rpc IntroducePlayer(IntroducePlayerRequest) returns (IntroducePlayerResponse);
 
-  rpc GetAuthors(GetAuthorsRequest) returns (GetAuthorsResponse) {
+  // The players a page of accounts are, for a module showing many at once. A pure read: it draws nobody a guest code.
+  rpc GetPlayers(GetPlayersRequest) returns (GetPlayersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // What auth says of a page of accounts, for a module that must not ask auth: whether each signed in with a
+  // provider, and when it was made. An account auth does not answer is left out: read it as not linked, made at 0.
+  rpc GetAccounts(GetAccountsRequest) returns (GetAccountsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The address auth would write to an account at, for a module that must not ask auth: the oldest verified one it
+  // holds. InvalidArgument for an id that is not an account's.
+  rpc GetEmail(GetEmailRequest) returns (GetEmailResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The language each of a page of accounts reads the game in, for what a module writes to it away from the page. An
+  // account that keeps none is left out: write to it in English.
+  rpc GetLanguages(GetLanguagesRequest) returns (GetLanguagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Which of a page of accounts their players asked to delete, and did not bring back since: what PlayerLeaving and
+  // PlayerReturned told, read now, for a module that must not write to such an account and may not have heard every
+  // leaving. InvalidArgument for an id that is not an account's.
+  rpc GetLeaving(GetLeavingRequest) returns (GetLeavingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // When the account's presence was last recorded, including after a server restart.
+  rpc GetLastSeen(GetLastSeenRequest) returns (GetLastSeenResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Replace the temporary flags shown on the roster. A browser cannot grant
+  // itself one. No visit is created or extended by this call.
+  rpc SetPresenceFlags(SetPresenceFlagsRequest) returns (SetPresenceFlagsResponse) {
+    option idempotency_level = IDEMPOTENT;
   }
 }
 
-message GetAuthorRequest {
-  string account_id = 1;
-  reserved 2;
-  reserved "ip";
+message SetPresenceFlagsRequest {
+  // Account id to temporary flag. Removing the last one sends an empty map.
+  map<string, string> flags = 1;
 }
 
-message GetAuthorResponse {
-  string name = 1;
-  reserved 2;
-  reserved "tag";
-  bool admin = 3;
-  NameColor color = 4;
-  uint32 streak = 5;
-  Title worn_title = 6;
-}
+message SetPresenceFlagsResponse {}
 
-message GetAuthorsRequest {
+message GetLeavingRequest {
   repeated string account_ids = 1;
 }
 
-message GetAuthorsResponse {
-  repeated Author authors = 1;
+message GetLeavingResponse {
+  // The leaving ones among the accounts asked, once each, in no order.
+  repeated string account_ids = 1;
 }
 
-message Author {
+message IntroducePlayerRequest {
   string account_id = 1;
-  string name = 2;
-  bool admin = 3;
-  NameColor color = 4;
-  uint32 streak = 5;
-  Title worn_title = 6;
-  bool guest = 7;
+}
+
+message IntroducePlayerResponse {
+  Player player = 1;
+}
+
+message GetPlayersRequest {
+  repeated string account_ids = 1;
+}
+
+message GetPlayersResponse {
+  repeated Player players = 1;
+}
+
+message GetAccountsRequest {
+  repeated string account_ids = 1;
+}
+
+message GetAccountsResponse {
+  repeated Account accounts = 1;
+}
+
+message Account {
+  string account_id = 1;
+  bool linked = 2;
+  int64 created_at_unix_ms = 3;
+}
+
+message GetEmailRequest {
+  string account_id = 1;
+}
+
+message GetEmailResponse {
+  // Unset: the account holds no verified address, a guest's.
+  optional string email = 1;
+}
+
+message GetLanguagesRequest {
+  repeated string account_ids = 1;
+}
+
+message GetLanguagesResponse {
+  repeated AccountLanguage languages = 1;
+}
+
+message AccountLanguage {
+  string account_id = 1;
+  Language language = 2;
+}
+
+message GetLastSeenRequest {
+  string account_id = 1;
+}
+
+message GetLastSeenResponse {
+  // Unset when no presence has been recorded for the account.
+  google.protobuf.Timestamp last_seen_at = 1;
 }

@@ -9,6 +9,7 @@ package authv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -345,11 +346,719 @@ func (x *Account) GetCreatedAtUnixMs() int64 {
 	return 0
 }
 
+type GetOperatorRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cookie        string                 `protobuf:"bytes,1,opt,name=cookie,proto3" json:"cookie,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOperatorRequest) Reset() {
+	*x = GetOperatorRequest{}
+	mi := &file_auth_v1_internal_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOperatorRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOperatorRequest) ProtoMessage() {}
+
+func (x *GetOperatorRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOperatorRequest.ProtoReflect.Descriptor instead.
+func (*GetOperatorRequest) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetOperatorRequest) GetCookie() string {
+	if x != nil {
+		return x.Cookie
+	}
+	return ""
+}
+
+type GetOperatorResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetOperatorResponse) Reset() {
+	*x = GetOperatorResponse{}
+	mi := &file_auth_v1_internal_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetOperatorResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetOperatorResponse) ProtoMessage() {}
+
+func (x *GetOperatorResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetOperatorResponse.ProtoReflect.Descriptor instead.
+func (*GetOperatorResponse) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetOperatorResponse) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type GetTokenOperatorRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As the caller sent it, after "Bearer ".
+	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTokenOperatorRequest) Reset() {
+	*x = GetTokenOperatorRequest{}
+	mi := &file_auth_v1_internal_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTokenOperatorRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTokenOperatorRequest) ProtoMessage() {}
+
+func (x *GetTokenOperatorRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTokenOperatorRequest.ProtoReflect.Descriptor instead.
+func (*GetTokenOperatorRequest) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetTokenOperatorRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type GetTokenOperatorResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// The app the token was issued to, as it named itself.
+	Client        string `protobuf:"bytes,2,opt,name=client,proto3" json:"client,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTokenOperatorResponse) Reset() {
+	*x = GetTokenOperatorResponse{}
+	mi := &file_auth_v1_internal_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTokenOperatorResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTokenOperatorResponse) ProtoMessage() {}
+
+func (x *GetTokenOperatorResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTokenOperatorResponse.ProtoReflect.Descriptor instead.
+func (*GetTokenOperatorResponse) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetTokenOperatorResponse) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *GetTokenOperatorResponse) GetClient() string {
+	if x != nil {
+		return x.Client
+	}
+	return ""
+}
+
+type GetDiscordGrantRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GrantId       string                 `protobuf:"bytes,1,opt,name=grant_id,json=grantId,proto3" json:"grant_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDiscordGrantRequest) Reset() {
+	*x = GetDiscordGrantRequest{}
+	mi := &file_auth_v1_internal_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDiscordGrantRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDiscordGrantRequest) ProtoMessage() {}
+
+func (x *GetDiscordGrantRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDiscordGrantRequest.ProtoReflect.Descriptor instead.
+func (*GetDiscordGrantRequest) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetDiscordGrantRequest) GetGrantId() string {
+	if x != nil {
+		return x.GrantId
+	}
+	return ""
+}
+
+type GetDiscordGrantResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	DiscordUserId string                 `protobuf:"bytes,2,opt,name=discord_user_id,json=discordUserId,proto3" json:"discord_user_id,omitempty"`
+	// A Discord access token with the scope guilds.join: it adds the user to the game's server. The caller keeps it
+	// for that call alone.
+	AccessToken   string `protobuf:"bytes,3,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDiscordGrantResponse) Reset() {
+	*x = GetDiscordGrantResponse{}
+	mi := &file_auth_v1_internal_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDiscordGrantResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDiscordGrantResponse) ProtoMessage() {}
+
+func (x *GetDiscordGrantResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDiscordGrantResponse.ProtoReflect.Descriptor instead.
+func (*GetDiscordGrantResponse) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetDiscordGrantResponse) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *GetDiscordGrantResponse) GetDiscordUserId() string {
+	if x != nil {
+		return x.DiscordUserId
+	}
+	return ""
+}
+
+func (x *GetDiscordGrantResponse) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+type GetDiscordUsersRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty: from the first account. Else the accounts after this one.
+	AfterAccountId string `protobuf:"bytes,1,opt,name=after_account_id,json=afterAccountId,proto3" json:"after_account_id,omitempty"`
+	// 0 is 500, and more is 500.
+	Limit         uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDiscordUsersRequest) Reset() {
+	*x = GetDiscordUsersRequest{}
+	mi := &file_auth_v1_internal_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDiscordUsersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDiscordUsersRequest) ProtoMessage() {}
+
+func (x *GetDiscordUsersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDiscordUsersRequest.ProtoReflect.Descriptor instead.
+func (*GetDiscordUsersRequest) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetDiscordUsersRequest) GetAfterAccountId() string {
+	if x != nil {
+		return x.AfterAccountId
+	}
+	return ""
+}
+
+func (x *GetDiscordUsersRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type GetDiscordUsersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Users         []*DiscordUser         `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDiscordUsersResponse) Reset() {
+	*x = GetDiscordUsersResponse{}
+	mi := &file_auth_v1_internal_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDiscordUsersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDiscordUsersResponse) ProtoMessage() {}
+
+func (x *GetDiscordUsersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDiscordUsersResponse.ProtoReflect.Descriptor instead.
+func (*GetDiscordUsersResponse) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetDiscordUsersResponse) GetUsers() []*DiscordUser {
+	if x != nil {
+		return x.Users
+	}
+	return nil
+}
+
+type DiscordUser struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	DiscordUserId string                 `protobuf:"bytes,2,opt,name=discord_user_id,json=discordUserId,proto3" json:"discord_user_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscordUser) Reset() {
+	*x = DiscordUser{}
+	mi := &file_auth_v1_internal_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscordUser) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscordUser) ProtoMessage() {}
+
+func (x *DiscordUser) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscordUser.ProtoReflect.Descriptor instead.
+func (*DiscordUser) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *DiscordUser) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *DiscordUser) GetDiscordUserId() string {
+	if x != nil {
+		return x.DiscordUserId
+	}
+	return ""
+}
+
+type SearchEmailsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Matched anywhere in the address, in any case.
+	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	// 0 is 500, and more is 500.
+	Limit uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	// How many matches to skip: the page after a full one starts at its offset plus its limit.
+	Offset        uint32 `protobuf:"varint,3,opt,name=offset,proto3" json:"offset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchEmailsRequest) Reset() {
+	*x = SearchEmailsRequest{}
+	mi := &file_auth_v1_internal_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchEmailsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchEmailsRequest) ProtoMessage() {}
+
+func (x *SearchEmailsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchEmailsRequest.ProtoReflect.Descriptor instead.
+func (*SearchEmailsRequest) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SearchEmailsRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *SearchEmailsRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *SearchEmailsRequest) GetOffset() uint32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+type SearchEmailsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Holders       []*EmailHolder         `protobuf:"bytes,1,rep,name=holders,proto3" json:"holders,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchEmailsResponse) Reset() {
+	*x = SearchEmailsResponse{}
+	mi := &file_auth_v1_internal_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchEmailsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchEmailsResponse) ProtoMessage() {}
+
+func (x *SearchEmailsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchEmailsResponse.ProtoReflect.Descriptor instead.
+func (*SearchEmailsResponse) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SearchEmailsResponse) GetHolders() []*EmailHolder {
+	if x != nil {
+		return x.Holders
+	}
+	return nil
+}
+
+type EmailHolder struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// As kept: an emailed code's in lower case, Google's and Discord's as they gave it.
+	Email string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	// The identity that verified it: "google", "discord" or "email".
+	Provider      string                 `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
+	LinkedAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=linked_at,json=linkedAt,proto3" json:"linked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmailHolder) Reset() {
+	*x = EmailHolder{}
+	mi := &file_auth_v1_internal_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmailHolder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmailHolder) ProtoMessage() {}
+
+func (x *EmailHolder) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmailHolder.ProtoReflect.Descriptor instead.
+func (*EmailHolder) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *EmailHolder) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *EmailHolder) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *EmailHolder) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *EmailHolder) GetLinkedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LinkedAt
+	}
+	return nil
+}
+
+type GetEmailRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetEmailRequest) Reset() {
+	*x = GetEmailRequest{}
+	mi := &file_auth_v1_internal_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetEmailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetEmailRequest) ProtoMessage() {}
+
+func (x *GetEmailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetEmailRequest.ProtoReflect.Descriptor instead.
+func (*GetEmailRequest) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetEmailRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type GetEmailResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset: the account holds no verified address, a guest's, or auth knows no such account.
+	Email         *string `protobuf:"bytes,1,opt,name=email,proto3,oneof" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetEmailResponse) Reset() {
+	*x = GetEmailResponse{}
+	mi := &file_auth_v1_internal_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetEmailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetEmailResponse) ProtoMessage() {}
+
+func (x *GetEmailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_internal_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetEmailResponse.ProtoReflect.Descriptor instead.
+func (*GetEmailResponse) Descriptor() ([]byte, []int) {
+	return file_auth_v1_internal_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetEmailResponse) GetEmail() string {
+	if x != nil && x.Email != nil {
+		return *x.Email
+	}
+	return ""
+}
+
 var File_auth_v1_internal_proto protoreflect.FileDescriptor
 
 const file_auth_v1_internal_proto_rawDesc = "" +
 	"\n" +
-	"\x16auth/v1/internal.proto\x12\aauth.v1\"\x18\n" +
+	"\x16auth/v1/internal.proto\x12\aauth.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x18\n" +
 	"\x16GetVerifyingKeyRequest\"8\n" +
 	"\x17GetVerifyingKeyResponse\x12\x1d\n" +
 	"\n" +
@@ -369,12 +1078,63 @@ const file_auth_v1_internal_proto_rawDesc = "" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x16\n" +
 	"\x06linked\x18\x02 \x01(\bR\x06linked\x12+\n" +
-	"\x12created_at_unix_ms\x18\x03 \x01(\x03R\x0fcreatedAtUnixMs2\xfd\x01\n" +
+	"\x12created_at_unix_ms\x18\x03 \x01(\x03R\x0fcreatedAtUnixMs\",\n" +
+	"\x12GetOperatorRequest\x12\x16\n" +
+	"\x06cookie\x18\x01 \x01(\tR\x06cookie\"4\n" +
+	"\x13GetOperatorResponse\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"/\n" +
+	"\x17GetTokenOperatorRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"Q\n" +
+	"\x18GetTokenOperatorResponse\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x16\n" +
+	"\x06client\x18\x02 \x01(\tR\x06client\"3\n" +
+	"\x16GetDiscordGrantRequest\x12\x19\n" +
+	"\bgrant_id\x18\x01 \x01(\tR\agrantId\"\x83\x01\n" +
+	"\x17GetDiscordGrantResponse\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12&\n" +
+	"\x0fdiscord_user_id\x18\x02 \x01(\tR\rdiscordUserId\x12!\n" +
+	"\faccess_token\x18\x03 \x01(\tR\vaccessToken\"X\n" +
+	"\x16GetDiscordUsersRequest\x12(\n" +
+	"\x10after_account_id\x18\x01 \x01(\tR\x0eafterAccountId\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\rR\x05limit\"E\n" +
+	"\x17GetDiscordUsersResponse\x12*\n" +
+	"\x05users\x18\x01 \x03(\v2\x14.auth.v1.DiscordUserR\x05users\"T\n" +
+	"\vDiscordUser\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12&\n" +
+	"\x0fdiscord_user_id\x18\x02 \x01(\tR\rdiscordUserId\"W\n" +
+	"\x13SearchEmailsRequest\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\rR\x05limit\x12\x16\n" +
+	"\x06offset\x18\x03 \x01(\rR\x06offset\"F\n" +
+	"\x14SearchEmailsResponse\x12.\n" +
+	"\aholders\x18\x01 \x03(\v2\x14.auth.v1.EmailHolderR\aholders\"\x97\x01\n" +
+	"\vEmailHolder\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1a\n" +
+	"\bprovider\x18\x03 \x01(\tR\bprovider\x127\n" +
+	"\tlinked_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\blinkedAt\"0\n" +
+	"\x0fGetEmailRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"7\n" +
+	"\x10GetEmailResponse\x12\x19\n" +
+	"\x05email\x18\x01 \x01(\tH\x00R\x05email\x88\x01\x01B\b\n" +
+	"\x06_email2\xee\x05\n" +
 	"\x0fInternalService\x12T\n" +
 	"\x0fGetVerifyingKey\x12\x1f.auth.v1.GetVerifyingKeyRequest\x1a .auth.v1.GetVerifyingKeyResponse\x12E\n" +
 	"\n" +
 	"GetAccount\x12\x1a.auth.v1.GetAccountRequest\x1a\x1b.auth.v1.GetAccountResponse\x12M\n" +
-	"\vGetAccounts\x12\x1b.auth.v1.GetAccountsRequest\x1a\x1c.auth.v1.GetAccountsResponse\"\x03\x90\x02\x01B\xa7\x01\n" +
+	"\vGetAccounts\x12\x1b.auth.v1.GetAccountsRequest\x1a\x1c.auth.v1.GetAccountsResponse\"\x03\x90\x02\x01\x12H\n" +
+	"\vGetOperator\x12\x1b.auth.v1.GetOperatorRequest\x1a\x1c.auth.v1.GetOperatorResponse\x12W\n" +
+	"\x10GetTokenOperator\x12 .auth.v1.GetTokenOperatorRequest\x1a!.auth.v1.GetTokenOperatorResponse\x12Y\n" +
+	"\x0fGetDiscordGrant\x12\x1f.auth.v1.GetDiscordGrantRequest\x1a .auth.v1.GetDiscordGrantResponse\"\x03\x90\x02\x01\x12Y\n" +
+	"\x0fGetDiscordUsers\x12\x1f.auth.v1.GetDiscordUsersRequest\x1a .auth.v1.GetDiscordUsersResponse\"\x03\x90\x02\x01\x12P\n" +
+	"\fSearchEmails\x12\x1c.auth.v1.SearchEmailsRequest\x1a\x1d.auth.v1.SearchEmailsResponse\"\x03\x90\x02\x01\x12D\n" +
+	"\bGetEmail\x12\x18.auth.v1.GetEmailRequest\x1a\x19.auth.v1.GetEmailResponse\"\x03\x90\x02\x01B\xa7\x01\n" +
 	"\vcom.auth.v1B\rInternalProtoP\x01ZLgithub.com/raphoester/clickplanet.lol-backend/generated/proto/auth/v1;authv1\xa2\x02\x03AXX\xaa\x02\aAuth.V1\xca\x02\aAuth\\V1\xe2\x02\x13Auth\\V1\\GPBMetadata\xea\x02\bAuth::V1b\x06proto3"
 
 var (
@@ -389,29 +1149,59 @@ func file_auth_v1_internal_proto_rawDescGZIP() []byte {
 	return file_auth_v1_internal_proto_rawDescData
 }
 
-var file_auth_v1_internal_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_auth_v1_internal_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_auth_v1_internal_proto_goTypes = []any{
-	(*GetVerifyingKeyRequest)(nil),  // 0: auth.v1.GetVerifyingKeyRequest
-	(*GetVerifyingKeyResponse)(nil), // 1: auth.v1.GetVerifyingKeyResponse
-	(*GetAccountRequest)(nil),       // 2: auth.v1.GetAccountRequest
-	(*GetAccountResponse)(nil),      // 3: auth.v1.GetAccountResponse
-	(*GetAccountsRequest)(nil),      // 4: auth.v1.GetAccountsRequest
-	(*GetAccountsResponse)(nil),     // 5: auth.v1.GetAccountsResponse
-	(*Account)(nil),                 // 6: auth.v1.Account
+	(*GetVerifyingKeyRequest)(nil),   // 0: auth.v1.GetVerifyingKeyRequest
+	(*GetVerifyingKeyResponse)(nil),  // 1: auth.v1.GetVerifyingKeyResponse
+	(*GetAccountRequest)(nil),        // 2: auth.v1.GetAccountRequest
+	(*GetAccountResponse)(nil),       // 3: auth.v1.GetAccountResponse
+	(*GetAccountsRequest)(nil),       // 4: auth.v1.GetAccountsRequest
+	(*GetAccountsResponse)(nil),      // 5: auth.v1.GetAccountsResponse
+	(*Account)(nil),                  // 6: auth.v1.Account
+	(*GetOperatorRequest)(nil),       // 7: auth.v1.GetOperatorRequest
+	(*GetOperatorResponse)(nil),      // 8: auth.v1.GetOperatorResponse
+	(*GetTokenOperatorRequest)(nil),  // 9: auth.v1.GetTokenOperatorRequest
+	(*GetTokenOperatorResponse)(nil), // 10: auth.v1.GetTokenOperatorResponse
+	(*GetDiscordGrantRequest)(nil),   // 11: auth.v1.GetDiscordGrantRequest
+	(*GetDiscordGrantResponse)(nil),  // 12: auth.v1.GetDiscordGrantResponse
+	(*GetDiscordUsersRequest)(nil),   // 13: auth.v1.GetDiscordUsersRequest
+	(*GetDiscordUsersResponse)(nil),  // 14: auth.v1.GetDiscordUsersResponse
+	(*DiscordUser)(nil),              // 15: auth.v1.DiscordUser
+	(*SearchEmailsRequest)(nil),      // 16: auth.v1.SearchEmailsRequest
+	(*SearchEmailsResponse)(nil),     // 17: auth.v1.SearchEmailsResponse
+	(*EmailHolder)(nil),              // 18: auth.v1.EmailHolder
+	(*GetEmailRequest)(nil),          // 19: auth.v1.GetEmailRequest
+	(*GetEmailResponse)(nil),         // 20: auth.v1.GetEmailResponse
+	(*timestamppb.Timestamp)(nil),    // 21: google.protobuf.Timestamp
 }
 var file_auth_v1_internal_proto_depIdxs = []int32{
-	6, // 0: auth.v1.GetAccountsResponse.accounts:type_name -> auth.v1.Account
-	0, // 1: auth.v1.InternalService.GetVerifyingKey:input_type -> auth.v1.GetVerifyingKeyRequest
-	2, // 2: auth.v1.InternalService.GetAccount:input_type -> auth.v1.GetAccountRequest
-	4, // 3: auth.v1.InternalService.GetAccounts:input_type -> auth.v1.GetAccountsRequest
-	1, // 4: auth.v1.InternalService.GetVerifyingKey:output_type -> auth.v1.GetVerifyingKeyResponse
-	3, // 5: auth.v1.InternalService.GetAccount:output_type -> auth.v1.GetAccountResponse
-	5, // 6: auth.v1.InternalService.GetAccounts:output_type -> auth.v1.GetAccountsResponse
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	6,  // 0: auth.v1.GetAccountsResponse.accounts:type_name -> auth.v1.Account
+	15, // 1: auth.v1.GetDiscordUsersResponse.users:type_name -> auth.v1.DiscordUser
+	18, // 2: auth.v1.SearchEmailsResponse.holders:type_name -> auth.v1.EmailHolder
+	21, // 3: auth.v1.EmailHolder.linked_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: auth.v1.InternalService.GetVerifyingKey:input_type -> auth.v1.GetVerifyingKeyRequest
+	2,  // 5: auth.v1.InternalService.GetAccount:input_type -> auth.v1.GetAccountRequest
+	4,  // 6: auth.v1.InternalService.GetAccounts:input_type -> auth.v1.GetAccountsRequest
+	7,  // 7: auth.v1.InternalService.GetOperator:input_type -> auth.v1.GetOperatorRequest
+	9,  // 8: auth.v1.InternalService.GetTokenOperator:input_type -> auth.v1.GetTokenOperatorRequest
+	11, // 9: auth.v1.InternalService.GetDiscordGrant:input_type -> auth.v1.GetDiscordGrantRequest
+	13, // 10: auth.v1.InternalService.GetDiscordUsers:input_type -> auth.v1.GetDiscordUsersRequest
+	16, // 11: auth.v1.InternalService.SearchEmails:input_type -> auth.v1.SearchEmailsRequest
+	19, // 12: auth.v1.InternalService.GetEmail:input_type -> auth.v1.GetEmailRequest
+	1,  // 13: auth.v1.InternalService.GetVerifyingKey:output_type -> auth.v1.GetVerifyingKeyResponse
+	3,  // 14: auth.v1.InternalService.GetAccount:output_type -> auth.v1.GetAccountResponse
+	5,  // 15: auth.v1.InternalService.GetAccounts:output_type -> auth.v1.GetAccountsResponse
+	8,  // 16: auth.v1.InternalService.GetOperator:output_type -> auth.v1.GetOperatorResponse
+	10, // 17: auth.v1.InternalService.GetTokenOperator:output_type -> auth.v1.GetTokenOperatorResponse
+	12, // 18: auth.v1.InternalService.GetDiscordGrant:output_type -> auth.v1.GetDiscordGrantResponse
+	14, // 19: auth.v1.InternalService.GetDiscordUsers:output_type -> auth.v1.GetDiscordUsersResponse
+	17, // 20: auth.v1.InternalService.SearchEmails:output_type -> auth.v1.SearchEmailsResponse
+	20, // 21: auth.v1.InternalService.GetEmail:output_type -> auth.v1.GetEmailResponse
+	13, // [13:22] is the sub-list for method output_type
+	4,  // [4:13] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_auth_v1_internal_proto_init() }
@@ -419,13 +1209,14 @@ func file_auth_v1_internal_proto_init() {
 	if File_auth_v1_internal_proto != nil {
 		return
 	}
+	file_auth_v1_internal_proto_msgTypes[20].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_auth_v1_internal_proto_rawDesc), len(file_auth_v1_internal_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

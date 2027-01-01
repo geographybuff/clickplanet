@@ -1,117 +1,111 @@
-import {ReactNode, useEffect, useRef} from 'react'
-import {ClickBudget, nextClickProgress, now, secondsToOneMore, tokensAt} from "../../backends/clickBudget.ts"
+import {ReactNode, useRef, useState} from 'react'
+import {ClickBudget, now, rallied, secondsToOneMore} from "../../backends/clickBudget.ts"
+import {ClickMeter} from "@clickplanet/ui/ClickMeter.tsx"
 import {factor} from "../../domain/clickPrice.ts"
-import {HourglassIcon, UsersIcon} from "./icons.tsx"
-import {useEscape} from "./useDialog.ts"
+import {DiscordIcon, HourglassIcon, LockIcon, UsersIcon} from "@clickplanet/ui/icons.tsx"
+import {timeLeftTo} from "../../domain/seasonClock.ts"
+import {useNow} from "../season/useNow.ts"
+import {useEscape} from "@clickplanet/ui/useDialog.ts"
 import {offerText, SHARED_WITH} from "./clickOffer.ts"
+import Bubble from "@clickplanet/ui/Bubble.tsx"
+import CountryFlag from "./CountryFlag.tsx"
+import RecruitButton from "../share/RecruitButton.tsx"
+import {Country} from "../../domain/countries.ts"
+import {ShareAddress} from "../../domain/shareCard.ts"
+import {breakHeadline} from "../share/shareLines.ts"
+import DiscordButton from "../alerts/DiscordButton.tsx"
+import {DiscordOffer} from "../alerts/useDiscordAlerts.ts"
+import {useScreen} from "../hud/screenStore.ts"
+import {heldLine} from "../heldLine.ts"
+import {useRefusedClicks} from "../clicks/refusedClicksStore.ts"
+import {useClickBudget} from "../clicks/clickBudgetStore.ts"
+import {t, translator} from "../../i18n/page.ts"
+import {directionOf} from "../../i18n/languages.ts"
+import {rich} from "../../i18n/rich.tsx"
+import {useNarrowDock} from "../compact.ts"
+import {useEdge} from "./useEdge.ts"
+import DockTag from "../tags/DockTag.tsx"
+import {DockTray} from "./dockTray.ts"
 import "./ClickBudgetMeter.css"
 
+export const DOCK_DRAWN_HEIGHT = "--dock-drawn-height"
+
 export type ClickBudgetMeterProps = {
-    budget?: ClickBudget
     children?: ReactNode
-    refusals?: number
+    // A line across the whole dock, under the clicks and what the children hold.
+    footer?: ReactNode
     onSignIn?: () => void
     compact?: boolean
-    open?: boolean
-    onToggleOpen?: () => void
     popover?: ReactNode
+    // The map takes no play: the dock says so, and when the next season starts when one is planned.
+    frozen?: {nextSeason?: {number: number, startsAt: number}, country: Country, address: ShareAddress}
+    discord?: DiscordOffer
 }
-
-const MAX_PIPS = 12
-
-const LOW_WATER = 3
 
 const COUNTDOWN_FROM_S = 1.5
 
-const STEP_MS = 250
-
 export default function ClickBudgetMeter({
-    budget,
     children,
-    refusals = 0,
+    footer,
     onSignIn,
     compact = false,
-    open = false,
-    onToggleOpen,
     popover,
+    frozen,
+    discord,
 }: ClickBudgetMeterProps) {
+    const budget = useClickBudget((store) => store.budget)
+    const refusals = useRefusedClicks((refused) => refused.refusals)
+    const lockedOut = useRefusedClicks((refused) => refused.lockedOut)
+    const outOfReach = useRefusedClicks((refused) => refused.outOfReach)
     const root = useRef<HTMLDivElement>(null)
-    const count = useRef<HTMLSpanElement>(null)
     const wait = useRef<HTMLSpanElement>(null)
+    const rally = useRef<HTMLSpanElement>(null)
+    const narrow = useNarrowDock()
+    const [dock, setDock] = useState<HTMLElement | null>(null)
+    const [tray, setTray] = useState<HTMLElement | null>(null)
+    useEdge(dock, DOCK_DRAWN_HEIGHT, "height")
+    const open = useScreen((screen) => compact ? screen.sheet === "clicks" : screen.popovers.clicks)
+    const toggleSheet = useScreen((screen) => screen.toggleSheet)
+    const togglePopover = useScreen((screen) => screen.togglePopover)
+    const toggleOpen = () => compact ? toggleSheet("clicks") : togglePopover("clicks")
 
-    useEffect(() => {
-        const box = root.current
-        if (!box || refusals === 0) return
-
-        box.classList.remove("click-budget-refused")
-        // Forces a reflow, so a refusal mid-animation restarts it.
-        void box.offsetWidth
-        box.classList.add("click-budget-refused")
-
-        const done = () => box.classList.remove("click-budget-refused")
-        box.addEventListener("animationend", done, {once: true})
-        return () => box.removeEventListener("animationend", done)
-    }, [refusals])
-
-    useEffect(() => {
+    // What moves with the clock beside the meter: the wait for one more click, and the rally's chip until its ring ends.
+    const onFrame = (at: number) => {
         if (!budget) return
-
-        const box = root.current
-        const label = count.current
-        if (!box || !label) return
-
-        let shown = -1
-        let shownWait = ""
-
-        const bar = budget.capacity > MAX_PIPS
-
-        const draw = () => {
-            const at = now()
-            const tokens = tokensAt(budget, at)
-            const whole = Math.floor(tokens)
-
-            box.style.setProperty("--click-budget-tokens", tokens.toFixed(3))
-
-            if (bar) box.style.setProperty("--click-budget-next", nextClickProgress(budget, at).toFixed(3))
-
-            if (wait.current) {
-                const text = waitText(budget, at)
-                if (text !== shownWait) {
-                    shownWait = text
-                    wait.current.textContent = text
-                }
-            }
-
-            if (whole === shown) return
-            shown = whole
-
-            label.textContent = String(whole)
-            box.setAttribute("aria-valuenow", String(whole))
-            box.classList.toggle("click-budget-empty", whole === 0)
-            box.classList.toggle("click-budget-low", whole > 0 && whole <= LOW_WATER)
-            box.classList.toggle("click-budget-full", whole >= budget.capacity)
+        if (wait.current) {
+            const text = waitText(budget, at)
+            if (wait.current.textContent !== text) wait.current.textContent = text
         }
+        if (rally.current) rally.current.hidden = !rallied(budget, at)
+    }
 
-        draw()
+    if (frozen) {
+        return <div ref={setDock} className="click-budget-dock panel">
+            <div ref={root} className="click-budget click-budget-frozen" role="status">
+                <LockIcon/>
+                <FrozenLines nextSeason={frozen.nextSeason}/>
+            </div>
+            <div className="click-budget-frozen-links">
+                <RecruitButton address={frozen.address}
+                               text={breakHeadline(frozen.country, frozen.nextSeason?.number)}
+                               className="button button-mini button-secondary click-budget-invite"
+                               icon={<CountryFlag code={frozen.country.code}/>}
+                               label={t("play.invite")}/>
+                <DiscordButton offer={discord} className="button button-mini button-discord click-budget-discord">
+                    <DiscordIcon size={20}/>
+                    {!compact && <span aria-hidden="true">Discord</span>}
+                </DiscordButton>
+            </div>
+        </div>
+    }
 
-        if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-            const timer = setInterval(draw, STEP_MS)
-            return () => clearInterval(timer)
-        }
+    if (!budget) return children ? <div ref={setDock} className="click-budget-dock panel">
+        <DockTray.Provider value={tray}>{children}</DockTray.Provider>
+        <div ref={setTray} className="click-budget-tray panel"/>
+    </div> : null
 
-        let frame = requestAnimationFrame(function tick() {
-            draw()
-            frame = requestAnimationFrame(tick)
-        })
-
-        return () => cancelAnimationFrame(frame)
-    }, [budget])
-
-    if (!budget) return children ? <div className="click-budget-dock panel">{children}</div> : null
-
-    const pips = budget.capacity <= MAX_PIPS ? budget.capacity : 0
-
-    const whole = Math.floor(tokensAt(budget, now()))
+    // What a click takes inside the ring: "0.5 per click", the price, never a multiplier.
+    const rallyCost = budget.rally && costText(budget.rally.cost)
 
     const slowdown = budget.price && budget.price.slowdown > 1 ? budget.price.slowdown : undefined
 
@@ -119,66 +113,69 @@ export default function ClickBudgetMeter({
 
     const offer = speedUp && !compact && !slowdown
 
-    return <div className="click-budget-dock panel">
+    return <div ref={setDock} className="click-budget-dock panel">
         <div className="click-budget-shell">
-            <div
+            <ClickMeter
                 ref={root}
-                className="click-budget"
-                role="meter"
-                aria-valuemin={0}
-                aria-valuenow={whole}
-                aria-valuemax={budget.capacity}
-                aria-label="Clicks left before the server slows you down"
-                style={{"--click-budget-capacity": budget.capacity} as React.CSSProperties}>
-                <div className="click-budget-count">
-                    <span ref={count} className="click-budget-number">{whole}</span>
-                    <span className="click-budget-unit">left</span>
-                </div>
-
-                {pips > 0
-                    ? <div className="click-budget-pips">
-                        {Array.from({length: pips}, (_, index) =>
-                            <span
-                                key={index}
-                                className="click-budget-pip"
-                                style={{"--click-budget-index": index} as React.CSSProperties}/>,
-                        )}
-                    </div>
-                    : <div className="click-budget-bar"/>}
-            </div>
+                budget={budget}
+                continuous
+                refusals={refusals}
+                label={t("clicks.meter")}
+                number={clicksText}
+                line={(count) => rich("clicks.left", {
+                    count,
+                    unit: (words) => <span className="click-budget-unit">{words}</span>,
+                })}
+                onFrame={onFrame}
+                wakeAt={budget.rally?.until}/>
 
             <div className="click-budget-line">
+                <span ref={rally}
+                      className="chip click-budget-rally"
+                      role="img"
+                      aria-label={rallyCost && t("clicks.ralliedLabel", {cost: rallyCost})}
+                      title={rallyCost && t("clicks.ralliedLabel", {cost: rallyCost})}
+                      hidden={!rallied(budget, now())}>
+                    <span aria-hidden="true">{rallyCost && t("clicks.ralliedCost", {cost: rallyCost})}</span>
+                </span>
                 {slowdown && <span className="chip click-budget-toll"
                                    role="img"
-                                   aria-label={`Refills ${factor(slowdown)}× slower`}>
+                                   aria-label={t("clicks.refillsSlower", {factor: factor(slowdown)})}>
                     <HourglassIcon/>
-                    <span aria-hidden="true">{compact ? `${factor(slowdown)}×` : `${factor(slowdown)}× slower`}</span>
+                    <span aria-hidden="true">{t(compact || narrow ? "clicks.factor" : "clicks.slower", {factor: factor(slowdown)})}</span>
                 </span>}
                 {slow(budget) && <span ref={wait} className="click-budget-next">{waitText(budget, now())}</span>}
                 {budget.sharedWith && <span className="click-budget-shared"
                                             role="img"
-                                            aria-label={SHARED_WITH[budget.sharedWith]}
-                                            title={SHARED_WITH[budget.sharedWith]}>
+                                            aria-label={t(SHARED_WITH[budget.sharedWith])}
+                                            title={t(SHARED_WITH[budget.sharedWith])}>
                     <UsersIcon size={15}/>
                 </span>}
                 {offer && <button type="button"
                                   className="button button-mini button-action click-budget-sign-in"
                                   onClick={onSignIn}>
                     <BoltIcon/>
-                    <span>{offerText(budget.sharedWith, speedUp)}</span>
+                    <span>{offerText(budget.sharedWith, speedUp, budget.fastStart)}</span>
                 </button>}
             </div>
 
-            {onToggleOpen && <button type="button"
-                                     className="click-budget-open"
-                                     aria-label="Your clicks"
-                                     aria-expanded={open}
-                                     onClick={onToggleOpen}/>}
+            {popover && <button type="button"
+                                className="click-budget-open"
+                                aria-label={t("clicks.yours")}
+                                aria-expanded={open}
+                                onClick={toggleOpen}/>}
         </div>
 
-        {children}
+        <DockTray.Provider value={tray}>{children}</DockTray.Provider>
+        <div ref={setTray} className="click-budget-tray panel"/>
 
-        {open && !compact && popover && onToggleOpen && <Popover onClose={onToggleOpen}>{popover}</Popover>}
+        {footer && <div className="click-budget-footer"><DockTag/>{footer}</div>}
+
+        {lockedOut && <Bubble key={lockedOut.id} anchor={root}>{heldLine(lockedOut.allegiance, Date.now())}</Bubble>}
+
+        {outOfReach && !lockedOut && <Bubble key={`reach-${outOfReach.id}`} anchor={root}>{t("clicks.outOfReach")}</Bubble>}
+
+        {open && !compact && popover && <Popover onClose={toggleOpen}>{popover}</Popover>}
     </div>
 }
 
@@ -187,18 +184,45 @@ function Popover({children, onClose}: {children: ReactNode, onClose: () => void}
     return <div className="click-budget-popover panel">{children}</div>
 }
 
+function costText(cost: number): string {
+    return translator().number(cost, {maximumFractionDigits: 2})
+}
+
+function clicksText(clicks: number): string {
+    return translator().number(clicks, {minimumFractionDigits: 1, maximumFractionDigits: 1})
+}
+
 function slow(budget: ClickBudget): boolean {
     return budget.perSecond > 0 && 1 / budget.perSecond >= COUNTDOWN_FROM_S
 }
 
 function waitText(budget: ClickBudget, at: number): string {
     const left = secondsToOneMore(budget, at)
-    return left === undefined ? "" : `+1 in ${Math.ceil(left)}s`
+    if (left === undefined) return ""
+    const text = t("clicks.nextIn", {time: translator().number(Math.ceil(left), {style: "unit", unit: "second", unitDisplay: "narrow"})})
+    // The line is written by the clock as plain text, so the "+1" inside it is set left to right with isolates: right to
+    // left reads it "1+" (docs/i18n.md, Right to left).
+    return directionOf(translator().language) === "rtl" ? text.replace(SIGNED, "\u2066$&\u2069") : text
 }
+
+const SIGNED = /[+−-]\p{Nd}+/u
 
 export function BoltIcon() {
     return <svg className="click-budget-sign-in-icon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"
                 aria-hidden="true">
         <path d="M13 2 4 14h7l-1 8 9-12h-7z"/>
     </svg>
+}
+
+function FrozenLines({nextSeason}: {nextSeason?: {number: number, startsAt: number}}) {
+    const now = useNow()
+    return <span className="click-budget-frozen-lines">
+        <span className="click-budget-frozen-head">{t("clicks.mapFrozen")}</span>
+        {nextSeason && nextSeason.startsAt > now && <span className="click-budget-frozen-next">
+            {rich("clicks.seasonStartsIn", {
+                season: nextSeason.number,
+                time: <span role="timer">{translator().countdown(timeLeftTo(nextSeason.startsAt, now))}</span>,
+            })}
+        </span>}
+    </span>
 }

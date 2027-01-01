@@ -1,5 +1,7 @@
-// Package mapdata holds the tile coordinates and borders blobs, copied from the monorepo-shared /map by
-// `make map` — this app's half of that source, the way generated/proto is its half of /proto.
+// Package mapdata holds the boards this app plays, copied from the monorepo-shared /map/boards by `make map` — this
+// app's half of that source, the way generated/proto is its half of /proto. A board is a directory: its manifest
+// (board-<hash>.json) and the files the manifest names. internal/shared/cpboards reads them. The carry-overs between
+// two boards come from /map/carries, which a switch of the world's board reads.
 //
 // The directory is `map` to mirror the source it comes from; the package cannot be, since map is
 // a keyword.
@@ -11,40 +13,26 @@ package mapdata
 
 import (
 	"embed"
-	"fmt"
 	"io/fs"
 )
 
-// Globbed because the file is content-addressed, which keeps `make map` a copy with no generated
-// constant beside it, and makes drift between the two apps visible in the name.
-//
-//go:embed coordinates-*.bin borders-*.bin
+//go:embed boards carries
 var files embed.FS
 
-// Coordinates returns the blob and the name it is content-addressed under.
-func Coordinates() ([]byte, string, error) {
-	return read("coordinates")
+// FS is every board this app carries, a directory each.
+func FS() fs.FS {
+	return sub("boards")
 }
 
-// Borders returns the tile to landmass table and the name it is content-addressed under.
-func Borders() ([]byte, string, error) {
-	return read("borders")
+// Carries are the carry-overs between two boards: carry-<from>-<to>-<hash>.bin.
+func Carries() fs.FS {
+	return sub("carries")
 }
 
-func read(asset string) ([]byte, string, error) {
-	entries, err := fs.Glob(files, asset+"-*.bin")
+func sub(directory string) fs.FS {
+	tree, err := fs.Sub(files, directory)
 	if err != nil {
-		return nil, "", fmt.Errorf("failed to glob the %s blob: %w", asset, err)
+		panic(err) // a constant path, which fs.Sub refuses only when it is malformed.
 	}
-	if len(entries) != 1 {
-		// Two means a `make map` that copied without sweeping the previous one.
-		return nil, "", fmt.Errorf("expected exactly one %s blob, found %d: %v", asset, len(entries), entries)
-	}
-
-	blob, err := files.ReadFile(entries[0])
-	if err != nil {
-		return nil, "", fmt.Errorf("failed to read %s: %w", entries[0], err)
-	}
-
-	return blob, entries[0], nil
+	return tree
 }

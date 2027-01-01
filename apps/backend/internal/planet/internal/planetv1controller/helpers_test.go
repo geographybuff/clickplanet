@@ -2,31 +2,24 @@ package planetv1controller
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/stretchr/testify/require"
+
 	planetv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1"
 	"github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1/planetv1connect"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/bonuses"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/click_usecase"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/get_budget_usecase"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/get_map_usecase"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/listen_for_events_usecase"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/map_density_usecase"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/click_handler"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/get_budget_handler"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/get_map_handler"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/listen_for_events_handler"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/map_density_handler"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpconnect"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cphttpserver"
-	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpratelimit"
-	"github.com/stretchr/testify/require"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
 
 type stubService struct {
@@ -36,34 +29,6 @@ type stubService struct {
 
 func (s stubService) Execute(context.Context, click_usecase.In) (click_usecase.Out, error) {
 	return s.out, s.err
-}
-
-type stubChecker struct{}
-
-func (stubChecker) MaxIndex() uint32 { return 100 }
-
-type stubSubscriber struct {
-	updates chan clicks.Change
-	err     error
-}
-
-func (s stubSubscriber) Subscribe(context.Context) (<-chan clicks.Change, error) {
-	return s.updates, s.err
-}
-
-type stubMapReader struct{}
-
-func (stubMapReader) StateBatchDense(start uint32, end uint32) (clicks.DenseBatch, error) {
-	if start > end {
-		return clicks.DenseBatch{}, fmt.Errorf("invalid tile range")
-	}
-
-	return clicks.DenseBatch{Start: start, Codes: []string{"", "fr"}, Tiles: []byte{0x01, 0x00, 0x00, 0x00}}, nil
-}
-
-func clickServer(t *testing.T, options ...connect.HandlerOption) *httptest.Server {
-	t.Helper()
-	return clickServerWith(t, stubService{}, nil, options...)
 }
 
 func clickServerWith(
@@ -77,12 +42,8 @@ func clickServerWith(
 	mux := http.NewServeMux()
 	mux.Handle(planetv1connect.NewClickServiceHandler(
 		ClickService{
-			ClickHandler:      click_handler.New(clickUseCase),
-			GetBudgetHandler:  get_budget_handler.New(get_budget_usecase.New(budgets, onePrice, buckets)),
-			MapDensityHandler: map_density_handler.New(map_density_usecase.New(stubChecker{})),
-			GetMapHandler:     get_map_handler.New(get_map_usecase.New(stubChecker{}, stubMapReader{})),
-			ListenForEventsHandler: listen_for_events_handler.New(
-				listen_for_events_usecase.New(stubSubscriber{}, listen_for_events_usecase.DefaultHeartbeat, noBoxes{})),
+			ClickHandler:     click_handler.New(clickUseCase),
+			GetBudgetHandler: get_budget_handler.New(get_budget_usecase.New(budgets, onePrice, buckets, thawed)),
 		},
 		options...,
 	))
@@ -93,29 +54,18 @@ func clickServerWith(
 	return server
 }
 
-type fakeLimiter struct {
-	allow bool
-	state cpratelimit.State
-	keys  []cpratelimit.Key
-}
-
-func (l *fakeLimiter) TakeAll(_ float64, keys ...cpratelimit.Key) (bool, []cpratelimit.State) {
-	l.keys = append(l.keys, keys...)
-
-	states := make([]cpratelimit.State, len(keys))
-	for i := range states {
-		states[i] = l.state
-	}
-	return l.allow, states
-}
-
 type stubPricer clicks.Price
 
 func (p stubPricer) Price(string) clicks.Price { return clicks.Price(p) }
 
 var onePrice = stubPricer{Slowdown: 1}
 
-var buckets = clicks.ThrottleConfig{}.Buckets()
+// wholeClicks prices every click a whole one: no rally anywhere.
+type wholeClicks struct{}
+
+func (wholeClicks) Cost(context.Context, string, uint32) (float64, error) { return 1, nil }
+
+var buckets = clicks.NewBuckets(clicks.TestThrottle, cptime.SystemClock{})
 
 type fakeRequest struct {
 	connect.AnyRequest
@@ -175,11 +125,7 @@ func budgetDetail(t *testing.T, err error) *planetv1.ClickBudget {
 }
 
 func errorNet() connect.Interceptor {
-	return cpconnect.NewErrorInterceptor(nil, nil)
+	return cpconnect.NewErrorInterceptor(nil)
 }
 
-type noBoxes struct{}
-
-func (noBoxes) Attend(bonuses.Entrant) (<-chan bonuses.Event, func()) {
-	return nil, func() {}
-}
+func thawed() clicks.Freeze { return false }

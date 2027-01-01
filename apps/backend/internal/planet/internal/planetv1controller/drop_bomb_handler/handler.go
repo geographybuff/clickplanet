@@ -6,8 +6,11 @@ import (
 
 	"connectrpc.com/connect"
 	planetv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/bonuses/usecases/drop_bomb_usecase"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/charges"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/charges/usecases/drop_bomb_usecase"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/allegiancemessage"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/planetrefusal"
 )
 
 type UseCase interface {
@@ -32,6 +35,13 @@ func (h DropBombHandler) DropBomb(
 		CountryID: req.Msg.GetCountryId(),
 	})
 
+	if refused, ok := planetrefusal.Refusal(err); ok {
+		return nil, refused
+	}
+	if refused, ok := allegiancemessage.Refusal(err); ok {
+		return nil, refused
+	}
+
 	switch {
 	case err == nil:
 		return connect.NewResponse(&planetv1.DropBombResponse{}), nil
@@ -39,6 +49,12 @@ func (h DropBombHandler) DropBomb(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, drop_bomb_usecase.ErrNoBomb):
 		return nil, connect.NewError(connect.CodeNotFound, drop_bomb_usecase.ErrNoBomb)
+	case errors.Is(err, charges.ErrBombsOff):
+		refused := connect.NewError(connect.CodeFailedPrecondition, charges.ErrBombsOff)
+		if detail, detailErr := connect.NewErrorDetail(&planetv1.BombRefusal{}); detailErr == nil {
+			refused.AddDetail(detail)
+		}
+		return nil, refused
 	default:
 		return nil, err
 	}

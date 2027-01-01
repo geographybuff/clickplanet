@@ -1,0 +1,58 @@
+package players_test
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/raphoester/clickplanet.lol-backend/internal/player/internal/players"
+)
+
+var (
+	chosenAt = time.Date(2026, 10, 15, 18, 30, 0, 0, time.UTC)
+	day      = 24 * time.Hour
+	ada      = players.AccountID{15: 1}
+)
+
+func chosen(t *testing.T) players.Profile {
+	t.Helper()
+
+	profile, err := players.Unnamed(ada).Renamed("Ada", chosenAt)
+	require.NoError(t, err)
+	return profile
+}
+
+func TestAChangeOnDay6IsRefusedAndSaysWhenOneIsAllowed(t *testing.T) {
+	for _, at := range []time.Time{chosenAt.Add(time.Minute), chosenAt.Add(6 * day), chosenAt.Add(7*day - time.Nanosecond)} {
+		_, err := chosen(t).Renamed("Bob", at)
+
+		require.ErrorIs(t, err, players.ErrRenamedTooSoon, "%s", at)
+		var refusal players.RenameRefusal
+		require.ErrorAs(t, err, &refusal)
+		assert.Equal(t, chosenAt.Add(7*day), refusal.Until)
+	}
+}
+
+func TestAChangeOnDay7IsAllowedAndStartsTheWaitAgain(t *testing.T) {
+	renamed, err := chosen(t).Renamed("Bob", chosenAt.Add(7*day))
+	require.NoError(t, err)
+
+	_, err = renamed.Renamed("Cyd", chosenAt.Add(13*day))
+
+	var refusal players.RenameRefusal
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, chosenAt.Add(14*day), refusal.Until)
+}
+
+func TestARenameKeepsTheAdminAndTheColor(t *testing.T) {
+	kept := players.ProfileSnapshot{Account: ada, Name: "Ada", UpdatedAt: chosenAt, Admin: true, Color: 3}.Restore()
+
+	renamed, err := kept.Renamed("Ada_L", chosenAt.Add(time.Hour))
+
+	require.NoError(t, err)
+	assert.Equal(t, players.ProfileSnapshot{
+		Account: ada, Name: "Ada_L", UpdatedAt: chosenAt.Add(time.Hour), ChosenAt: chosenAt.Add(time.Hour), Admin: true, Color: 3,
+	}, renamed.TakeSnapshot())
+}

@@ -1,39 +1,158 @@
-.menu {
+/* The rail of places, and beside it the open place or, folded, the flag played for. The two keep clear of the
+   dock at every width: on a short window the panel scrolls rather than run under it. */
+.menu-shell {
+    --menu-room: calc(100dvh - 48px - var(--dock-drawn-height, var(--dock-height)));
     position: absolute;
     top: 16px;
     left: 16px;
     z-index: 128;
     display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    width: clamp(380px, 34vw, 460px);
-    max-height: calc(100vh - 32px);
+    align-items: flex-start;
+    gap: var(--space-2);
+    max-height: var(--menu-room);
     min-height: 0;
-    padding: var(--space-4);
+    pointer-events: none;
 }
 
-@media only screen and (max-width: 1443px) {
-    .menu {
-        max-height: calc(100vh - 48px - var(--dock-height));
+.menu-shell > * {
+    pointer-events: auto;
+}
+
+/* The zones keep their corners in Arabic too (docs/i18n.md): the shell stays on the left, so its row does not mirror,
+   or the rail would stand between the open place and the globe. What is inside each still reads right to left. */
+.menu-shell:dir(rtl) {
+    flex-direction: row-reverse;
+}
+
+.menu-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    flex-shrink: 0;
+    min-width: 76px;
+    box-sizing: border-box;
+    max-height: var(--menu-room);
+    padding: var(--space-2);
+    overflow-y: auto;
+}
+
+.menu-rail-logo {
+    flex-shrink: 0;
+    margin: var(--space-1) 0 var(--space-2);
+}
+
+.menu-rail-tabs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.menu-rail-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 58px;
+    min-height: 56px;
+    padding: var(--space-1) 2px;
+    border: none;
+    border-radius: var(--radius-m);
+    background: none;
+    color: var(--text-muted);
+    font-family: var(--font-text);
+    cursor: pointer;
+}
+
+.menu-rail-item:hover {
+    color: var(--text);
+    background: var(--panel-raised);
+}
+
+.menu-rail-item--on,
+.menu-rail-item--on:hover {
+    background: var(--gold);
+    color: var(--gold-ink);
+    box-shadow: 0 0 0 var(--outline-thin) var(--ink), inset 0 var(--edge-s) 0 var(--gold-light),
+    inset 0 calc(-1 * var(--lip-s)) 0 var(--gold-shade), 0 calc(var(--outline-thin) + var(--rise-s)) 0 var(--ink);
+}
+
+.menu-rail-label {
+    font-weight: 700;
+    font-size: var(--text-xs);
+    line-height: 1.1;
+}
+
+/* Above the line, the places that open beside the rail; under it, the buttons that open a modal. */
+.menu-rail-modals {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: var(--outline-thin) solid var(--panel-raised);
+}
+
+/* The shop's door keeps its yellow as the gold icon button the status bar shows, not the open place's plate: the plate
+   says which place is open, and the door is not a place. */
+.menu-rail-shop {
+    gap: var(--space-1);
+}
+
+.menu-rail-shop:hover {
+    background: none;
+}
+
+.menu-rail-shop:hover .menu-rail-shop-door {
+    --button-fill: var(--gold-light);
+}
+
+.menu-rail-shop:active .menu-rail-shop-door {
+    transform: translateY(var(--rise-s));
+    box-shadow: inset 0 var(--edge) 0 var(--button-light), inset 0 calc(-0.5 * var(--lip-s)) 0 var(--button-shade);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menu-rail-shop:active .menu-rail-shop-door {
+        transform: none;
     }
+}
+
+.menu {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    /* 540px shows most countries' names on the board in full beside earth-2's six-digit counts; under 1350px wide, 40vw
+       leaves the globe room. */
+    width: clamp(340px, 40vw, 540px);
+    box-sizing: border-box;
+    height: min(752px, var(--menu-room));
+    min-height: 0;
+    padding: var(--space-4);
 }
 
 .menu-header {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-2);
     flex-shrink: 0;
 }
 
-.menu-header-logo {
-    flex-shrink: 0;
-}
-
-.menu-header h1 {
-    margin: 8px 0 0 0;
-    font-size: var(--display-xl);
+.menu-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 4px 0 0 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
-    text-shadow: var(--text-outline);
+    font-family: var(--font-display);
+    font-weight: normal;
+    font-size: var(--display-l);
+    color: var(--gold);
+    text-shadow: var(--text-drop);
 }
 
 .menu-playing {
@@ -44,10 +163,17 @@
     padding: 10px 10px 10px var(--space-3);
 }
 
+.menu-playing-event {
+    display: grid;
+    flex: none;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
 .menu-playing-what {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: calc(var(--space-1) + var(--display-stack-room));
     flex: 1 1 auto;
     min-width: 0;
 }
@@ -63,17 +189,24 @@
     line-height: 1;
     color: var(--text);
     text-shadow: var(--text-drop);
+    translate: var(--display-lift);
 }
 
 .menu-playing-name .country-flag {
-    margin-right: 0;
+    margin-inline-start: var(--outline-thin);
+    margin-inline-end: 0;
 }
 
+/* A long country steps one size down before it is cut. */
 .menu-playing-country {
     min-width: 0;
-    overflow: hidden;
+    overflow-x: clip;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.menu-playing-country.menu-playing-country--down {
+    font-size: var(--playing-down, var(--display-m));
 }
 
 .menu-rank-value {
@@ -82,47 +215,36 @@
     color: var(--gold);
 }
 
+/* Folded: the flag, its rank and Change, one line beside the rail. */
+.menu-playing--pill {
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+}
+
+.menu-playing--pill .menu-playing-name {
+    --playing-down: var(--display-s);
+    font-size: var(--display-m);
+}
+
 .menu-change {
     flex-shrink: 0;
 }
 
-.menu-change svg {
-    margin-top: -3px;
+.menu-change--locked {
+    color: var(--gold-light);
 }
 
-.menu-tabs {
-    display: flex;
-    gap: 3px;
-    flex-shrink: 0;
-    padding: 3px;
-    background: var(--panel-sunk);
-    border: var(--outline-thin) solid var(--ink);
+.menu-tab-badge {
+    position: absolute;
+    top: -9px;
+    right: -2px;
+    z-index: 1;
+    justify-content: center;
+    min-width: 20px;
     border-radius: var(--radius-pill);
-}
-
-.menu-tab {
-    flex: 1 1 0;
-    min-width: 0;
-    height: 34px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-pill);
-    background: none;
-    color: var(--text-muted);
-    font-family: var(--font-text);
-    font-weight: 600;
-    font-size: var(--text-m);
-    cursor: pointer;
-}
-
-.menu-tab:hover {
-    color: var(--text);
-}
-
-.menu-tab--on {
-    background: var(--secondary);
-    color: var(--text);
-    box-shadow: inset 0 0 0 var(--outline-thin) var(--ink);
+    color: var(--ink);
+    background: var(--text-soft);
+    box-shadow: var(--drop-xs);
+    animation: tab-bar-badge-pop 0.36s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
 
 .menu-body {
@@ -140,60 +262,40 @@
     flex: 0 1 auto;
 }
 
-.menu-tiles {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-}
-
-.menu-tile {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 56px;
-    padding: 0 var(--space-3);
-    box-shadow: var(--drop-s);
-    color: var(--text);
-    font-family: var(--font-text);
-    font-weight: 600;
-    font-size: var(--text-m);
-    text-align: left;
-    text-decoration: none;
-    cursor: pointer;
-    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
-}
-
-.menu-tile svg {
-    flex-shrink: 0;
-    color: var(--text-soft);
-}
-
-.menu-tile:hover {
-    color: var(--text);
-    text-decoration: none;
-    filter: brightness(1.12);
-}
-
-.menu-tile:active:not(:disabled) {
-    transform: translateY(3px);
-    box-shadow: none;
-}
-
-.menu-tile:disabled {
-    cursor: progress;
-    opacity: 0.6;
-}
-
 .sheet .menu-playing-name {
+    --playing-down: var(--display-s);
     font-size: var(--display-m);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .menu-tile {
-        transition: none;
-    }
+/* On a phone the status bar already names the country and its rank: here it is one line, for the Change button. */
+.menu-playing--slim {
+    padding: 0;
+}
 
-    .menu-tile:active:not(:disabled) {
-        transform: none;
-    }
+/* The label stays above the name whatever the rank beside it: the block keeps one height between Countries and Players. */
+.menu-playing--slim .menu-playing-what {
+    gap: 0;
+}
+
+.board-sheet .sheet-body {
+    gap: var(--space-2);
+}
+
+/* The whole sheet scrolls, not the table alone: the leader's frame goes up out of the way and the column heads stay. */
+.board-sheet .leaderboard,
+.board-sheet .leaderboard-table-container {
+    flex: none;
+    overflow: visible;
+}
+
+.menu-rail .menu-tab-badge {
+    top: 0;
+    right: 2px;
+}
+
+/* With the players' standings, the board's own heading (Countries, Players…) is the panel's title. */
+.menu-header .board-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
 }

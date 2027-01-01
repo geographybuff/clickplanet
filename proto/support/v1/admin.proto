@@ -1,0 +1,256 @@
+syntax = "proto3";
+
+package support.v1;
+
+import "google/protobuf/timestamp.proto";
+import "support/v1/support.proto";
+
+// No authentication of its own: served on the console listener, and on the admin listener behind its gate. Never the public router.
+service AdminService {
+  // The feature suggestions and bug reports players sent, newest first, each with what the page said of itself, a
+  // link to each photo or video it carries, the address an answer goes to, and its conversation: the operator's
+  // answers and the player's replies by email. open_only lists the notes waiting for an answer.
+  rpc ListNotes(ListNotesRequest) returns (ListNotesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Answers a player's note by email, from support@clickplanet.lol, to the address the note was sent with: the text,
+  // then the player's note quoted, in the thread of the earlier mails about it. The player's reply comes back to the
+  // note. Write it to the player, in their language, in plain words. FailedPrecondition for a note with no address
+  // (sent before addresses were kept, or past the 90 days); NotFound for a note no longer kept; Unavailable when the
+  // mail could not be sent, and then nothing is kept: send again.
+  rpc AnswerNote(AnswerNoteRequest) returns (AnswerNoteResponse);
+
+  // Closes a note with no answer: it waits for nothing until the player writes again. NotFound for a note no longer
+  // kept.
+  rpc CloseNote(CloseNoteRequest) returns (CloseNoteResponse);
+
+  // Players' reports of other players, newest first, both accounts named as the game shows them now, with any
+  // decision. Never deleted by age; forgotten when either account is deleted. reported_account_id is what
+  // InspectPlayer, BanPlayer and Mute take; message_id is what GetMessage and RemoveMessage take.
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Closes a report with what the operator did about it. A report decided again keeps the last decision. NotFound for a report no longer kept.
+  rpc DecideReport(DecideReportRequest) returns (DecideReportResponse);
+
+  // Writes to a player first, by email, from support@clickplanet.lol, about a flag they submitted: with no letter_id,
+  // the letter about the submission, to the account's verified address, under its subject; with a letter_id, one more
+  // mail in that letter, in the thread of the earlier ones. A submission has one letter at most. The player's replies
+  // come back to the letter. Write it to the player, in their language, in plain words. FailedPrecondition for an
+  // account with no verified address, or a letter past the 90 days; AlreadyExists for a submission that has its letter
+  // already: write in it; NotFound for a letter no longer kept; InvalidArgument for no submission, no subject, a subject
+  // over 200 characters, or a text the rule of an answer refuses; Unavailable when the mail could not be sent, and then
+  // nothing is kept: send again.
+  rpc WriteLetter(WriteLetterRequest) returns (WriteLetterResponse);
+
+  // The letters the operator wrote to players, the latest written or replied to first, each with its mails and the
+  // player's replies. With account_id, the letters to that account alone; with submission_id, the letter about that
+  // submission alone. open_only lists the letters the player replied to since the last mail and the last close.
+  rpc ListLetters(ListLettersRequest) returns (ListLettersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Closes a letter with no further mail: it waits for nothing until the player writes again. NotFound for a letter no
+  // longer kept.
+  rpc CloseLetter(CloseLetterRequest) returns (CloseLetterResponse);
+}
+
+enum NoteKind {
+  NOTE_KIND_UNSPECIFIED = 0;
+  NOTE_KIND_SUGGESTION = 1;
+  NOTE_KIND_BUG = 2;
+}
+
+message ListNotesRequest {
+  // Unset is every note kept.
+  google.protobuf.Timestamp since = 1;
+  // Unset is 100; at most 500.
+  uint32 limit = 2;
+  // Unset is every kind.
+  NoteKind kind = 3;
+  // Only the notes waiting for an answer: an address to answer at, and the player wrote last (the note, or a reply
+  // after the last answer and the last close).
+  bool open_only = 4;
+}
+
+message ListNotesResponse {
+  repeated Note notes = 1;
+}
+
+message Note {
+  string id = 1;
+  NoteKind kind = 2;
+  // Empty once the note is anonymized: its account was deleted, or the note is past the retention.
+  string account_id = 3;
+  string text = 4;
+  google.protobuf.Timestamp submitted_at = 5;
+  // What the page said of itself. Every note has one; a note sent before they were kept has an empty one.
+  PageContext context = 6;
+  string user_agent = 7;
+  repeated NoteAttachment attachments = 8;
+  // Where an answer goes. Empty: the note cannot be answered (sent before addresses were kept, or anonymized).
+  string reply_address = 9;
+  // Oldest first.
+  repeated NoteAnswer answers = 10;
+  // What the player wrote back by email, oldest first.
+  repeated NoteReply replies = 11;
+  // The last time the operator closed it with no answer; unset if never.
+  google.protobuf.Timestamp closed_at = 12;
+}
+
+message NoteAnswer {
+  string text = 1;
+  google.protobuf.Timestamp sent_at = 2;
+}
+
+message NoteReply {
+  // With the quoted mails cut off.
+  string text = 1;
+  // The mail's From; empty once the note is anonymized.
+  string from = 2;
+  google.protobuf.Timestamp received_at = 3;
+}
+
+message NoteAttachment {
+  string content_type = 1;
+  uint64 size_bytes = 2;
+  // Good for a short time. It answers 404 when the page never uploaded the file.
+  string url = 3;
+}
+
+message ListReportsRequest {
+  // Unset is every report kept.
+  google.protobuf.Timestamp since = 1;
+  // Unset is 100; at most 500.
+  uint32 limit = 2;
+  // Only the reports nobody decided yet.
+  bool open_only = 3;
+}
+
+message ListReportsResponse {
+  repeated Report reports = 1;
+}
+
+message Report {
+  string id = 1;
+  string reporter_account_id = 2;
+  string reported_account_id = 3;
+  ReportReason reason = 4;
+  string text = 5;
+  string message_id = 6;
+  google.protobuf.Timestamp created_at = 7;
+  // The name the game shows for each account now; empty for one it can no longer name.
+  string reporter_name = 8;
+  string reported_name = 9;
+  // Unset while the report is open.
+  ReportDecision decision = 10;
+}
+
+enum ReportOutcome {
+  REPORT_OUTCOME_UNSPECIFIED = 0;
+  // The operator acted: a message removed, a mute or a ban.
+  REPORT_OUTCOME_ACTED = 1;
+  // Nothing to act on.
+  REPORT_OUTCOME_DISMISSED = 2;
+}
+
+message ReportDecision {
+  string decision_id = 4;
+  ReportOutcome outcome = 1;
+  // Optional: why, in the operator's words.
+  string comment = 2;
+  google.protobuf.Timestamp decided_at = 3;
+}
+
+message DecideReportRequest {
+  string report_id = 1;
+  ReportOutcome outcome = 2;
+  // Optional: why, in the operator's words.
+  string comment = 3;
+}
+
+message DecideReportResponse {
+  google.protobuf.Timestamp decided_at = 1;
+}
+
+message AnswerNoteRequest {
+  string note_id = 1;
+  // Plain text, up to 5,000 characters. Lines are kept.
+  string text = 2;
+}
+
+message AnswerNoteResponse {
+  google.protobuf.Timestamp sent_at = 1;
+}
+
+message CloseNoteRequest {
+  string note_id = 1;
+}
+
+message CloseNoteResponse {
+  google.protobuf.Timestamp closed_at = 1;
+}
+
+message WriteLetterRequest {
+  // Empty for a new letter.
+  string letter_id = 1;
+  // For a new letter: the player written to.
+  string account_id = 2;
+  // For a new letter: 1 to 200 characters, the mail's subject.
+  string subject = 3;
+  // Plain text, up to 5,000 characters. Lines are kept.
+  string text = 4;
+  // For a new letter: the flag submission it is about (flags.v1.Submission.id).
+  string submission_id = 5;
+}
+
+message WriteLetterResponse {
+  Letter letter = 1;
+}
+
+message ListLettersRequest {
+  // Empty for every account.
+  string account_id = 1;
+  bool open_only = 2;
+  // 100 unless asked, 500 at most.
+  uint32 limit = 3;
+  // Empty for every submission.
+  string submission_id = 4;
+}
+
+message ListLettersResponse {
+  repeated Letter letters = 1;
+}
+
+message CloseLetterRequest {
+  string letter_id = 1;
+}
+
+message CloseLetterResponse {
+  google.protobuf.Timestamp closed_at = 1;
+}
+
+// What the operator wrote to a player first, and what followed.
+message Letter {
+  string id = 1;
+  // Empty once the letter is anonymized: its account was deleted, or it is past the retention.
+  string account_id = 2;
+  // Where its mails go. Empty once anonymized.
+  string address = 3;
+  string subject = 4;
+  // Oldest first; the first is the letter itself.
+  repeated LetterMail mails = 5;
+  // Oldest first.
+  repeated NoteReply replies = 6;
+  // Unset if never closed.
+  google.protobuf.Timestamp closed_at = 7;
+  // The flag submission it is about (flags.v1.Submission.id).
+  string submission_id = 8;
+}
+
+message LetterMail {
+  string text = 1;
+  google.protobuf.Timestamp sent_at = 2;
+}

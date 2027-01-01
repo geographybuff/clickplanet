@@ -6,6 +6,9 @@ services:
     ports:
       - "80:80"
       - "443:443"
+    # Go listens with MPTCP by default; Cloudflare connects with plain TCP, so MPTCP only adds kernel code to reach.
+    sysctls:
+      net.mptcp.enabled: 0
     env_file: .env.caddy
     volumes:
       # The directory, not the file: a file bind mount keeps the old inode after git pull.
@@ -30,7 +33,10 @@ services:
       POSTGRES_USER: clickplanet
       POSTGRES_DB: clickplanet
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (openssl rand -hex 32)}
-    command: [ "postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=20" ]
+    # Keep max_connections 10 above the sum of the pools in backend.yaml and countryclicker.yaml, for psql sessions: each
+    # app's cmd/api tests it. 100 is postgres's own default: a new module adds its own pool, and never takes a
+    # connection from another module's.
+    command: [ "postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=100" ]
     ports:
       # Loopback only: a published port skips ufw, so "5432:5432" would put postgres on the internet.
       - "127.0.0.1:5432:5432"
@@ -46,18 +52,54 @@ services:
       options:
         tag: cp-postgres
 
+  redis:
+    image: redis:7.4-alpine
+    container_name: cp-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env (openssl rand -hex 32)}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    # noeviction: a full redis refuses an event rather than drop a stream nobody has read yet.
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --appendonly yes --appendfsync everysec --maxmemory 64mb --maxmemory-policy noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    logging:
+      driver: journald
+      options:
+        tag: cp-redis
+
   backend:
     image: ${BACKEND_IMAGE:-ghcr.io/raphoester/clickplanet-backend:latest}
     container_name: cp-backend
     restart: unless-stopped
     expose:
       - "8080"
+      - "8083"
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file: .env.backend
+    # 2800 MiB plus one 4 KiB page. With equal limits the kernel starts at zero swap
+    # but systemd remembers infinity and can undo the cap on reload. See README.md.
+    mem_limit: 2800m
+    memswap_limit: 2936016896
     environment:
+      GOMEMLIMIT: 2200MiB
+      GOGC: "50"
       httpServer.allowedOrigin: ${FRONTEND_ORIGIN:?set FRONTEND_ORIGIN in env.public}
+      auth.admin.origin: ${ADMIN_ORIGIN:?set ADMIN_ORIGIN in env.public}
+      auth.connector.issuer: https://${API_DOMAIN:?set API_DOMAIN in env.public}
+      mcp.url: https://${API_DOMAIN:?set API_DOMAIN in env.public}/mcp
     volumes:
       - ./backend.yaml:/home/app/config/config.yaml:ro
     command: [ "./api", "-config", "/home/app/config/config.yaml" ]
@@ -65,6 +107,30 @@ services:
       driver: journald
       options:
         tag: cp-backend
+
+  # Country Clicker's API: a second game, sharing the box, postgres (its own database) and Caddy, and nothing else. In a
+  # profile, so ClickPlanet's deploy neither pulls nor starts it: deploy-countryclicker-backend.yml does.
+  countryclicker:
+    image: ${COUNTRYCLICKER_IMAGE:-ghcr.io/raphoester/countryclicker-backend:latest}
+    container_name: cc-backend
+    profiles: [ countryclicker ]
+    restart: unless-stopped
+    expose:
+      - "8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Not required: a box ClickPlanet's deploy reaches before Country Clicker's first one has none yet.
+    env_file:
+      - path: .env.countryclicker
+        required: false
+    volumes:
+      - ./countryclicker.yaml:/home/app/config/config.yaml:ro
+    command: [ "./api", "-config", "/home/app/config/config.yaml" ]
+    logging:
+      driver: journald
+      options:
+        tag: cc-backend
 
   metrics-poller:
     image: alpine:3
@@ -84,19 +150,25 @@ services:
         set -eu
         interval=$${POLL_INTERVAL:-300}
         retention=$${POLL_RETENTION_DAYS:-14}
-        echo "polling backend:8080/metrics every $${interval}s, keeping $${retention} days"
-        while true; do
+        echo "polling backend:8080/metrics and countryclicker:8080/metrics every $${interval}s, keeping $${retention} days"
+        # scrape <file prefix> <url> <series>: appends the series that match to the prefix's file of the day.
+        scrape() {
           stamp=$$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          file=/history/metrics-$$(date -u +%Y-%m-%d).prom
-          if wget -qO- --timeout=10 http://backend:8080/metrics > /tmp/scrape; then
+          file=/history/$$1-$$(date -u +%Y-%m-%d).prom
+          if wget -qO- --timeout=10 "$$2" > /tmp/scrape; then
             # Keep || true: grep exits 1 on no match, and set -e would kill the loop.
             { echo "# $$stamp"
-              grep -E '^(click_reaction_seconds|click_retake_share|click_busy_hours|shadowban|antibot_opinions|blocked_clicks|click_session_checks)' /tmp/scrape || true
+              grep -E "$$3" /tmp/scrape || true
               echo
             } >> "$$file"
           else
             echo "# $$stamp scrape failed" >> "$$file"
           fi
+        }
+        while true; do
+          scrape metrics http://backend:8080/metrics '^(click_reaction_seconds|click_retake_share|click_busy_hours|banned_|refused_clicks|ban_flags|antibot_opinions|blocked_clicks|click_session_checks|events_)'
+          # Country Clicker is in a profile and no dependency: while it is down, its file takes a "scrape failed" line.
+          scrape metrics-countryclicker http://countryclicker:8080/metrics '^(rooms|room_listeners|matches_|clicks_total|rate_limit_refusals_total)'
           find /history -name 'metrics-*.prom' -mtime +$$retention -delete 2>/dev/null || true
           sleep "$$interval"
         done
@@ -110,4 +182,5 @@ volumes:
   caddy_config:
   caddy_logs:
   pg_data:
+  redis_data:
   metrics_history:

@@ -5,6 +5,7 @@
 
 import type { BinaryReadOptions, FieldList, JsonReadOptions, JsonValue, PartialMessage, PlainMessage } from "@bufbuild/protobuf";
 import { Duration, Message, proto3, Timestamp } from "@bufbuild/protobuf";
+import { Gif, MuteKind } from "./chat_pb.js";
 
 /**
  * @generated from message chat.v1.MuteRequest
@@ -16,9 +17,31 @@ export class MuteRequest extends Message<MuteRequest> {
   accountId = "";
 
   /**
+   * Unset is one hour; otherwise whole seconds.
+   *
    * @generated from field: google.protobuf.Duration duration = 2;
    */
   duration?: Duration;
+
+  /**
+   * @generated from field: chat.v1.MuteKind kind = 3;
+   */
+  kind = MuteKind.CHAT;
+
+  /**
+   * Why, in a few words, kept in the moderation history (ListModeration). Optional; 500 characters at most.
+   *
+   * @generated from field: string reason = 4;
+   */
+  reason = "";
+
+  /**
+   * The account alone, never its network: for an account on a network that people who did nothing share, such as a
+   * household. Any other account on that network, a fresh guest included, still posts. Unset holds the network too.
+   *
+   * @generated from field: bool account_only = 5;
+   */
+  accountOnly = false;
 
   constructor(data?: PartialMessage<MuteRequest>) {
     super();
@@ -30,6 +53,9 @@ export class MuteRequest extends Message<MuteRequest> {
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 2, name: "duration", kind: "message", T: Duration },
+    { no: 3, name: "kind", kind: "enum", T: proto3.getEnumType(MuteKind) },
+    { no: 4, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 5, name: "account_only", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MuteRequest {
@@ -89,6 +115,1271 @@ export class MuteResponse extends Message<MuteResponse> {
 
   static equals(a: MuteResponse | PlainMessage<MuteResponse> | undefined, b: MuteResponse | PlainMessage<MuteResponse> | undefined): boolean {
     return proto3.util.equals(MuteResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.UnmuteRequest
+ */
+export class UnmuteRequest extends Message<UnmuteRequest> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  /**
+   * @generated from field: chat.v1.MuteKind kind = 2;
+   */
+  kind = MuteKind.CHAT;
+
+  /**
+   * Why, in a few words, kept in the moderation history (ListModeration). Optional; 500 characters at most.
+   *
+   * @generated from field: string reason = 3;
+   */
+  reason = "";
+
+  constructor(data?: PartialMessage<UnmuteRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.UnmuteRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "kind", kind: "enum", T: proto3.getEnumType(MuteKind) },
+    { no: 3, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnmuteRequest {
+    return new UnmuteRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnmuteRequest {
+    return new UnmuteRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnmuteRequest {
+    return new UnmuteRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UnmuteRequest | PlainMessage<UnmuteRequest> | undefined, b: UnmuteRequest | PlainMessage<UnmuteRequest> | undefined): boolean {
+    return proto3.util.equals(UnmuteRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.UnmuteResponse
+ */
+export class UnmuteResponse extends Message<UnmuteResponse> {
+  /**
+   * The end of the mute that would have ended last.
+   *
+   * @generated from field: google.protobuf.Timestamp muted_until = 1;
+   */
+  mutedUntil?: Timestamp;
+
+  constructor(data?: PartialMessage<UnmuteResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.UnmuteResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "muted_until", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnmuteResponse {
+    return new UnmuteResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnmuteResponse {
+    return new UnmuteResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnmuteResponse {
+    return new UnmuteResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UnmuteResponse | PlainMessage<UnmuteResponse> | undefined, b: UnmuteResponse | PlainMessage<UnmuteResponse> | undefined): boolean {
+    return proto3.util.equals(UnmuteResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.GetMuteRequest
+ */
+export class GetMuteRequest extends Message<GetMuteRequest> {
+  /**
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  /**
+   * @generated from field: chat.v1.MuteKind kind = 2;
+   */
+  kind = MuteKind.CHAT;
+
+  constructor(data?: PartialMessage<GetMuteRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.GetMuteRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "kind", kind: "enum", T: proto3.getEnumType(MuteKind) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetMuteRequest {
+    return new GetMuteRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetMuteRequest {
+    return new GetMuteRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetMuteRequest {
+    return new GetMuteRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetMuteRequest | PlainMessage<GetMuteRequest> | undefined, b: GetMuteRequest | PlainMessage<GetMuteRequest> | undefined): boolean {
+    return proto3.util.equals(GetMuteRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.GetMuteResponse
+ */
+export class GetMuteResponse extends Message<GetMuteResponse> {
+  /**
+   * @generated from field: string decision_id = 3;
+   */
+  decisionId = "";
+
+  /**
+   * Unset when no mute holds the account.
+   *
+   * @generated from field: google.protobuf.Timestamp muted_until = 1;
+   */
+  mutedUntil?: Timestamp;
+
+  /**
+   * The account the mute was given to: the one asked about, or another on its network, whose mute Unmute on this one leaves.
+   *
+   * @generated from field: string muted_account_id = 2;
+   */
+  mutedAccountId = "";
+
+  constructor(data?: PartialMessage<GetMuteResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.GetMuteResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 3, name: "decision_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 1, name: "muted_until", kind: "message", T: Timestamp },
+    { no: 2, name: "muted_account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetMuteResponse {
+    return new GetMuteResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetMuteResponse {
+    return new GetMuteResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetMuteResponse {
+    return new GetMuteResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetMuteResponse | PlainMessage<GetMuteResponse> | undefined, b: GetMuteResponse | PlainMessage<GetMuteResponse> | undefined): boolean {
+    return proto3.util.equals(GetMuteResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.RemoveMessageRequest
+ */
+export class RemoveMessageRequest extends Message<RemoveMessageRequest> {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  /**
+   * Why, in a few words, kept in the moderation history (ListModeration). Optional; 500 characters at most.
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason = "";
+
+  constructor(data?: PartialMessage<RemoveMessageRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.RemoveMessageRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveMessageRequest {
+    return new RemoveMessageRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RemoveMessageRequest {
+    return new RemoveMessageRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RemoveMessageRequest {
+    return new RemoveMessageRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RemoveMessageRequest | PlainMessage<RemoveMessageRequest> | undefined, b: RemoveMessageRequest | PlainMessage<RemoveMessageRequest> | undefined): boolean {
+    return proto3.util.equals(RemoveMessageRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.RemoveMessageResponse
+ */
+export class RemoveMessageResponse extends Message<RemoveMessageResponse> {
+  /**
+   * @generated from field: google.protobuf.Timestamp removed_at = 1;
+   */
+  removedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<RemoveMessageResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.RemoveMessageResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "removed_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemoveMessageResponse {
+    return new RemoveMessageResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RemoveMessageResponse {
+    return new RemoveMessageResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RemoveMessageResponse {
+    return new RemoveMessageResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RemoveMessageResponse | PlainMessage<RemoveMessageResponse> | undefined, b: RemoveMessageResponse | PlainMessage<RemoveMessageResponse> | undefined): boolean {
+    return proto3.util.equals(RemoveMessageResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.GetMessageRequest
+ */
+export class GetMessageRequest extends Message<GetMessageRequest> {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  constructor(data?: PartialMessage<GetMessageRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.GetMessageRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetMessageRequest {
+    return new GetMessageRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetMessageRequest {
+    return new GetMessageRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetMessageRequest {
+    return new GetMessageRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetMessageRequest | PlainMessage<GetMessageRequest> | undefined, b: GetMessageRequest | PlainMessage<GetMessageRequest> | undefined): boolean {
+    return proto3.util.equals(GetMessageRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.GetMessageResponse
+ */
+export class GetMessageResponse extends Message<GetMessageResponse> {
+  /**
+   * @generated from field: string decision_id = 10;
+   */
+  decisionId = "";
+
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId = "";
+
+  /**
+   * @generated from oneof chat.v1.GetMessageResponse.body
+   */
+  body: {
+    /**
+     * @generated from field: string text = 3;
+     */
+    value: string;
+    case: "text";
+  } | {
+    /**
+     * @generated from field: chat.v1.Gif gif = 8;
+     */
+    value: Gif;
+    case: "gif";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  /**
+   * @generated from field: google.protobuf.Timestamp sent_at = 4;
+   */
+  sentAt?: Timestamp;
+
+  /**
+   * @generated from field: string country_id = 5;
+   */
+  countryId = "";
+
+  /**
+   * Unset while the message is shown.
+   *
+   * @generated from field: google.protobuf.Timestamp removed_at = 6;
+   */
+  removedAt?: Timestamp;
+
+  /**
+   * The flag whose room it was said in. Empty for the chat everyone reads.
+   *
+   * @generated from field: string flag_room = 7;
+   */
+  flagRoom = "";
+
+  /**
+   * The clash whose room it was said in. Empty for a message said elsewhere.
+   *
+   * @generated from field: string clash_room = 9;
+   */
+  clashRoom = "";
+
+  constructor(data?: PartialMessage<GetMessageResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.GetMessageResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 10, name: "decision_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "body" },
+    { no: 8, name: "gif", kind: "message", T: Gif, oneof: "body" },
+    { no: 4, name: "sent_at", kind: "message", T: Timestamp },
+    { no: 5, name: "country_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "removed_at", kind: "message", T: Timestamp },
+    { no: 7, name: "flag_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 9, name: "clash_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetMessageResponse {
+    return new GetMessageResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetMessageResponse {
+    return new GetMessageResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetMessageResponse {
+    return new GetMessageResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetMessageResponse | PlainMessage<GetMessageResponse> | undefined, b: GetMessageResponse | PlainMessage<GetMessageResponse> | undefined): boolean {
+    return proto3.util.equals(GetMessageResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.ListMessagesRequest
+ */
+export class ListMessagesRequest extends Message<ListMessagesRequest> {
+  /**
+   * The page of the messages sent just before this one. Neither cursor is the newest page; both is InvalidArgument.
+   *
+   * @generated from field: string before_message_id = 1;
+   */
+  beforeMessageId = "";
+
+  /**
+   * The page of the messages sent just after this one.
+   *
+   * @generated from field: string after_message_id = 2;
+   */
+  afterMessageId = "";
+
+  /**
+   * 50 unless asked, 200 at most.
+   *
+   * @generated from field: uint32 limit = 3;
+   */
+  limit = 0;
+
+  /**
+   * Only this account's messages, the cursors included: a page is its messages sent just before or after the cursor. Empty is everyone's; not a UUID is InvalidArgument.
+   *
+   * @generated from field: string account_id = 4;
+   */
+  accountId = "";
+
+  constructor(data?: PartialMessage<ListMessagesRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.ListMessagesRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "before_message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "after_message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "limit", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+    { no: 4, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListMessagesRequest {
+    return new ListMessagesRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListMessagesRequest {
+    return new ListMessagesRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListMessagesRequest {
+    return new ListMessagesRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListMessagesRequest | PlainMessage<ListMessagesRequest> | undefined, b: ListMessagesRequest | PlainMessage<ListMessagesRequest> | undefined): boolean {
+    return proto3.util.equals(ListMessagesRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.ListMessagesResponse
+ */
+export class ListMessagesResponse extends Message<ListMessagesResponse> {
+  /**
+   * Oldest first. Fewer than the limit: nothing more is kept before it, or nothing more was sent after it.
+   *
+   * @generated from field: repeated chat.v1.KeptMessage messages = 1;
+   */
+  messages: KeptMessage[] = [];
+
+  constructor(data?: PartialMessage<ListMessagesResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.ListMessagesResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "messages", kind: "message", T: KeptMessage, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListMessagesResponse {
+    return new ListMessagesResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListMessagesResponse {
+    return new ListMessagesResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListMessagesResponse {
+    return new ListMessagesResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListMessagesResponse | PlainMessage<ListMessagesResponse> | undefined, b: ListMessagesResponse | PlainMessage<ListMessagesResponse> | undefined): boolean {
+    return proto3.util.equals(ListMessagesResponse, a, b);
+  }
+}
+
+/**
+ * A message as it was sent, removed or not, for an operator.
+ *
+ * @generated from message chat.v1.KeptMessage
+ */
+export class KeptMessage extends Message<KeptMessage> {
+  /**
+   * @generated from field: string decision_id = 12;
+   */
+  decisionId = "";
+
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  /**
+   * @generated from field: string account_id = 2;
+   */
+  accountId = "";
+
+  /**
+   * Its author's name now: [deleted] for an account nobody can name any more.
+   *
+   * @generated from field: string author_name = 3;
+   */
+  authorName = "";
+
+  /**
+   * @generated from oneof chat.v1.KeptMessage.body
+   */
+  body: {
+    /**
+     * @generated from field: string text = 4;
+     */
+    value: string;
+    case: "text";
+  } | {
+    /**
+     * @generated from field: chat.v1.Gif gif = 10;
+     */
+    value: Gif;
+    case: "gif";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  /**
+   * @generated from field: google.protobuf.Timestamp sent_at = 5;
+   */
+  sentAt?: Timestamp;
+
+  /**
+   * @generated from field: string country_id = 6;
+   */
+  countryId = "";
+
+  /**
+   * Unset while the message is shown.
+   *
+   * @generated from field: google.protobuf.Timestamp removed_at = 7;
+   */
+  removedAt?: Timestamp;
+
+  /**
+   * The message it answers. Unset for none.
+   *
+   * @generated from field: chat.v1.KeptQuote reply_to = 8;
+   */
+  replyTo?: KeptQuote;
+
+  /**
+   * The flag whose room it was said in. Empty for the chat everyone reads.
+   *
+   * @generated from field: string flag_room = 9;
+   */
+  flagRoom = "";
+
+  /**
+   * The clash whose room it was said in. Empty for a message said elsewhere.
+   *
+   * @generated from field: string clash_room = 11;
+   */
+  clashRoom = "";
+
+  constructor(data?: PartialMessage<KeptMessage>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.KeptMessage";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 12, name: "decision_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "author_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "body" },
+    { no: 10, name: "gif", kind: "message", T: Gif, oneof: "body" },
+    { no: 5, name: "sent_at", kind: "message", T: Timestamp },
+    { no: 6, name: "country_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 7, name: "removed_at", kind: "message", T: Timestamp },
+    { no: 8, name: "reply_to", kind: "message", T: KeptQuote },
+    { no: 9, name: "flag_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 11, name: "clash_room", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): KeptMessage {
+    return new KeptMessage().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): KeptMessage {
+    return new KeptMessage().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): KeptMessage {
+    return new KeptMessage().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: KeptMessage | PlainMessage<KeptMessage> | undefined, b: KeptMessage | PlainMessage<KeptMessage> | undefined): boolean {
+    return proto3.util.equals(KeptMessage, a, b);
+  }
+}
+
+/**
+ * The message a reply answers, as it was sent, removed or not.
+ *
+ * @generated from message chat.v1.KeptQuote
+ */
+export class KeptQuote extends Message<KeptQuote> {
+  /**
+   * @generated from field: string decision_id = 6;
+   */
+  decisionId = "";
+
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  /**
+   * As KeptMessage.author_name.
+   *
+   * @generated from field: string author_name = 2;
+   */
+  authorName = "";
+
+  /**
+   * @generated from oneof chat.v1.KeptQuote.body
+   */
+  body: {
+    /**
+     * @generated from field: string text = 3;
+     */
+    value: string;
+    case: "text";
+  } | {
+    /**
+     * @generated from field: chat.v1.Gif gif = 5;
+     */
+    value: Gif;
+    case: "gif";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  /**
+   * Unset while the message is shown.
+   *
+   * @generated from field: google.protobuf.Timestamp removed_at = 4;
+   */
+  removedAt?: Timestamp;
+
+  constructor(data?: PartialMessage<KeptQuote>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.KeptQuote";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 6, name: "decision_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "author_name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "body" },
+    { no: 5, name: "gif", kind: "message", T: Gif, oneof: "body" },
+    { no: 4, name: "removed_at", kind: "message", T: Timestamp },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): KeptQuote {
+    return new KeptQuote().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): KeptQuote {
+    return new KeptQuote().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): KeptQuote {
+    return new KeptQuote().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: KeptQuote | PlainMessage<KeptQuote> | undefined, b: KeptQuote | PlainMessage<KeptQuote> | undefined): boolean {
+    return proto3.util.equals(KeptQuote, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.ListModerationRequest
+ */
+export class ListModerationRequest extends Message<ListModerationRequest> {
+  /**
+   * Only the actions taken on this account. Empty is every account's; not a UUID is InvalidArgument.
+   *
+   * @generated from field: string account_id = 1;
+   */
+  accountId = "";
+
+  /**
+   * Only the actions taken at this time or after. Unset is the whole history kept.
+   *
+   * @generated from field: google.protobuf.Timestamp since = 2;
+   */
+  since?: Timestamp;
+
+  /**
+   * 50 unless asked, 500 at most.
+   *
+   * @generated from field: uint32 limit = 3;
+   */
+  limit = 0;
+
+  constructor(data?: PartialMessage<ListModerationRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.ListModerationRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "since", kind: "message", T: Timestamp },
+    { no: 3, name: "limit", kind: "scalar", T: 13 /* ScalarType.UINT32 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListModerationRequest {
+    return new ListModerationRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListModerationRequest {
+    return new ListModerationRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListModerationRequest {
+    return new ListModerationRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListModerationRequest | PlainMessage<ListModerationRequest> | undefined, b: ListModerationRequest | PlainMessage<ListModerationRequest> | undefined): boolean {
+    return proto3.util.equals(ListModerationRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.ListModerationResponse
+ */
+export class ListModerationResponse extends Message<ListModerationResponse> {
+  /**
+   * Newest first. Fewer than the limit: every action kept since then.
+   *
+   * @generated from field: repeated chat.v1.ModerationAction actions = 1;
+   */
+  actions: ModerationAction[] = [];
+
+  constructor(data?: PartialMessage<ListModerationResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.ListModerationResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "actions", kind: "message", T: ModerationAction, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ListModerationResponse {
+    return new ListModerationResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ListModerationResponse {
+    return new ListModerationResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ListModerationResponse {
+    return new ListModerationResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ListModerationResponse | PlainMessage<ListModerationResponse> | undefined, b: ListModerationResponse | PlainMessage<ListModerationResponse> | undefined): boolean {
+    return proto3.util.equals(ListModerationResponse, a, b);
+  }
+}
+
+/**
+ * One action an operator took on an account in the chat.
+ *
+ * @generated from message chat.v1.ModerationAction
+ */
+export class ModerationAction extends Message<ModerationAction> {
+  /**
+   * @generated from field: string decision_id = 10;
+   */
+  decisionId = "";
+
+  /**
+   * @generated from field: string action_id = 1;
+   */
+  actionId = "";
+
+  /**
+   * The account it was taken on, never the network a mute also holds.
+   *
+   * @generated from field: string account_id = 2;
+   */
+  accountId = "";
+
+  /**
+   * @generated from field: google.protobuf.Timestamp acted_at = 3;
+   */
+  actedAt?: Timestamp;
+
+  /**
+   * @generated from oneof chat.v1.ModerationAction.action
+   */
+  action: {
+    /**
+     * @generated from field: chat.v1.MuteAction mute = 4;
+     */
+    value: MuteAction;
+    case: "mute";
+  } | {
+    /**
+     * @generated from field: chat.v1.UnmuteAction unmute = 5;
+     */
+    value: UnmuteAction;
+    case: "unmute";
+  } | {
+    /**
+     * @generated from field: chat.v1.RemovalAction removal = 6;
+     */
+    value: RemovalAction;
+    case: "removal";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  /**
+   * The reason given. Empty for none.
+   *
+   * @generated from field: string reason = 7;
+   */
+  reason = "";
+
+  /**
+   * The operator's account. Empty for a call on the console listener, which has no gate.
+   *
+   * @generated from field: string operator_account_id = 8;
+   */
+  operatorAccountId = "";
+
+  /**
+   * The app the operator connected that made the call, as it registered: "Claude". Empty for the operator's own page.
+   *
+   * @generated from field: string client = 9;
+   */
+  client = "";
+
+  constructor(data?: PartialMessage<ModerationAction>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.ModerationAction";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 10, name: "decision_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 1, name: "action_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "acted_at", kind: "message", T: Timestamp },
+    { no: 4, name: "mute", kind: "message", T: MuteAction, oneof: "action" },
+    { no: 5, name: "unmute", kind: "message", T: UnmuteAction, oneof: "action" },
+    { no: 6, name: "removal", kind: "message", T: RemovalAction, oneof: "action" },
+    { no: 7, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 8, name: "operator_account_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 9, name: "client", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ModerationAction {
+    return new ModerationAction().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ModerationAction {
+    return new ModerationAction().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ModerationAction {
+    return new ModerationAction().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ModerationAction | PlainMessage<ModerationAction> | undefined, b: ModerationAction | PlainMessage<ModerationAction> | undefined): boolean {
+    return proto3.util.equals(ModerationAction, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.MuteAction
+ */
+export class MuteAction extends Message<MuteAction> {
+  /**
+   * @generated from field: chat.v1.MuteKind kind = 1;
+   */
+  kind = MuteKind.CHAT;
+
+  /**
+   * @generated from field: google.protobuf.Duration duration = 2;
+   */
+  duration?: Duration;
+
+  constructor(data?: PartialMessage<MuteAction>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.MuteAction";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "kind", kind: "enum", T: proto3.getEnumType(MuteKind) },
+    { no: 2, name: "duration", kind: "message", T: Duration },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): MuteAction {
+    return new MuteAction().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): MuteAction {
+    return new MuteAction().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): MuteAction {
+    return new MuteAction().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: MuteAction | PlainMessage<MuteAction> | undefined, b: MuteAction | PlainMessage<MuteAction> | undefined): boolean {
+    return proto3.util.equals(MuteAction, a, b);
+  }
+}
+
+/**
+ * Ended now every mute of the kind given to the account.
+ *
+ * @generated from message chat.v1.UnmuteAction
+ */
+export class UnmuteAction extends Message<UnmuteAction> {
+  /**
+   * @generated from field: chat.v1.MuteKind kind = 1;
+   */
+  kind = MuteKind.CHAT;
+
+  constructor(data?: PartialMessage<UnmuteAction>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.UnmuteAction";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "kind", kind: "enum", T: proto3.getEnumType(MuteKind) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): UnmuteAction {
+    return new UnmuteAction().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): UnmuteAction {
+    return new UnmuteAction().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): UnmuteAction {
+    return new UnmuteAction().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: UnmuteAction | PlainMessage<UnmuteAction> | undefined, b: UnmuteAction | PlainMessage<UnmuteAction> | undefined): boolean {
+    return proto3.util.equals(UnmuteAction, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.RemovalAction
+ */
+export class RemovalAction extends Message<RemovalAction> {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId = "";
+
+  /**
+   * The message as it was sent, copied with the removal (never its address).
+   *
+   * @generated from oneof chat.v1.RemovalAction.body
+   */
+  body: {
+    /**
+     * @generated from field: string text = 2;
+     */
+    value: string;
+    case: "text";
+  } | {
+    /**
+     * @generated from field: chat.v1.Gif gif = 3;
+     */
+    value: Gif;
+    case: "gif";
+  } | { case: undefined; value?: undefined } = { case: undefined };
+
+  constructor(data?: PartialMessage<RemovalAction>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.RemovalAction";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "message_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 2, name: "text", kind: "scalar", T: 9 /* ScalarType.STRING */, oneof: "body" },
+    { no: 3, name: "gif", kind: "message", T: Gif, oneof: "body" },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RemovalAction {
+    return new RemovalAction().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RemovalAction {
+    return new RemovalAction().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RemovalAction {
+    return new RemovalAction().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RemovalAction | PlainMessage<RemovalAction> | undefined, b: RemovalAction | PlainMessage<RemovalAction> | undefined): boolean {
+    return proto3.util.equals(RemovalAction, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.SetRaidModeRequest
+ */
+export class SetRaidModeRequest extends Message<SetRaidModeRequest> {
+  /**
+   * How long it runs from now, in whole seconds, 24 hours at most. 0, or unset, ends it now.
+   *
+   * @generated from field: google.protobuf.Duration duration = 1;
+   */
+  duration?: Duration;
+
+  /**
+   * Why, in a few words. Optional; 500 characters at most.
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason = "";
+
+  constructor(data?: PartialMessage<SetRaidModeRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.SetRaidModeRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "duration", kind: "message", T: Duration },
+    { no: 2, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SetRaidModeRequest {
+    return new SetRaidModeRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SetRaidModeRequest {
+    return new SetRaidModeRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SetRaidModeRequest {
+    return new SetRaidModeRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SetRaidModeRequest | PlainMessage<SetRaidModeRequest> | undefined, b: SetRaidModeRequest | PlainMessage<SetRaidModeRequest> | undefined): boolean {
+    return proto3.util.equals(SetRaidModeRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.SetRaidModeResponse
+ */
+export class SetRaidModeResponse extends Message<SetRaidModeResponse> {
+  /**
+   * The raid mode that runs now. Unset once it was ended.
+   *
+   * @generated from field: chat.v1.RaidMode raid_mode = 1;
+   */
+  raidMode?: RaidMode;
+
+  constructor(data?: PartialMessage<SetRaidModeResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.SetRaidModeResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "raid_mode", kind: "message", T: RaidMode },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): SetRaidModeResponse {
+    return new SetRaidModeResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): SetRaidModeResponse {
+    return new SetRaidModeResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): SetRaidModeResponse {
+    return new SetRaidModeResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: SetRaidModeResponse | PlainMessage<SetRaidModeResponse> | undefined, b: SetRaidModeResponse | PlainMessage<SetRaidModeResponse> | undefined): boolean {
+    return proto3.util.equals(SetRaidModeResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.GetRaidModeRequest
+ */
+export class GetRaidModeRequest extends Message<GetRaidModeRequest> {
+  constructor(data?: PartialMessage<GetRaidModeRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.GetRaidModeRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRaidModeRequest {
+    return new GetRaidModeRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRaidModeRequest {
+    return new GetRaidModeRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRaidModeRequest {
+    return new GetRaidModeRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetRaidModeRequest | PlainMessage<GetRaidModeRequest> | undefined, b: GetRaidModeRequest | PlainMessage<GetRaidModeRequest> | undefined): boolean {
+    return proto3.util.equals(GetRaidModeRequest, a, b);
+  }
+}
+
+/**
+ * @generated from message chat.v1.GetRaidModeResponse
+ */
+export class GetRaidModeResponse extends Message<GetRaidModeResponse> {
+  /**
+   * Unset when raid mode does not run.
+   *
+   * @generated from field: chat.v1.RaidMode raid_mode = 1;
+   */
+  raidMode?: RaidMode;
+
+  constructor(data?: PartialMessage<GetRaidModeResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.GetRaidModeResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "raid_mode", kind: "message", T: RaidMode },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): GetRaidModeResponse {
+    return new GetRaidModeResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): GetRaidModeResponse {
+    return new GetRaidModeResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): GetRaidModeResponse {
+    return new GetRaidModeResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: GetRaidModeResponse | PlainMessage<GetRaidModeResponse> | undefined, b: GetRaidModeResponse | PlainMessage<GetRaidModeResponse> | undefined): boolean {
+    return proto3.util.equals(GetRaidModeResponse, a, b);
+  }
+}
+
+/**
+ * While it runs, the chat takes no guest's post.
+ *
+ * @generated from message chat.v1.RaidMode
+ */
+export class RaidMode extends Message<RaidMode> {
+  /**
+   * @generated from field: google.protobuf.Timestamp started_at = 1;
+   */
+  startedAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ends_at = 2;
+   */
+  endsAt?: Timestamp;
+
+  /**
+   * Empty for none.
+   *
+   * @generated from field: string reason = 3;
+   */
+  reason = "";
+
+  constructor(data?: PartialMessage<RaidMode>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "chat.v1.RaidMode";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "started_at", kind: "message", T: Timestamp },
+    { no: 2, name: "ends_at", kind: "message", T: Timestamp },
+    { no: 3, name: "reason", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): RaidMode {
+    return new RaidMode().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): RaidMode {
+    return new RaidMode().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): RaidMode {
+    return new RaidMode().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: RaidMode | PlainMessage<RaidMode> | undefined, b: RaidMode | PlainMessage<RaidMode> | undefined): boolean {
+    return proto3.util.equals(RaidMode, a, b);
   }
 }
 

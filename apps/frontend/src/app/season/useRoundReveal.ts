@@ -1,39 +1,29 @@
-import {useCallback, useState} from "react"
-import {ClosedRound, Race} from "../../backends/standings.ts"
-import {REVEAL_SEEN_STORAGE_KEY, revealDue, revealKeyOf} from "../../domain/roundReveal.ts"
-
-function readSeen(): string | null {
-    try {
-        return window.localStorage.getItem(REVEAL_SEEN_STORAGE_KEY)
-    } catch {
-        return null
-    }
-}
-
-function writeSeen(key: string) {
-    try {
-        window.localStorage.setItem(REVEAL_SEEN_STORAGE_KEY, key)
-    } catch (e) {
-        console.error("Could not remember the round shown", e)
-    }
-}
+import {useCallback, useMemo, useState} from "react"
+import {ClosedRound} from "../../backends/standings.ts"
+import {Battle} from "../../domain/battle.ts"
+import {keysOf} from "../../domain/guides.ts"
+import {Reveal, revealKeyOf, revealsDue} from "../../domain/roundReveal.ts"
+import {useGuides} from "../guides/guidesStore.ts"
 
 export type RoundRevealState = {
-    closed?: ClosedRound
-    dismiss: () => void
+    due: readonly Reveal[]
+    dismiss: (reveal: Reveal) => void
 }
 
-export function useRoundReveal(race: Race | undefined): RoundRevealState {
+const NONE: readonly Reveal[] = []
+
+// Once per account: none before the account's marks are known.
+export function useRoundReveal(closed: ClosedRound | undefined, battle: Battle | undefined): RoundRevealState {
     const [openedAt] = useState(Date.now)
-    const [seen, setSeen] = useState(readSeen)
-    const closed = race?.closed
+    const known = useGuides((guides) => guides.known)
+    const marks = useGuides((guides) => guides.marks)
+    const mark = useGuides((guides) => guides.mark)
 
-    const dismiss = useCallback(() => {
-        if (!closed) return
-        const key = revealKeyOf(closed)
-        writeSeen(key)
-        setSeen(key)
-    }, [closed])
+    const dismiss = useCallback((reveal: Reveal) => mark("round", revealKeyOf(reveal)), [mark])
 
-    return {closed: revealDue(closed, openedAt, seen) ? closed : undefined, dismiss}
+    const due = useMemo(
+        () => known ? revealsDue(closed, openedAt, keysOf(marks, "round"), battle) : NONE,
+        [known, closed, openedAt, marks, battle],
+    )
+    return {due, dismiss}
 }

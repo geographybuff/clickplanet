@@ -1,13 +1,12 @@
 import {useEffect, useRef, useState} from "react"
-import {NameColor} from "../../backends/player.ts"
-import {MySeason, StandingsBackend} from "../../backends/standings.ts"
+import {Boards, MySeason} from "../../backends/standings.ts"
 import {liveSeason, Takes, takesSince} from "../../domain/standings.ts"
-import {ListenForClicks} from "../viewer/acceptedClicks.ts"
-import {useOwnTakes, useReadsAfterClicks} from "../viewer/useAcceptedClicks.ts"
+import {ListenForClicks} from "../clicks/acceptedClicks.ts"
+import {useOwnTakes, useReadsAfterClicks} from "../clicks/useAcceptedClicks.ts"
 
 export type Caller = {
+    accountId?: string
     username?: string
-    color?: NameColor
     linked: boolean
 }
 
@@ -18,7 +17,7 @@ type Read = {
 }
 
 export function useMySeason(
-    backend: StandingsBackend,
+    backend: Boards,
     caller: Caller,
     listenForClicks: ListenForClicks,
     countryCode: string,

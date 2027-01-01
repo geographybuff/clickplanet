@@ -2,105 +2,62 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Docs rule
+
+**Document architectural decisions that are consequential or difficult to infer from the code.** Explain why they
+were made, what constraints they impose and, when relevant, their trade-offs. Remove obsolete decisions. Do not
+restate what the code already says, and do not keep a history of PRs or dates: git holds it.
+
+**A `CLAUDE.md` holds only a summary and links.** The details live in a `docs/` folder beside it: [`docs/`](docs)
+here for what the apps share, `apps/<app>/docs/` for each app. Read the doc of the area you touch before you
+change it. When you change how something works, update its doc. When you add a topic, write a new doc and add
+one line for it to the `CLAUDE.md` that indexes it. Never write the details into a `CLAUDE.md`.
+
 ## Structure
 
-This is a monorepo with two independent apps, each with its own `CLAUDE.md` for app-specific commands and architecture:
+A monorepo with six independent apps: ClickPlanet's four, and Country Clicker's two. Each app's `CLAUDE.md` is the index of its docs:
 
 - [`apps/frontend/CLAUDE.md`](apps/frontend/CLAUDE.md) — React/Three.js client (npm)
 - [`apps/backend/CLAUDE.md`](apps/backend/CLAUDE.md) — Go API (Go modules)
+- [`apps/backoffice/CLAUDE.md`](apps/backoffice/CLAUDE.md) — the operator's page at `backoffice.clickplanet.lol`, React (npm)
+- [`apps/countryclicker-frontend/CLAUDE.md`](apps/countryclicker-frontend/CLAUDE.md) — Country Clicker's page,
+  React/Three.js (npm)
+- [`apps/countryclicker-backend/CLAUDE.md`](apps/countryclicker-backend/CLAUDE.md) — Country Clicker's Go API: guests and
+  short matches in memory (Go modules)
+- [`apps/mailroom/CLAUDE.md`](apps/mailroom/CLAUDE.md) — the Worker that posts players' email replies to the backend
+  (Go, built to WebAssembly)
 
-Read the relevant app's `CLAUDE.md` before working inside `apps/frontend/` or `apps/backend/` — this file only covers what's shared across both.
+Three packages hold the frontend code the apps share, each linked into an app as a `file:` dependency:
 
-## Shared protobuf contract
+- [`packages/globe/CLAUDE.md`](packages/globe/CLAUDE.md) — the globe renderer's generic parts (Three.js)
+- [`packages/ui/CLAUDE.md`](packages/ui/CLAUDE.md) — the design tokens, the base CSS, the React parts both games show
+- [`packages/net/CLAUDE.md`](packages/net/CLAUDE.md) — the network layer over Connect: streams, retries, health, reloads
 
-`proto/` is the **single source of truth** for the API contract — both apps generate their own bindings from it (nothing here is hand-copied between apps). One package per bounded context:
+Read the relevant app's `CLAUDE.md` before working inside `apps/` — this file only covers what's shared.
 
-- `proto/planet/v1/planet.proto` — the tile game (`ClickService`)
-- `proto/chat/v1/chat.proto` — the live chat (`ChatService`)
-- `proto/auth/v1/auth.proto` — who a caller is (`AuthService`): the mint that gates `Click`, the identity token resumed from the cookie, the caller's account, sign-in with Google, Discord or an emailed code, sign-out and deletion
-- `proto/session/v1/session.proto` — the deprecated mint (`SessionService`), served by the same auth module until no client calls it
-- `proto/player/v1/player.proto` — a player's name, color, stats, titles and the countries it plays for and against, and who is playing (`PlayerService`); the colors themselves are `NameColor` in `color.proto`, and a title is `Title` in `title.proto`, which `chat.proto` and `seasons.proto` import too
-- `proto/seasons/v1/seasons.proto` — when the current season ends and its finale starts, who leads it, and the countries' daily rounds (`SeasonService`)
+## Shared docs
 
-Beside them, `internal.proto` is what one backend module asks another (`auth.v1`, `player.v1`, `planet.v1`), and `events.proto` is what one tells the others in process (`planet.v1.TileTaken`, `auth.v1.AccountDeleted`). Neither is on the public router; the frontend generates both without using them.
-
-Connect derives each service's route from its proto package, so a new context gets its own path with no prefix to allocate. Both `buf.gen.yaml` inputs point at the whole `proto` directory, so a new package is picked up by either generator with no config change.
-
-After editing a `.proto`:
-
-```bash
-cd apps/backend && make proto   # regenerates apps/backend/generated/proto
-cd apps/frontend && npm run proto   # regenerates apps/frontend/src/gen/grpc
-```
-
-Both apps' `buf.gen.yaml` reference `../../proto` (or `../../../proto` for the backend, whose config lives one level deeper at `apps/backend/proto/`) — do not create per-app copies of the `.proto` files again.
-
-## Shared quiz bank
-
-`quiz/` is the **third and last thing the root holds**, and the one that is shared with only *one*
-app. `bank.json` is every question the quizzes can ask and the answer to each; `make quiz`
-copies it into `apps/backend/generated/quiz/`, where it is embedded.
-
-**The frontend deliberately has no copy**, because the answers are in it: a bank served to the page
-is a bank anyone can fetch with the network tab open. The question and its three choices reach the
-client one at a time from `OpenQuiz`, and which of the three is right never leaves the server.
-
-```bash
-cd apps/frontend && npm run quiz:generate   # rewrite /quiz/bank.json
-cd apps/backend && make quiz                # → apps/backend/generated/quiz (embedded)
-```
-
-About 820 of the questions are **derived** from the same pinned Natural Earth snapshot `map/` is cut
-from and from the tile borders themselves, so they are regenerated rather than corrected; the rest
-are hand-written in `apps/frontend/scripts/quiz/extra.json` for what no dataset here can answer. See
-[`quiz/README.md`](quiz/README.md), which also has the rule that keeps the hand-written half from
-rotting.
-
-## Shared map geometry
-
-`map/` is the **second thing both apps share**, and the only other one: the tile coordinates blob,
-which says where every tile is and therefore what a tile id means, and the borders blob, which says
-which country's ground each tile sits on. **They are written by one command from one oracle**, so
-"is this sea or land" and "which country is this" cannot disagree and a tile in no country cannot be
-built. See [`map/README.md`](map/README.md).
-
-It follows the `proto/` precedent rather than inventing a second pattern. The root holds the source;
-each app carries a **committed, byte-identical copy** generated by a target, because each app's
-Docker build context is its own directory and neither can read the repo root at build time:
-
-```bash
-cd apps/frontend && npm run map:generate   # rewrite both blobs in /map from Natural Earth
-cd apps/backend && make map    # → apps/backend/generated/map (embedded)
-cd apps/frontend && npm run map   # → apps/frontend/static (fetched at runtime)
-```
-
-Each file is content-addressed, so all three copies carry the same name or one of them is stale.
-The backend rebuilds the tile adjacency from its copy at every boot and **refuses to start** if it
-does not match the lattice or `gameMap.maxIndex` — drift here silently moves every player's
-territory, so it is worth a crash.
-
-**Regenerating renumbers every tile**, since an id is an index into the coordinates blob. Positions
-do not move, so `npm run map:generate -- --remap <path.up.sql>` writes the postgres migration that
-follows every owned tile across; `map/README.md` has the checklist.
-
-## Git hooks
-
-`./.githooks/install` points git at [`.githooks/`](.githooks), once per clone.
-pre-commit formats (gofumpt, via `make tidy`) and lints whichever app has staged
-changes, commit-msg enforces conventional commits, and pre-push runs the
-backend's tests, dead-code check, linter and format check concurrently, and checks
-that the backend's copy of the quiz bank is the one in `quiz/`. All three
-take `--no-verify`.
-
-It is a script rather than a root `Makefile` target on purpose — see
-[Independence of the two apps](#independence-of-the-two-apps).
-
-## Local full stack
-
-`deploy/docker-compose.yaml` runs backend + frontend together using locally built Docker images. Build each app's image first (`apps/frontend`'s `npm run dBuild`, `apps/backend`'s `make dBuild`), then `cd deploy && docker compose up`.
-
-The stack includes a **postgres**: the backend keeps the whole tile map in process and writes what changed to postgres every second. The ledger and the bonus charges each account holds go there too, the antibot keeps its evidence there in its own schema and reads and writes its bans there directly, the chat reads and writes its messages, reactions and when each account last saw it there directly, and broadcasts a write only once it is kept, the player module reads and writes profiles and stats there on every call, and the seasons module keeps each season's standings and its rounds there. See [`apps/backend/CLAUDE.md`](apps/backend/CLAUDE.md) for the durability tradeoff and the full config schema.
-
-## Independence of the two apps
-
-Each app under `apps/` keeps its own dependency manifest (`package.json` / `go.mod`) and is built from its own directory as the Docker build context — nothing at the repo root is required to build or run either app in isolation. That is why `proto/`, `map/` and `quiz/` all generate a committed copy into the app that needs them instead of being read from the root at build time. Don't introduce root-level build tooling (Nx/Turborepo/etc.) unless the apps actually start sharing more than the proto contract, the map geometry and the quiz bank.
+- [Storefront and monetization](docs/storefront.md) — product decisions, delivery ownership and release gates.
+- [Protobuf contract](docs/proto.md) — `proto/` is the one source of the API: one package per context, the contract
+  rules, how to regenerate each app's bindings.
+- [Boards](docs/boards.md) — why boards exist, the warped lattice to the bit, the size rule, the switch and its runbook.
+- [Map geometry](map/README.md) — one Natural Earth source, seats, lakes, bridges; the regeneration checklist and why
+  it renumbers every tile.
+- [Provinces](docs/provinces.md) — fortify on admin-1 provinces joined under N tiles per board; names and overrides.
+- [Quiz bank](docs/quiz-bank.md) — `quiz/bank.json`, in the backend only (the answers are in it); regeneration; priors.
+- [Country Clicker](docs/countryclicker.md) — a second game that reuses ClickPlanet's code, never rewritten; its sources.
+- [Shared packages](docs/packages.md) — only frontend code is shared; packages know no store, backend or language.
+- [Independence of the apps](docs/app-independence.md) — each app builds alone from its own directory; no root tooling.
+- [A server restart reloads the page](docs/reload-on-restart.md) — the boot id; a wire change is a hard switch; deploy order.
+- [Git hooks](docs/git-hooks.md) — `./.githooks/install` once per clone; hooks check and never write.
+- [Local full stack](docs/local-stack.md) — `deploy/docker-compose.yaml`: build, compose up, Country Clicker's database.
+- [Silent local pages](docs/local-sound.md) — no sound from a local host; every Chrome an agent starts passes
+  `--mute-audio`.
+- [Production](deploy/vps/README.md) — why one droplet, traps, secrets, a new box, outside services, rollback.
+- [The backend's context map](apps/backend/docs/context-map.md) — each PR's comment draws the arrows it changes.
+- [The video lab](docs/video-lab.md) — the owner's rules for video experiments, how one runs and is judged, what was dropped.
+- [A sold flag's anthem](docs/flag-anthems.md) — never on the player's word; the game's library; Commons not built yet.
+- [Marketing emails](docs/emails.md) — opt-out, `news@`, no sign-in links, promo alone sends, caps in code.
+- [Web push](docs/web-push.md) — caps shared with Discord, a facts-only payload, allowed push hosts, the ask's rules.
+- [Chat moderation](docs/moderation.md) — the policy the chat judge sends Claude. It is
+  embedded in the backend's prompt (`make moderation`): a change here changes the judge.

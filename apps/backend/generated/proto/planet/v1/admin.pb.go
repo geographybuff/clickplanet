@@ -23,6 +23,440 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RevertState int32
+
+const (
+	RevertState_REVERT_STATE_UNSPECIFIED RevertState = 0
+	// It waits its turn, or the world's map while an arena plays. A server stopped while it ran puts it back here.
+	RevertState_REVERT_STATE_WAITING RevertState = 1
+	// It reads the season's ledger, then gives the tiles back.
+	RevertState_REVERT_STATE_RUNNING RevertState = 2
+	RevertState_REVERT_STATE_DONE    RevertState = 3
+	// An error stopped it, which the server's log names. It forgot nothing: ask it again.
+	RevertState_REVERT_STATE_FAILED RevertState = 4
+	// The server died while it ran, so it does not run again on its own: it may be what killed the server. It forgot
+	// nothing: ask it again.
+	RevertState_REVERT_STATE_STOPPED RevertState = 5
+)
+
+// Enum value maps for RevertState.
+var (
+	RevertState_name = map[int32]string{
+		0: "REVERT_STATE_UNSPECIFIED",
+		1: "REVERT_STATE_WAITING",
+		2: "REVERT_STATE_RUNNING",
+		3: "REVERT_STATE_DONE",
+		4: "REVERT_STATE_FAILED",
+		5: "REVERT_STATE_STOPPED",
+	}
+	RevertState_value = map[string]int32{
+		"REVERT_STATE_UNSPECIFIED": 0,
+		"REVERT_STATE_WAITING":     1,
+		"REVERT_STATE_RUNNING":     2,
+		"REVERT_STATE_DONE":        3,
+		"REVERT_STATE_FAILED":      4,
+		"REVERT_STATE_STOPPED":     5,
+	}
+)
+
+func (x RevertState) Enum() *RevertState {
+	p := new(RevertState)
+	*p = x
+	return p
+}
+
+func (x RevertState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RevertState) Descriptor() protoreflect.EnumDescriptor {
+	return file_planet_v1_admin_proto_enumTypes[0].Descriptor()
+}
+
+func (RevertState) Type() protoreflect.EnumType {
+	return &file_planet_v1_admin_proto_enumTypes[0]
+}
+
+func (x RevertState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RevertState.Descriptor instead.
+func (RevertState) EnumDescriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{0}
+}
+
+type ArchiveLedgerRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The reset as the gamemaster named it: "season-2" moves every row from before season 2's map.
+	ResetId string `protobuf:"bytes,1,opt,name=reset_id,json=resetId,proto3" json:"reset_id,omitempty"`
+	// Counts what would move, and changes nothing.
+	DryRun        bool `protobuf:"varint,2,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ArchiveLedgerRequest) Reset() {
+	*x = ArchiveLedgerRequest{}
+	mi := &file_planet_v1_admin_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ArchiveLedgerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ArchiveLedgerRequest) ProtoMessage() {}
+
+func (x *ArchiveLedgerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ArchiveLedgerRequest.ProtoReflect.Descriptor instead.
+func (*ArchiveLedgerRequest) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ArchiveLedgerRequest) GetResetId() string {
+	if x != nil {
+		return x.ResetId
+	}
+	return ""
+}
+
+func (x *ArchiveLedgerRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+type ArchiveLedgerResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The first position the reset's map kept: every row before it moves.
+	Before uint64 `protobuf:"varint,1,opt,name=before,proto3" json:"before,omitempty"`
+	// The rows before it still in postgres.
+	Left uint64 `protobuf:"varint,2,opt,name=left,proto3" json:"left,omitempty"`
+	// The rows before it in R2's files already.
+	Archived      uint64 `protobuf:"varint,3,opt,name=archived,proto3" json:"archived,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ArchiveLedgerResponse) Reset() {
+	*x = ArchiveLedgerResponse{}
+	mi := &file_planet_v1_admin_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ArchiveLedgerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ArchiveLedgerResponse) ProtoMessage() {}
+
+func (x *ArchiveLedgerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ArchiveLedgerResponse.ProtoReflect.Descriptor instead.
+func (*ArchiveLedgerResponse) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ArchiveLedgerResponse) GetBefore() uint64 {
+	if x != nil {
+		return x.Before
+	}
+	return 0
+}
+
+func (x *ArchiveLedgerResponse) GetLeft() uint64 {
+	if x != nil {
+		return x.Left
+	}
+	return 0
+}
+
+func (x *ArchiveLedgerResponse) GetArchived() uint64 {
+	if x != nil {
+		return x.Archived
+	}
+	return 0
+}
+
+type SwitchBoardRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The map to move: "world", the one map that switches.
+	Map string `protobuf:"bytes,1,opt,name=map,proto3" json:"map,omitempty"`
+	// The board to play, as /map/boards names it: "earth-2".
+	Board string `protobuf:"bytes,2,opt,name=board,proto3" json:"board,omitempty"`
+	// Counts what the switch would carry, and changes nothing.
+	DryRun        bool `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SwitchBoardRequest) Reset() {
+	*x = SwitchBoardRequest{}
+	mi := &file_planet_v1_admin_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SwitchBoardRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SwitchBoardRequest) ProtoMessage() {}
+
+func (x *SwitchBoardRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SwitchBoardRequest.ProtoReflect.Descriptor instead.
+func (*SwitchBoardRequest) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SwitchBoardRequest) GetMap() string {
+	if x != nil {
+		return x.Map
+	}
+	return ""
+}
+
+func (x *SwitchBoardRequest) GetBoard() string {
+	if x != nil {
+		return x.Board
+	}
+	return ""
+}
+
+func (x *SwitchBoardRequest) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
+type SwitchBoardResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The board the map played, and the one it plays now (or would, on a dry run).
+	From string `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
+	To   string `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
+	// The new board's tiles: carried are those with an old tile to come from, blank those with none (a new coast or
+	// island). carried + blank = tiles.
+	Tiles   uint32 `protobuf:"varint,3,opt,name=tiles,proto3" json:"tiles,omitempty"`
+	Carried uint32 `protobuf:"varint,4,opt,name=carried,proto3" json:"carried,omitempty"`
+	Blank   uint32 `protobuf:"varint,5,opt,name=blank,proto3" json:"blank,omitempty"`
+	// Tiles held by a flag, on the old board before and on the new one after.
+	HeldBefore uint32 `protobuf:"varint,6,opt,name=held_before,json=heldBefore,proto3" json:"held_before,omitempty"`
+	HeldAfter  uint32 `protobuf:"varint,7,opt,name=held_after,json=heldAfter,proto3" json:"held_after,omitempty"`
+	// Old tiles no new tile comes from (a coast the new board draws as sea), and how many of them a flag held.
+	Dropped     uint32 `protobuf:"varint,8,opt,name=dropped,proto3" json:"dropped,omitempty"`
+	DroppedHeld uint32 `protobuf:"varint,9,opt,name=dropped_held,json=droppedHeld,proto3" json:"dropped_held,omitempty"`
+	// Every shield on the map before and after: the same, but for the shields of the old tiles dropped.
+	ShieldsBefore uint32 `protobuf:"varint,10,opt,name=shields_before,json=shieldsBefore,proto3" json:"shields_before,omitempty"`
+	ShieldsAfter  uint32 `protobuf:"varint,11,opt,name=shields_after,json=shieldsAfter,proto3" json:"shields_after,omitempty"`
+	// The mines moved to a new tile, and the ones on an old tile dropped.
+	MinesMoved uint32 `protobuf:"varint,12,opt,name=mines_moved,json=minesMoved,proto3" json:"mines_moved,omitempty"`
+	MinesLost  uint32 `protobuf:"varint,13,opt,name=mines_lost,json=minesLost,proto3" json:"mines_lost,omitempty"`
+	// The traps moved to a new tile, and the ones on an old tile dropped.
+	TrapsMoved uint32 `protobuf:"varint,17,opt,name=traps_moved,json=trapsMoved,proto3" json:"traps_moved,omitempty"`
+	TrapsLost  uint32 `protobuf:"varint,18,opt,name=traps_lost,json=trapsLost,proto3" json:"traps_lost,omitempty"`
+	// Live viruses, which end.
+	VirusesEnded uint32 `protobuf:"varint,14,opt,name=viruses_ended,json=virusesEnded,proto3" json:"viruses_ended,omitempty"`
+	// Provinces locked on the old board, whose locks are dropped; the new board settles its own.
+	LocksDropped uint32 `protobuf:"varint,15,opt,name=locks_dropped,json=locksDropped,proto3" json:"locks_dropped,omitempty"`
+	// When the map switched; unset on a dry run.
+	SwitchedAt    *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=switched_at,json=switchedAt,proto3" json:"switched_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SwitchBoardResponse) Reset() {
+	*x = SwitchBoardResponse{}
+	mi := &file_planet_v1_admin_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SwitchBoardResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SwitchBoardResponse) ProtoMessage() {}
+
+func (x *SwitchBoardResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SwitchBoardResponse.ProtoReflect.Descriptor instead.
+func (*SwitchBoardResponse) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SwitchBoardResponse) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *SwitchBoardResponse) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *SwitchBoardResponse) GetTiles() uint32 {
+	if x != nil {
+		return x.Tiles
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetCarried() uint32 {
+	if x != nil {
+		return x.Carried
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetBlank() uint32 {
+	if x != nil {
+		return x.Blank
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetHeldBefore() uint32 {
+	if x != nil {
+		return x.HeldBefore
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetHeldAfter() uint32 {
+	if x != nil {
+		return x.HeldAfter
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetDropped() uint32 {
+	if x != nil {
+		return x.Dropped
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetDroppedHeld() uint32 {
+	if x != nil {
+		return x.DroppedHeld
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetShieldsBefore() uint32 {
+	if x != nil {
+		return x.ShieldsBefore
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetShieldsAfter() uint32 {
+	if x != nil {
+		return x.ShieldsAfter
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetMinesMoved() uint32 {
+	if x != nil {
+		return x.MinesMoved
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetMinesLost() uint32 {
+	if x != nil {
+		return x.MinesLost
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetTrapsMoved() uint32 {
+	if x != nil {
+		return x.TrapsMoved
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetTrapsLost() uint32 {
+	if x != nil {
+		return x.TrapsLost
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetVirusesEnded() uint32 {
+	if x != nil {
+		return x.VirusesEnded
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetLocksDropped() uint32 {
+	if x != nil {
+		return x.LocksDropped
+	}
+	return 0
+}
+
+func (x *SwitchBoardResponse) GetSwitchedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SwitchedAt
+	}
+	return nil
+}
+
 type GetReplayRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Since *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=since,proto3" json:"since,omitempty"`
@@ -34,7 +468,7 @@ type GetReplayRequest struct {
 
 func (x *GetReplayRequest) Reset() {
 	*x = GetReplayRequest{}
-	mi := &file_planet_v1_admin_proto_msgTypes[0]
+	mi := &file_planet_v1_admin_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -46,7 +480,7 @@ func (x *GetReplayRequest) String() string {
 func (*GetReplayRequest) ProtoMessage() {}
 
 func (x *GetReplayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[0]
+	mi := &file_planet_v1_admin_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -59,7 +493,7 @@ func (x *GetReplayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReplayRequest.ProtoReflect.Descriptor instead.
 func (*GetReplayRequest) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{0}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetReplayRequest) GetSince() *timestamppb.Timestamp {
@@ -78,18 +512,25 @@ func (x *GetReplayRequest) GetUntil() *timestamppb.Timestamp {
 
 type GetReplayResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The map as it was at `since`.
-	Opening       *GetMapResponse        `protobuf:"bytes,1,opt,name=opening,proto3" json:"opening,omitempty"`
-	Events        []*ReplayedEvent       `protobuf:"bytes,2,rep,name=events,proto3" json:"events,omitempty"`
-	Since         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
-	Until         *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=until,proto3" json:"until,omitempty"`
+	// The world's map as it was at `since`.
+	Opening *GetMapResponse `protobuf:"bytes,1,opt,name=opening,proto3" json:"opening,omitempty"`
+	// What changed on the world's map: no take made on an arena's map.
+	Events []*ReplayedEvent       `protobuf:"bytes,2,rep,name=events,proto3" json:"events,omitempty"`
+	Since  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
+	Until  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=until,proto3" json:"until,omitempty"`
+	// Each stretch of the window an arena's map played instead of the world's, whose takes are left out; the world's map
+	// came back as it was.
+	Asides []*ReplayAside `protobuf:"bytes,5,rep,name=asides,proto3" json:"asides,omitempty"`
+	// The eras of the world's map the window covers, oldest first: the one it played at since, then each that started
+	// in the window. An event's tile ids are the board of the era in force at its time.
+	Eras          []*BoardEra `protobuf:"bytes,6,rep,name=eras,proto3" json:"eras,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetReplayResponse) Reset() {
 	*x = GetReplayResponse{}
-	mi := &file_planet_v1_admin_proto_msgTypes[1]
+	mi := &file_planet_v1_admin_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -101,7 +542,7 @@ func (x *GetReplayResponse) String() string {
 func (*GetReplayResponse) ProtoMessage() {}
 
 func (x *GetReplayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[1]
+	mi := &file_planet_v1_admin_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -114,7 +555,7 @@ func (x *GetReplayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReplayResponse.ProtoReflect.Descriptor instead.
 func (*GetReplayResponse) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{1}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetReplayResponse) GetOpening() *GetMapResponse {
@@ -145,6 +586,73 @@ func (x *GetReplayResponse) GetUntil() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *GetReplayResponse) GetAsides() []*ReplayAside {
+	if x != nil {
+		return x.Asides
+	}
+	return nil
+}
+
+func (x *GetReplayResponse) GetEras() []*BoardEra {
+	if x != nil {
+		return x.Eras
+	}
+	return nil
+}
+
+type ReplayAside struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	OpenedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=opened_at,json=openedAt,proto3" json:"opened_at,omitempty"`
+	// Unset while the arena still plays.
+	ClosedAt      *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=closed_at,json=closedAt,proto3" json:"closed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReplayAside) Reset() {
+	*x = ReplayAside{}
+	mi := &file_planet_v1_admin_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReplayAside) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReplayAside) ProtoMessage() {}
+
+func (x *ReplayAside) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReplayAside.ProtoReflect.Descriptor instead.
+func (*ReplayAside) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ReplayAside) GetOpenedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OpenedAt
+	}
+	return nil
+}
+
+func (x *ReplayAside) GetClosedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ClosedAt
+	}
+	return nil
+}
+
 type ReplayedEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	At    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
@@ -156,7 +664,7 @@ type ReplayedEvent struct {
 
 func (x *ReplayedEvent) Reset() {
 	*x = ReplayedEvent{}
-	mi := &file_planet_v1_admin_proto_msgTypes[2]
+	mi := &file_planet_v1_admin_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -168,7 +676,7 @@ func (x *ReplayedEvent) String() string {
 func (*ReplayedEvent) ProtoMessage() {}
 
 func (x *ReplayedEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[2]
+	mi := &file_planet_v1_admin_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -181,7 +689,7 @@ func (x *ReplayedEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayedEvent.ProtoReflect.Descriptor instead.
 func (*ReplayedEvent) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{2}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReplayedEvent) GetAt() *timestamppb.Timestamp {
@@ -199,20 +707,30 @@ func (x *ReplayedEvent) GetEvent() *PlanetEvent {
 }
 
 type GrantChargesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Refill        bool                   `protobuf:"varint,2,opt,name=refill,proto3" json:"refill,omitempty"`
-	Bomb          bool                   `protobuf:"varint,3,opt,name=bomb,proto3" json:"bomb,omitempty"`
-	Enclosures    uint32                 `protobuf:"varint,4,opt,name=enclosures,proto3" json:"enclosures,omitempty"`
-	SpreadClicks  uint32                 `protobuf:"varint,5,opt,name=spread_clicks,json=spreadClicks,proto3" json:"spread_clicks,omitempty"`
-	Shields       uint32                 `protobuf:"varint,6,opt,name=shields,proto3" json:"shields,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Refills, up to what a hand holds.
+	Refills uint32 `protobuf:"varint,10,opt,name=refills,proto3" json:"refills,omitempty"`
+	// Bombs, up to what a hand holds.
+	Bombs        uint32 `protobuf:"varint,11,opt,name=bombs,proto3" json:"bombs,omitempty"`
+	Enclosures   uint32 `protobuf:"varint,4,opt,name=enclosures,proto3" json:"enclosures,omitempty"`
+	SpreadClicks uint32 `protobuf:"varint,5,opt,name=spread_clicks,json=spreadClicks,proto3" json:"spread_clicks,omitempty"`
+	Shields      uint32 `protobuf:"varint,6,opt,name=shields,proto3" json:"shields,omitempty"`
+	// Viruses, up to what a hand holds.
+	Viruses uint32 `protobuf:"varint,12,opt,name=viruses,proto3" json:"viruses,omitempty"`
+	// Mines, up to what a hand holds.
+	Mines uint32 `protobuf:"varint,8,opt,name=mines,proto3" json:"mines,omitempty"`
+	// Rallies, up to what a hand holds.
+	Rallies uint32 `protobuf:"varint,9,opt,name=rallies,proto3" json:"rallies,omitempty"`
+	// Traps, up to what a hand holds.
+	Traps         uint32 `protobuf:"varint,13,opt,name=traps,proto3" json:"traps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GrantChargesRequest) Reset() {
 	*x = GrantChargesRequest{}
-	mi := &file_planet_v1_admin_proto_msgTypes[3]
+	mi := &file_planet_v1_admin_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -224,7 +742,7 @@ func (x *GrantChargesRequest) String() string {
 func (*GrantChargesRequest) ProtoMessage() {}
 
 func (x *GrantChargesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[3]
+	mi := &file_planet_v1_admin_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -237,7 +755,7 @@ func (x *GrantChargesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantChargesRequest.ProtoReflect.Descriptor instead.
 func (*GrantChargesRequest) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{3}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GrantChargesRequest) GetAccountId() string {
@@ -247,18 +765,18 @@ func (x *GrantChargesRequest) GetAccountId() string {
 	return ""
 }
 
-func (x *GrantChargesRequest) GetRefill() bool {
+func (x *GrantChargesRequest) GetRefills() uint32 {
 	if x != nil {
-		return x.Refill
+		return x.Refills
 	}
-	return false
+	return 0
 }
 
-func (x *GrantChargesRequest) GetBomb() bool {
+func (x *GrantChargesRequest) GetBombs() uint32 {
 	if x != nil {
-		return x.Bomb
+		return x.Bombs
 	}
-	return false
+	return 0
 }
 
 func (x *GrantChargesRequest) GetEnclosures() uint32 {
@@ -282,6 +800,34 @@ func (x *GrantChargesRequest) GetShields() uint32 {
 	return 0
 }
 
+func (x *GrantChargesRequest) GetViruses() uint32 {
+	if x != nil {
+		return x.Viruses
+	}
+	return 0
+}
+
+func (x *GrantChargesRequest) GetMines() uint32 {
+	if x != nil {
+		return x.Mines
+	}
+	return 0
+}
+
+func (x *GrantChargesRequest) GetRallies() uint32 {
+	if x != nil {
+		return x.Rallies
+	}
+	return 0
+}
+
+func (x *GrantChargesRequest) GetTraps() uint32 {
+	if x != nil {
+		return x.Traps
+	}
+	return 0
+}
+
 type GrantChargesResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
@@ -293,7 +839,7 @@ type GrantChargesResponse struct {
 
 func (x *GrantChargesResponse) Reset() {
 	*x = GrantChargesResponse{}
-	mi := &file_planet_v1_admin_proto_msgTypes[4]
+	mi := &file_planet_v1_admin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -305,7 +851,7 @@ func (x *GrantChargesResponse) String() string {
 func (*GrantChargesResponse) ProtoMessage() {}
 
 func (x *GrantChargesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[4]
+	mi := &file_planet_v1_admin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -318,7 +864,7 @@ func (x *GrantChargesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantChargesResponse.ProtoReflect.Descriptor instead.
 func (*GrantChargesResponse) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{4}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GrantChargesResponse) GetAccountId() string {
@@ -342,32 +888,28 @@ func (x *GrantChargesResponse) GetAfter() *ChargesHeld {
 	return nil
 }
 
-type PaintRandomTilesRequest struct {
+type ReleaseAllegianceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	FlagCountryId string                 `protobuf:"bytes,1,opt,name=flag_country_id,json=flagCountryId,proto3" json:"flag_country_id,omitempty"`
-	AreaCountryId string                 `protobuf:"bytes,2,opt,name=area_country_id,json=areaCountryId,proto3" json:"area_country_id,omitempty"`
-	Count         uint32                 `protobuf:"varint,3,opt,name=count,proto3" json:"count,omitempty"`
-	Proximity     float64                `protobuf:"fixed64,4,opt,name=proximity,proto3" json:"proximity,omitempty"`
-	DryRun        bool                   `protobuf:"varint,5,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *PaintRandomTilesRequest) Reset() {
-	*x = PaintRandomTilesRequest{}
-	mi := &file_planet_v1_admin_proto_msgTypes[5]
+func (x *ReleaseAllegianceRequest) Reset() {
+	*x = ReleaseAllegianceRequest{}
+	mi := &file_planet_v1_admin_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *PaintRandomTilesRequest) String() string {
+func (x *ReleaseAllegianceRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*PaintRandomTilesRequest) ProtoMessage() {}
+func (*ReleaseAllegianceRequest) ProtoMessage() {}
 
-func (x *PaintRandomTilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[5]
+func (x *ReleaseAllegianceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -378,363 +920,41 @@ func (x *PaintRandomTilesRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use PaintRandomTilesRequest.ProtoReflect.Descriptor instead.
-func (*PaintRandomTilesRequest) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{5}
+// Deprecated: Use ReleaseAllegianceRequest.ProtoReflect.Descriptor instead.
+func (*ReleaseAllegianceRequest) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{10}
 }
 
-func (x *PaintRandomTilesRequest) GetFlagCountryId() string {
-	if x != nil {
-		return x.FlagCountryId
-	}
-	return ""
-}
-
-func (x *PaintRandomTilesRequest) GetAreaCountryId() string {
-	if x != nil {
-		return x.AreaCountryId
-	}
-	return ""
-}
-
-func (x *PaintRandomTilesRequest) GetCount() uint32 {
-	if x != nil {
-		return x.Count
-	}
-	return 0
-}
-
-func (x *PaintRandomTilesRequest) GetProximity() float64 {
-	if x != nil {
-		return x.Proximity
-	}
-	return 0
-}
-
-func (x *PaintRandomTilesRequest) GetDryRun() bool {
-	if x != nil {
-		return x.DryRun
-	}
-	return false
-}
-
-type PaintRandomTilesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Eligible      uint32                 `protobuf:"varint,1,opt,name=eligible,proto3" json:"eligible,omitempty"`
-	Picked        uint32                 `protobuf:"varint,2,opt,name=picked,proto3" json:"picked,omitempty"`
-	Painted       uint32                 `protobuf:"varint,3,opt,name=painted,proto3" json:"painted,omitempty"`
-	OutsideArea   uint32                 `protobuf:"varint,4,opt,name=outside_area,json=outsideArea,proto3" json:"outside_area,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PaintRandomTilesResponse) Reset() {
-	*x = PaintRandomTilesResponse{}
-	mi := &file_planet_v1_admin_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PaintRandomTilesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PaintRandomTilesResponse) ProtoMessage() {}
-
-func (x *PaintRandomTilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PaintRandomTilesResponse.ProtoReflect.Descriptor instead.
-func (*PaintRandomTilesResponse) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *PaintRandomTilesResponse) GetEligible() uint32 {
-	if x != nil {
-		return x.Eligible
-	}
-	return 0
-}
-
-func (x *PaintRandomTilesResponse) GetPicked() uint32 {
-	if x != nil {
-		return x.Picked
-	}
-	return 0
-}
-
-func (x *PaintRandomTilesResponse) GetPainted() uint32 {
-	if x != nil {
-		return x.Painted
-	}
-	return 0
-}
-
-func (x *PaintRandomTilesResponse) GetOutsideArea() uint32 {
-	if x != nil {
-		return x.OutsideArea
-	}
-	return 0
-}
-
-type InspectPlayerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
-	AccountId     string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *InspectPlayerRequest) Reset() {
-	*x = InspectPlayerRequest{}
-	mi := &file_planet_v1_admin_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *InspectPlayerRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*InspectPlayerRequest) ProtoMessage() {}
-
-func (x *InspectPlayerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use InspectPlayerRequest.ProtoReflect.Descriptor instead.
-func (*InspectPlayerRequest) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *InspectPlayerRequest) GetScope() string {
-	if x != nil {
-		return x.Scope
-	}
-	return ""
-}
-
-func (x *InspectPlayerRequest) GetAccountId() string {
+func (x *ReleaseAllegianceRequest) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
 	}
 	return ""
 }
 
-type InspectPlayerResponse struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Scope            string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
-	AccountId        string                 `protobuf:"bytes,17,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Tracked          *bool                  `protobuf:"varint,2,opt,name=tracked,proto3,oneof" json:"tracked,omitempty"`
-	Banned           *bool                  `protobuf:"varint,3,opt,name=banned,proto3,oneof" json:"banned,omitempty"`
-	BannedUntil      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=banned_until,json=bannedUntil,proto3" json:"banned_until,omitempty"`
-	Offence          uint32                 `protobuf:"varint,5,opt,name=offence,proto3" json:"offence,omitempty"`
-	Flags            uint32                 `protobuf:"varint,6,opt,name=flags,proto3" json:"flags,omitempty"`
-	Readings         []*WatchdogReading     `protobuf:"bytes,7,rep,name=readings,proto3" json:"readings,omitempty"`
-	Suspects         uint32                 `protobuf:"varint,8,opt,name=suspects,proto3" json:"suspects,omitempty"`
-	MinSuspects      uint32                 `protobuf:"varint,9,opt,name=min_suspects,json=minSuspects,proto3" json:"min_suspects,omitempty"`
-	Guilty           *bool                  `protobuf:"varint,10,opt,name=guilty,proto3,oneof" json:"guilty,omitempty"`
-	Clicks           uint32                 `protobuf:"varint,11,opt,name=clicks,proto3" json:"clicks,omitempty"`
-	ActiveFor        *durationpb.Duration   `protobuf:"bytes,12,opt,name=active_for,json=activeFor,proto3" json:"active_for,omitempty"`
-	LongestGap       *durationpb.Duration   `protobuf:"bytes,13,opt,name=longest_gap,json=longestGap,proto3" json:"longest_gap,omitempty"`
-	LastClickAt      *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=last_click_at,json=lastClickAt,proto3" json:"last_click_at,omitempty"`
-	TopCountry       string                 `protobuf:"bytes,15,opt,name=top_country,json=topCountry,proto3" json:"top_country,omitempty"`
-	TopCountryClicks uint32                 `protobuf:"varint,16,opt,name=top_country_clicks,json=topCountryClicks,proto3" json:"top_country_clicks,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
-}
-
-func (x *InspectPlayerResponse) Reset() {
-	*x = InspectPlayerResponse{}
-	mi := &file_planet_v1_admin_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *InspectPlayerResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*InspectPlayerResponse) ProtoMessage() {}
-
-func (x *InspectPlayerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use InspectPlayerResponse.ProtoReflect.Descriptor instead.
-func (*InspectPlayerResponse) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *InspectPlayerResponse) GetScope() string {
-	if x != nil {
-		return x.Scope
-	}
-	return ""
-}
-
-func (x *InspectPlayerResponse) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-func (x *InspectPlayerResponse) GetTracked() bool {
-	if x != nil && x.Tracked != nil {
-		return *x.Tracked
-	}
-	return false
-}
-
-func (x *InspectPlayerResponse) GetBanned() bool {
-	if x != nil && x.Banned != nil {
-		return *x.Banned
-	}
-	return false
-}
-
-func (x *InspectPlayerResponse) GetBannedUntil() *timestamppb.Timestamp {
-	if x != nil {
-		return x.BannedUntil
-	}
-	return nil
-}
-
-func (x *InspectPlayerResponse) GetOffence() uint32 {
-	if x != nil {
-		return x.Offence
-	}
-	return 0
-}
-
-func (x *InspectPlayerResponse) GetFlags() uint32 {
-	if x != nil {
-		return x.Flags
-	}
-	return 0
-}
-
-func (x *InspectPlayerResponse) GetReadings() []*WatchdogReading {
-	if x != nil {
-		return x.Readings
-	}
-	return nil
-}
-
-func (x *InspectPlayerResponse) GetSuspects() uint32 {
-	if x != nil {
-		return x.Suspects
-	}
-	return 0
-}
-
-func (x *InspectPlayerResponse) GetMinSuspects() uint32 {
-	if x != nil {
-		return x.MinSuspects
-	}
-	return 0
-}
-
-func (x *InspectPlayerResponse) GetGuilty() bool {
-	if x != nil && x.Guilty != nil {
-		return *x.Guilty
-	}
-	return false
-}
-
-func (x *InspectPlayerResponse) GetClicks() uint32 {
-	if x != nil {
-		return x.Clicks
-	}
-	return 0
-}
-
-func (x *InspectPlayerResponse) GetActiveFor() *durationpb.Duration {
-	if x != nil {
-		return x.ActiveFor
-	}
-	return nil
-}
-
-func (x *InspectPlayerResponse) GetLongestGap() *durationpb.Duration {
-	if x != nil {
-		return x.LongestGap
-	}
-	return nil
-}
-
-func (x *InspectPlayerResponse) GetLastClickAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.LastClickAt
-	}
-	return nil
-}
-
-func (x *InspectPlayerResponse) GetTopCountry() string {
-	if x != nil {
-		return x.TopCountry
-	}
-	return ""
-}
-
-func (x *InspectPlayerResponse) GetTopCountryClicks() uint32 {
-	if x != nil {
-		return x.TopCountryClicks
-	}
-	return 0
-}
-
-type WatchdogReading struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Watchdog      string                 `protobuf:"bytes,1,opt,name=watchdog,proto3" json:"watchdog,omitempty"`
-	Level         string                 `protobuf:"bytes,2,opt,name=level,proto3" json:"level,omitempty"`
-	Evidence      string                 `protobuf:"bytes,3,opt,name=evidence,proto3" json:"evidence,omitempty"`
-	At            *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=at,proto3" json:"at,omitempty"`
+type ReleaseAllegianceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The rules in force lock every flag: the change waits for them to end.
+	Locked        bool `protobuf:"varint,1,opt,name=locked,proto3" json:"locked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *WatchdogReading) Reset() {
-	*x = WatchdogReading{}
-	mi := &file_planet_v1_admin_proto_msgTypes[9]
+func (x *ReleaseAllegianceResponse) Reset() {
+	*x = ReleaseAllegianceResponse{}
+	mi := &file_planet_v1_admin_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *WatchdogReading) String() string {
+func (x *ReleaseAllegianceResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*WatchdogReading) ProtoMessage() {}
+func (*ReleaseAllegianceResponse) ProtoMessage() {}
 
-func (x *WatchdogReading) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[9]
+func (x *ReleaseAllegianceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -745,51 +965,33 @@ func (x *WatchdogReading) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use WatchdogReading.ProtoReflect.Descriptor instead.
-func (*WatchdogReading) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{9}
+// Deprecated: Use ReleaseAllegianceResponse.ProtoReflect.Descriptor instead.
+func (*ReleaseAllegianceResponse) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{11}
 }
 
-func (x *WatchdogReading) GetWatchdog() string {
+func (x *ReleaseAllegianceResponse) GetLocked() bool {
 	if x != nil {
-		return x.Watchdog
+		return x.Locked
 	}
-	return ""
-}
-
-func (x *WatchdogReading) GetLevel() string {
-	if x != nil {
-		return x.Level
-	}
-	return ""
-}
-
-func (x *WatchdogReading) GetEvidence() string {
-	if x != nil {
-		return x.Evidence
-	}
-	return ""
-}
-
-func (x *WatchdogReading) GetAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.At
-	}
-	return nil
+	return false
 }
 
 type FindPlayersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FlagCountryId string                 `protobuf:"bytes,1,opt,name=flag_country_id,json=flagCountryId,proto3" json:"flag_country_id,omitempty"`
-	AreaCountryId string                 `protobuf:"bytes,2,opt,name=area_country_id,json=areaCountryId,proto3" json:"area_country_id,omitempty"`
-	Limit         uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A country id: ISO 3166-1 alpha-2 in lower case, "fr".
+	FlagCountryId string `protobuf:"bytes,1,opt,name=flag_country_id,json=flagCountryId,proto3" json:"flag_country_id,omitempty"`
+	// Empty is the whole map.
+	AreaCountryId string `protobuf:"bytes,2,opt,name=area_country_id,json=areaCountryId,proto3" json:"area_country_id,omitempty"`
+	// Unset is every player.
+	Limit         uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FindPlayersRequest) Reset() {
 	*x = FindPlayersRequest{}
-	mi := &file_planet_v1_admin_proto_msgTypes[10]
+	mi := &file_planet_v1_admin_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -801,7 +1003,7 @@ func (x *FindPlayersRequest) String() string {
 func (*FindPlayersRequest) ProtoMessage() {}
 
 func (x *FindPlayersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[10]
+	mi := &file_planet_v1_admin_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -814,7 +1016,7 @@ func (x *FindPlayersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindPlayersRequest.ProtoReflect.Descriptor instead.
 func (*FindPlayersRequest) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{10}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *FindPlayersRequest) GetFlagCountryId() string {
@@ -848,7 +1050,7 @@ type FindPlayersResponse struct {
 
 func (x *FindPlayersResponse) Reset() {
 	*x = FindPlayersResponse{}
-	mi := &file_planet_v1_admin_proto_msgTypes[11]
+	mi := &file_planet_v1_admin_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -860,7 +1062,7 @@ func (x *FindPlayersResponse) String() string {
 func (*FindPlayersResponse) ProtoMessage() {}
 
 func (x *FindPlayersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[11]
+	mi := &file_planet_v1_admin_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -873,7 +1075,7 @@ func (x *FindPlayersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindPlayersResponse.ProtoReflect.Descriptor instead.
 func (*FindPlayersResponse) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{11}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *FindPlayersResponse) GetPlayers() []*Player {
@@ -891,15 +1093,16 @@ func (x *FindPlayersResponse) GetTotal() uint32 {
 }
 
 type TopPlayersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Limit         uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset is every player.
+	Limit         uint32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TopPlayersRequest) Reset() {
 	*x = TopPlayersRequest{}
-	mi := &file_planet_v1_admin_proto_msgTypes[12]
+	mi := &file_planet_v1_admin_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -911,7 +1114,7 @@ func (x *TopPlayersRequest) String() string {
 func (*TopPlayersRequest) ProtoMessage() {}
 
 func (x *TopPlayersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[12]
+	mi := &file_planet_v1_admin_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -924,7 +1127,7 @@ func (x *TopPlayersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopPlayersRequest.ProtoReflect.Descriptor instead.
 func (*TopPlayersRequest) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{12}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *TopPlayersRequest) GetLimit() uint32 {
@@ -944,7 +1147,7 @@ type TopPlayersResponse struct {
 
 func (x *TopPlayersResponse) Reset() {
 	*x = TopPlayersResponse{}
-	mi := &file_planet_v1_admin_proto_msgTypes[13]
+	mi := &file_planet_v1_admin_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -956,7 +1159,7 @@ func (x *TopPlayersResponse) String() string {
 func (*TopPlayersResponse) ProtoMessage() {}
 
 func (x *TopPlayersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[13]
+	mi := &file_planet_v1_admin_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -969,7 +1172,7 @@ func (x *TopPlayersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopPlayersResponse.ProtoReflect.Descriptor instead.
 func (*TopPlayersResponse) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{13}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *TopPlayersResponse) GetPlayers() []*Player {
@@ -995,18 +1198,18 @@ type Player struct {
 	LastAt         *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_at,json=lastAt,proto3" json:"last_at,omitempty"`
 	Banned         *bool                  `protobuf:"varint,5,opt,name=banned,proto3,oneof" json:"banned,omitempty"`
 	BannedUntil    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=banned_until,json=bannedUntil,proto3" json:"banned_until,omitempty"`
-	Offence        uint32                 `protobuf:"varint,7,opt,name=offence,proto3" json:"offence,omitempty"`
 	ActiveFor      *durationpb.Duration   `protobuf:"bytes,8,opt,name=active_for,json=activeFor,proto3" json:"active_for,omitempty"`
 	TilesPerMinute float64                `protobuf:"fixed64,9,opt,name=tiles_per_minute,json=tilesPerMinute,proto3" json:"tiles_per_minute,omitempty"`
 	Takes          uint32                 `protobuf:"varint,10,opt,name=takes,proto3" json:"takes,omitempty"`
 	TakesPerMinute float64                `protobuf:"fixed64,11,opt,name=takes_per_minute,json=takesPerMinute,proto3" json:"takes_per_minute,omitempty"`
+	FlagCountryId  string                 `protobuf:"bytes,13,opt,name=flag_country_id,json=flagCountryId,proto3" json:"flag_country_id,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Player) Reset() {
 	*x = Player{}
-	mi := &file_planet_v1_admin_proto_msgTypes[14]
+	mi := &file_planet_v1_admin_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1018,7 +1221,7 @@ func (x *Player) String() string {
 func (*Player) ProtoMessage() {}
 
 func (x *Player) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[14]
+	mi := &file_planet_v1_admin_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1031,7 +1234,7 @@ func (x *Player) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Player.ProtoReflect.Descriptor instead.
 func (*Player) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{14}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Player) GetScope() string {
@@ -1083,13 +1286,6 @@ func (x *Player) GetBannedUntil() *timestamppb.Timestamp {
 	return nil
 }
 
-func (x *Player) GetOffence() uint32 {
-	if x != nil {
-		return x.Offence
-	}
-	return 0
-}
-
 func (x *Player) GetActiveFor() *durationpb.Duration {
 	if x != nil {
 		return x.ActiveFor
@@ -1118,275 +1314,28 @@ func (x *Player) GetTakesPerMinute() float64 {
 	return 0
 }
 
-type BanPlayerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
-	AccountId     string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Duration      *durationpb.Duration   `protobuf:"bytes,2,opt,name=duration,proto3" json:"duration,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BanPlayerRequest) Reset() {
-	*x = BanPlayerRequest{}
-	mi := &file_planet_v1_admin_proto_msgTypes[15]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BanPlayerRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BanPlayerRequest) ProtoMessage() {}
-
-func (x *BanPlayerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[15]
+func (x *Player) GetFlagCountryId() string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BanPlayerRequest.ProtoReflect.Descriptor instead.
-func (*BanPlayerRequest) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *BanPlayerRequest) GetScope() string {
-	if x != nil {
-		return x.Scope
+		return x.FlagCountryId
 	}
 	return ""
-}
-
-func (x *BanPlayerRequest) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-func (x *BanPlayerRequest) GetDuration() *durationpb.Duration {
-	if x != nil {
-		return x.Duration
-	}
-	return nil
-}
-
-type BanPlayerResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
-	AccountId     string                 `protobuf:"bytes,5,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Offence       uint32                 `protobuf:"varint,2,opt,name=offence,proto3" json:"offence,omitempty"`
-	BannedUntil   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=banned_until,json=bannedUntil,proto3" json:"banned_until,omitempty"`
-	Enforced      bool                   `protobuf:"varint,4,opt,name=enforced,proto3" json:"enforced,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BanPlayerResponse) Reset() {
-	*x = BanPlayerResponse{}
-	mi := &file_planet_v1_admin_proto_msgTypes[16]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BanPlayerResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BanPlayerResponse) ProtoMessage() {}
-
-func (x *BanPlayerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[16]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BanPlayerResponse.ProtoReflect.Descriptor instead.
-func (*BanPlayerResponse) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{16}
-}
-
-func (x *BanPlayerResponse) GetScope() string {
-	if x != nil {
-		return x.Scope
-	}
-	return ""
-}
-
-func (x *BanPlayerResponse) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-func (x *BanPlayerResponse) GetOffence() uint32 {
-	if x != nil {
-		return x.Offence
-	}
-	return 0
-}
-
-func (x *BanPlayerResponse) GetBannedUntil() *timestamppb.Timestamp {
-	if x != nil {
-		return x.BannedUntil
-	}
-	return nil
-}
-
-func (x *BanPlayerResponse) GetEnforced() bool {
-	if x != nil {
-		return x.Enforced
-	}
-	return false
-}
-
-type UnbanPlayerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
-	AccountId     string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UnbanPlayerRequest) Reset() {
-	*x = UnbanPlayerRequest{}
-	mi := &file_planet_v1_admin_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UnbanPlayerRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UnbanPlayerRequest) ProtoMessage() {}
-
-func (x *UnbanPlayerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UnbanPlayerRequest.ProtoReflect.Descriptor instead.
-func (*UnbanPlayerRequest) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *UnbanPlayerRequest) GetScope() string {
-	if x != nil {
-		return x.Scope
-	}
-	return ""
-}
-
-func (x *UnbanPlayerRequest) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-// The ban that was lifted. Its offence no longer counts.
-type UnbanPlayerResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
-	AccountId     string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Offence       uint32                 `protobuf:"varint,3,opt,name=offence,proto3" json:"offence,omitempty"`
-	BannedUntil   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=banned_until,json=bannedUntil,proto3" json:"banned_until,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UnbanPlayerResponse) Reset() {
-	*x = UnbanPlayerResponse{}
-	mi := &file_planet_v1_admin_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UnbanPlayerResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UnbanPlayerResponse) ProtoMessage() {}
-
-func (x *UnbanPlayerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UnbanPlayerResponse.ProtoReflect.Descriptor instead.
-func (*UnbanPlayerResponse) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *UnbanPlayerResponse) GetScope() string {
-	if x != nil {
-		return x.Scope
-	}
-	return ""
-}
-
-func (x *UnbanPlayerResponse) GetAccountId() string {
-	if x != nil {
-		return x.AccountId
-	}
-	return ""
-}
-
-func (x *UnbanPlayerResponse) GetOffence() uint32 {
-	if x != nil {
-		return x.Offence
-	}
-	return 0
-}
-
-func (x *UnbanPlayerResponse) GetBannedUntil() *timestamppb.Timestamp {
-	if x != nil {
-		return x.BannedUntil
-	}
-	return nil
 }
 
 type RevertPlayerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
-	AccountId     string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	DryRun        bool                   `protobuf:"varint,2,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An address, read as its scope. Never with account_id.
+	Scope string `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Never with scope.
+	AccountId string `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Counts what would go back, and changes nothing.
+	DryRun        bool `protobuf:"varint,2,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RevertPlayerRequest) Reset() {
 	*x = RevertPlayerRequest{}
-	mi := &file_planet_v1_admin_proto_msgTypes[19]
+	mi := &file_planet_v1_admin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1398,7 +1347,7 @@ func (x *RevertPlayerRequest) String() string {
 func (*RevertPlayerRequest) ProtoMessage() {}
 
 func (x *RevertPlayerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[19]
+	mi := &file_planet_v1_admin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1411,7 +1360,7 @@ func (x *RevertPlayerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevertPlayerRequest.ProtoReflect.Descriptor instead.
 func (*RevertPlayerRequest) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{19}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RevertPlayerRequest) GetScope() string {
@@ -1436,19 +1385,16 @@ func (x *RevertPlayerRequest) GetDryRun() bool {
 }
 
 type RevertPlayerResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
-	AccountId     string                 `protobuf:"bytes,5,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Touched       uint32                 `protobuf:"varint,2,opt,name=touched,proto3" json:"touched,omitempty"`
-	Held          uint32                 `protobuf:"varint,3,opt,name=held,proto3" json:"held,omitempty"`
-	Restored      uint32                 `protobuf:"varint,4,opt,name=restored,proto3" json:"restored,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The revert GetReverts lists.
+	RevertId      string `protobuf:"bytes,7,opt,name=revert_id,json=revertId,proto3" json:"revert_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RevertPlayerResponse) Reset() {
 	*x = RevertPlayerResponse{}
-	mi := &file_planet_v1_admin_proto_msgTypes[20]
+	mi := &file_planet_v1_admin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1460,7 +1406,7 @@ func (x *RevertPlayerResponse) String() string {
 func (*RevertPlayerResponse) ProtoMessage() {}
 
 func (x *RevertPlayerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_admin_proto_msgTypes[20]
+	mi := &file_planet_v1_admin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1473,67 +1419,157 @@ func (x *RevertPlayerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevertPlayerResponse.ProtoReflect.Descriptor instead.
 func (*RevertPlayerResponse) Descriptor() ([]byte, []int) {
-	return file_planet_v1_admin_proto_rawDescGZIP(), []int{20}
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{18}
 }
 
-func (x *RevertPlayerResponse) GetScope() string {
+func (x *RevertPlayerResponse) GetRevertId() string {
+	if x != nil {
+		return x.RevertId
+	}
+	return ""
+}
+
+type GetRevertsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An address, read as its scope. Never with account_id.
+	Scope string `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Never with scope.
+	AccountId     string `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRevertsRequest) Reset() {
+	*x = GetRevertsRequest{}
+	mi := &file_planet_v1_admin_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRevertsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRevertsRequest) ProtoMessage() {}
+
+func (x *GetRevertsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRevertsRequest.ProtoReflect.Descriptor instead.
+func (*GetRevertsRequest) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetRevertsRequest) GetScope() string {
 	if x != nil {
 		return x.Scope
 	}
 	return ""
 }
 
-func (x *RevertPlayerResponse) GetAccountId() string {
+func (x *GetRevertsRequest) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
 	}
 	return ""
 }
 
-func (x *RevertPlayerResponse) GetTouched() uint32 {
-	if x != nil {
-		return x.Touched
-	}
-	return 0
-}
-
-func (x *RevertPlayerResponse) GetHeld() uint32 {
-	if x != nil {
-		return x.Held
-	}
-	return 0
-}
-
-func (x *RevertPlayerResponse) GetRestored() uint32 {
-	if x != nil {
-		return x.Restored
-	}
-	return 0
-}
-
-type ReassignCountryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	FromCountryId string                 `protobuf:"bytes,1,opt,name=from_country_id,json=fromCountryId,proto3" json:"from_country_id,omitempty"`
-	ToCountryId   string                 `protobuf:"bytes,2,opt,name=to_country_id,json=toCountryId,proto3" json:"to_country_id,omitempty"`
-	DryRun        bool                   `protobuf:"varint,3,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+type GetRevertsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first.
+	Reverts       []*Revert `protobuf:"bytes,1,rep,name=reverts,proto3" json:"reverts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ReassignCountryRequest) Reset() {
-	*x = ReassignCountryRequest{}
+func (x *GetRevertsResponse) Reset() {
+	*x = GetRevertsResponse{}
+	mi := &file_planet_v1_admin_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRevertsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRevertsResponse) ProtoMessage() {}
+
+func (x *GetRevertsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRevertsResponse.ProtoReflect.Descriptor instead.
+func (*GetRevertsResponse) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetRevertsResponse) GetReverts() []*Revert {
+	if x != nil {
+		return x.Reverts
+	}
+	return nil
+}
+
+// A revert an operator asked.
+type Revert struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	RevertId string                 `protobuf:"bytes,1,opt,name=revert_id,json=revertId,proto3" json:"revert_id,omitempty"`
+	// The player reverted: its scope, or its account.
+	Scope     string `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	AccountId string `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// It counts, and changes nothing.
+	DryRun  bool                   `protobuf:"varint,4,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`
+	State   RevertState            `protobuf:"varint,5,opt,name=state,proto3,enum=planet.v1.RevertState" json:"state,omitempty"`
+	AskedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=asked_at,json=askedAt,proto3" json:"asked_at,omitempty"`
+	// When it took its state: asked, began to run, or ended.
+	ChangedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	// The operator's account. Empty for a call on the console listener, which has no gate.
+	OperatorAccountId string `protobuf:"bytes,8,opt,name=operator_account_id,json=operatorAccountId,proto3" json:"operator_account_id,omitempty"`
+	// The app the operator connected that asked it, as it registered: "Claude". Empty for the operator's own page.
+	Client string `protobuf:"bytes,9,opt,name=client,proto3" json:"client,omitempty"`
+	// Zero until it ends. touched counts the tiles of the map in play the caller's takes changed, held those that still
+	// show them, restored those given back, shields the shields held gives back with them. A failed revert counts
+	// what it gave back before it failed.
+	Touched       uint32 `protobuf:"varint,10,opt,name=touched,proto3" json:"touched,omitempty"`
+	Held          uint32 `protobuf:"varint,11,opt,name=held,proto3" json:"held,omitempty"`
+	Restored      uint32 `protobuf:"varint,12,opt,name=restored,proto3" json:"restored,omitempty"`
+	Shields       uint32 `protobuf:"varint,13,opt,name=shields,proto3" json:"shields,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Revert) Reset() {
+	*x = Revert{}
 	mi := &file_planet_v1_admin_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ReassignCountryRequest) String() string {
+func (x *Revert) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ReassignCountryRequest) ProtoMessage() {}
+func (*Revert) ProtoMessage() {}
 
-func (x *ReassignCountryRequest) ProtoReflect() protoreflect.Message {
+func (x *Revert) ProtoReflect() protoreflect.Message {
 	mi := &file_planet_v1_admin_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1545,57 +1581,122 @@ func (x *ReassignCountryRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ReassignCountryRequest.ProtoReflect.Descriptor instead.
-func (*ReassignCountryRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use Revert.ProtoReflect.Descriptor instead.
+func (*Revert) Descriptor() ([]byte, []int) {
 	return file_planet_v1_admin_proto_rawDescGZIP(), []int{21}
 }
 
-func (x *ReassignCountryRequest) GetFromCountryId() string {
+func (x *Revert) GetRevertId() string {
 	if x != nil {
-		return x.FromCountryId
+		return x.RevertId
 	}
 	return ""
 }
 
-func (x *ReassignCountryRequest) GetToCountryId() string {
+func (x *Revert) GetScope() string {
 	if x != nil {
-		return x.ToCountryId
+		return x.Scope
 	}
 	return ""
 }
 
-func (x *ReassignCountryRequest) GetDryRun() bool {
+func (x *Revert) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *Revert) GetDryRun() bool {
 	if x != nil {
 		return x.DryRun
 	}
 	return false
 }
 
-type ReassignCountryResponse struct {
+func (x *Revert) GetState() RevertState {
+	if x != nil {
+		return x.State
+	}
+	return RevertState_REVERT_STATE_UNSPECIFIED
+}
+
+func (x *Revert) GetAskedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AskedAt
+	}
+	return nil
+}
+
+func (x *Revert) GetChangedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ChangedAt
+	}
+	return nil
+}
+
+func (x *Revert) GetOperatorAccountId() string {
+	if x != nil {
+		return x.OperatorAccountId
+	}
+	return ""
+}
+
+func (x *Revert) GetClient() string {
+	if x != nil {
+		return x.Client
+	}
+	return ""
+}
+
+func (x *Revert) GetTouched() uint32 {
+	if x != nil {
+		return x.Touched
+	}
+	return 0
+}
+
+func (x *Revert) GetHeld() uint32 {
+	if x != nil {
+		return x.Held
+	}
+	return 0
+}
+
+func (x *Revert) GetRestored() uint32 {
+	if x != nil {
+		return x.Restored
+	}
+	return 0
+}
+
+func (x *Revert) GetShields() uint32 {
+	if x != nil {
+		return x.Shields
+	}
+	return 0
+}
+
+type GetRulesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	FromBefore    uint32                 `protobuf:"varint,1,opt,name=from_before,json=fromBefore,proto3" json:"from_before,omitempty"`
-	ToBefore      uint32                 `protobuf:"varint,2,opt,name=to_before,json=toBefore,proto3" json:"to_before,omitempty"`
-	Moved         uint32                 `protobuf:"varint,3,opt,name=moved,proto3" json:"moved,omitempty"`
-	FromAfter     uint32                 `protobuf:"varint,4,opt,name=from_after,json=fromAfter,proto3" json:"from_after,omitempty"`
-	ToAfter       uint32                 `protobuf:"varint,5,opt,name=to_after,json=toAfter,proto3" json:"to_after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ReassignCountryResponse) Reset() {
-	*x = ReassignCountryResponse{}
+func (x *GetRulesRequest) Reset() {
+	*x = GetRulesRequest{}
 	mi := &file_planet_v1_admin_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ReassignCountryResponse) String() string {
+func (x *GetRulesRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ReassignCountryResponse) ProtoMessage() {}
+func (*GetRulesRequest) ProtoMessage() {}
 
-func (x *ReassignCountryResponse) ProtoReflect() protoreflect.Message {
+func (x *GetRulesRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_planet_v1_admin_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1607,124 +1708,281 @@ func (x *ReassignCountryResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ReassignCountryResponse.ProtoReflect.Descriptor instead.
-func (*ReassignCountryResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetRulesRequest.ProtoReflect.Descriptor instead.
+func (*GetRulesRequest) Descriptor() ([]byte, []int) {
 	return file_planet_v1_admin_proto_rawDescGZIP(), []int{22}
 }
 
-func (x *ReassignCountryResponse) GetFromBefore() uint32 {
-	if x != nil {
-		return x.FromBefore
-	}
-	return 0
+type GetRulesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Every set postgres keeps, "default" first, as kept: one that cannot play too, so it can be mended.
+	Sets []*RuleSet `protobuf:"bytes,1,rep,name=sets,proto3" json:"sets,omitempty"`
+	// The set the game plays now.
+	Playing       string `protobuf:"bytes,2,opt,name=playing,proto3" json:"playing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ReassignCountryResponse) GetToBefore() uint32 {
-	if x != nil {
-		return x.ToBefore
-	}
-	return 0
+func (x *GetRulesResponse) Reset() {
+	*x = GetRulesResponse{}
+	mi := &file_planet_v1_admin_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
 }
 
-func (x *ReassignCountryResponse) GetMoved() uint32 {
-	if x != nil {
-		return x.Moved
-	}
-	return 0
+func (x *GetRulesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
 }
 
-func (x *ReassignCountryResponse) GetFromAfter() uint32 {
+func (*GetRulesResponse) ProtoMessage() {}
+
+func (x *GetRulesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[23]
 	if x != nil {
-		return x.FromAfter
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
 	}
-	return 0
+	return mi.MessageOf(x)
 }
 
-func (x *ReassignCountryResponse) GetToAfter() uint32 {
+// Deprecated: Use GetRulesResponse.ProtoReflect.Descriptor instead.
+func (*GetRulesResponse) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *GetRulesResponse) GetSets() []*RuleSet {
 	if x != nil {
-		return x.ToAfter
+		return x.Sets
 	}
-	return 0
+	return nil
+}
+
+func (x *GetRulesResponse) GetPlaying() string {
+	if x != nil {
+		return x.Playing
+	}
+	return ""
+}
+
+type RuleSet struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Rules         *Rules                 `protobuf:"bytes,2,opt,name=rules,proto3" json:"rules,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RuleSet) Reset() {
+	*x = RuleSet{}
+	mi := &file_planet_v1_admin_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RuleSet) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RuleSet) ProtoMessage() {}
+
+func (x *RuleSet) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RuleSet.ProtoReflect.Descriptor instead.
+func (*RuleSet) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *RuleSet) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RuleSet) GetRules() *Rules {
+	if x != nil {
+		return x.Rules
+	}
+	return nil
+}
+
+type SaveRuleSetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Set           *RuleSet               `protobuf:"bytes,1,opt,name=set,proto3" json:"set,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveRuleSetRequest) Reset() {
+	*x = SaveRuleSetRequest{}
+	mi := &file_planet_v1_admin_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveRuleSetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveRuleSetRequest) ProtoMessage() {}
+
+func (x *SaveRuleSetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveRuleSetRequest.ProtoReflect.Descriptor instead.
+func (*SaveRuleSetRequest) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SaveRuleSetRequest) GetSet() *RuleSet {
+	if x != nil {
+		return x.Set
+	}
+	return nil
+}
+
+type SaveRuleSetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveRuleSetResponse) Reset() {
+	*x = SaveRuleSetResponse{}
+	mi := &file_planet_v1_admin_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveRuleSetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveRuleSetResponse) ProtoMessage() {}
+
+func (x *SaveRuleSetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_admin_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveRuleSetResponse.ProtoReflect.Descriptor instead.
+func (*SaveRuleSetResponse) Descriptor() ([]byte, []int) {
+	return file_planet_v1_admin_proto_rawDescGZIP(), []int{26}
 }
 
 var File_planet_v1_admin_proto protoreflect.FileDescriptor
 
 const file_planet_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"\x15planet/v1/admin.proto\x12\tplanet.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16planet/v1/planet.proto\"v\n" +
+	"\x15planet/v1/admin.proto\x12\tplanet.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17planet/v1/history.proto\x1a\x18planet/v1/internal.proto\x1a\x16planet/v1/ledger.proto\x1a\x16planet/v1/planet.proto\x1a\x15planet/v1/rules.proto\"J\n" +
+	"\x14ArchiveLedgerRequest\x12\x19\n" +
+	"\breset_id\x18\x01 \x01(\tR\aresetId\x12\x17\n" +
+	"\adry_run\x18\x02 \x01(\bR\x06dryRun\"_\n" +
+	"\x15ArchiveLedgerResponse\x12\x16\n" +
+	"\x06before\x18\x01 \x01(\x04R\x06before\x12\x12\n" +
+	"\x04left\x18\x02 \x01(\x04R\x04left\x12\x1a\n" +
+	"\barchived\x18\x03 \x01(\x04R\barchived\"U\n" +
+	"\x12SwitchBoardRequest\x12\x10\n" +
+	"\x03map\x18\x01 \x01(\tR\x03map\x12\x14\n" +
+	"\x05board\x18\x02 \x01(\tR\x05board\x12\x17\n" +
+	"\adry_run\x18\x03 \x01(\bR\x06dryRun\"\xcf\x04\n" +
+	"\x13SwitchBoardResponse\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\tR\x02to\x12\x14\n" +
+	"\x05tiles\x18\x03 \x01(\rR\x05tiles\x12\x18\n" +
+	"\acarried\x18\x04 \x01(\rR\acarried\x12\x14\n" +
+	"\x05blank\x18\x05 \x01(\rR\x05blank\x12\x1f\n" +
+	"\vheld_before\x18\x06 \x01(\rR\n" +
+	"heldBefore\x12\x1d\n" +
+	"\n" +
+	"held_after\x18\a \x01(\rR\theldAfter\x12\x18\n" +
+	"\adropped\x18\b \x01(\rR\adropped\x12!\n" +
+	"\fdropped_held\x18\t \x01(\rR\vdroppedHeld\x12%\n" +
+	"\x0eshields_before\x18\n" +
+	" \x01(\rR\rshieldsBefore\x12#\n" +
+	"\rshields_after\x18\v \x01(\rR\fshieldsAfter\x12\x1f\n" +
+	"\vmines_moved\x18\f \x01(\rR\n" +
+	"minesMoved\x12\x1d\n" +
+	"\n" +
+	"mines_lost\x18\r \x01(\rR\tminesLost\x12\x1f\n" +
+	"\vtraps_moved\x18\x11 \x01(\rR\n" +
+	"trapsMoved\x12\x1d\n" +
+	"\n" +
+	"traps_lost\x18\x12 \x01(\rR\ttrapsLost\x12#\n" +
+	"\rviruses_ended\x18\x0e \x01(\rR\fvirusesEnded\x12#\n" +
+	"\rlocks_dropped\x18\x0f \x01(\rR\flocksDropped\x12;\n" +
+	"\vswitched_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"switchedAt\"v\n" +
 	"\x10GetReplayRequest\x120\n" +
 	"\x05since\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x120\n" +
-	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\"\xde\x01\n" +
+	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\"\xb7\x02\n" +
 	"\x11GetReplayResponse\x123\n" +
 	"\aopening\x18\x01 \x01(\v2\x19.planet.v1.GetMapResponseR\aopening\x120\n" +
 	"\x06events\x18\x02 \x03(\v2\x18.planet.v1.ReplayedEventR\x06events\x120\n" +
 	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x120\n" +
-	"\x05until\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\"i\n" +
+	"\x05until\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12.\n" +
+	"\x06asides\x18\x05 \x03(\v2\x16.planet.v1.ReplayAsideR\x06asides\x12'\n" +
+	"\x04eras\x18\x06 \x03(\v2\x13.planet.v1.BoardEraR\x04eras\"\x7f\n" +
+	"\vReplayAside\x127\n" +
+	"\topened_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\bopenedAt\x127\n" +
+	"\tclosed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bclosedAt\"i\n" +
 	"\rReplayedEvent\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12,\n" +
-	"\x05event\x18\x02 \x01(\v2\x16.planet.v1.PlanetEventR\x05event\"\xbf\x01\n" +
+	"\x05event\x18\x02 \x01(\v2\x16.planet.v1.PlanetEventR\x05event\"\xca\x02\n" +
 	"\x13GrantChargesRequest\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12\x16\n" +
-	"\x06refill\x18\x02 \x01(\bR\x06refill\x12\x12\n" +
-	"\x04bomb\x18\x03 \x01(\bR\x04bomb\x12\x1e\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x18\n" +
+	"\arefills\x18\n" +
+	" \x01(\rR\arefills\x12\x14\n" +
+	"\x05bombs\x18\v \x01(\rR\x05bombs\x12\x1e\n" +
 	"\n" +
 	"enclosures\x18\x04 \x01(\rR\n" +
 	"enclosures\x12#\n" +
 	"\rspread_clicks\x18\x05 \x01(\rR\fspreadClicks\x12\x18\n" +
-	"\ashields\x18\x06 \x01(\rR\ashields\"\x93\x01\n" +
+	"\ashields\x18\x06 \x01(\rR\ashields\x12\x18\n" +
+	"\aviruses\x18\f \x01(\rR\aviruses\x12\x14\n" +
+	"\x05mines\x18\b \x01(\rR\x05mines\x12\x18\n" +
+	"\arallies\x18\t \x01(\rR\arallies\x12\x14\n" +
+	"\x05traps\x18\r \x01(\rR\x05trapsJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\a\x10\bR\x06refillR\x04bombR\x05virus\"\x93\x01\n" +
 	"\x14GrantChargesResponse\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12.\n" +
 	"\x06before\x18\x02 \x01(\v2\x16.planet.v1.ChargesHeldR\x06before\x12,\n" +
-	"\x05after\x18\x03 \x01(\v2\x16.planet.v1.ChargesHeldR\x05after\"\xb6\x01\n" +
-	"\x17PaintRandomTilesRequest\x12&\n" +
-	"\x0fflag_country_id\x18\x01 \x01(\tR\rflagCountryId\x12&\n" +
-	"\x0farea_country_id\x18\x02 \x01(\tR\rareaCountryId\x12\x14\n" +
-	"\x05count\x18\x03 \x01(\rR\x05count\x12\x1c\n" +
-	"\tproximity\x18\x04 \x01(\x01R\tproximity\x12\x17\n" +
-	"\adry_run\x18\x05 \x01(\bR\x06dryRun\"\x8b\x01\n" +
-	"\x18PaintRandomTilesResponse\x12\x1a\n" +
-	"\beligible\x18\x01 \x01(\rR\beligible\x12\x16\n" +
-	"\x06picked\x18\x02 \x01(\rR\x06picked\x12\x18\n" +
-	"\apainted\x18\x03 \x01(\rR\apainted\x12!\n" +
-	"\foutside_area\x18\x04 \x01(\rR\voutsideArea\"K\n" +
-	"\x14InspectPlayerRequest\x12\x14\n" +
-	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
+	"\x05after\x18\x03 \x01(\v2\x16.planet.v1.ChargesHeldR\x05after\"9\n" +
+	"\x18ReleaseAllegianceRequest\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x02 \x01(\tR\taccountId\"\xca\x05\n" +
-	"\x15InspectPlayerResponse\x12\x14\n" +
-	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x11 \x01(\tR\taccountId\x12\x1d\n" +
-	"\atracked\x18\x02 \x01(\bH\x00R\atracked\x88\x01\x01\x12\x1b\n" +
-	"\x06banned\x18\x03 \x01(\bH\x01R\x06banned\x88\x01\x01\x12=\n" +
-	"\fbanned_until\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vbannedUntil\x12\x18\n" +
-	"\aoffence\x18\x05 \x01(\rR\aoffence\x12\x14\n" +
-	"\x05flags\x18\x06 \x01(\rR\x05flags\x126\n" +
-	"\breadings\x18\a \x03(\v2\x1a.planet.v1.WatchdogReadingR\breadings\x12\x1a\n" +
-	"\bsuspects\x18\b \x01(\rR\bsuspects\x12!\n" +
-	"\fmin_suspects\x18\t \x01(\rR\vminSuspects\x12\x1b\n" +
-	"\x06guilty\x18\n" +
-	" \x01(\bH\x02R\x06guilty\x88\x01\x01\x12\x16\n" +
-	"\x06clicks\x18\v \x01(\rR\x06clicks\x128\n" +
-	"\n" +
-	"active_for\x18\f \x01(\v2\x19.google.protobuf.DurationR\tactiveFor\x12:\n" +
-	"\vlongest_gap\x18\r \x01(\v2\x19.google.protobuf.DurationR\n" +
-	"longestGap\x12>\n" +
-	"\rlast_click_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\vlastClickAt\x12\x1f\n" +
-	"\vtop_country\x18\x0f \x01(\tR\n" +
-	"topCountry\x12,\n" +
-	"\x12top_country_clicks\x18\x10 \x01(\rR\x10topCountryClicksB\n" +
-	"\n" +
-	"\b_trackedB\t\n" +
-	"\a_bannedB\t\n" +
-	"\a_guilty\"\x8b\x01\n" +
-	"\x0fWatchdogReading\x12\x1a\n" +
-	"\bwatchdog\x18\x01 \x01(\tR\bwatchdog\x12\x14\n" +
-	"\x05level\x18\x02 \x01(\tR\x05level\x12\x1a\n" +
-	"\bevidence\x18\x03 \x01(\tR\bevidence\x12*\n" +
-	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"z\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"3\n" +
+	"\x19ReleaseAllegianceResponse\x12\x16\n" +
+	"\x06locked\x18\x01 \x01(\bR\x06locked\"z\n" +
 	"\x12FindPlayersRequest\x12&\n" +
 	"\x0fflag_country_id\x18\x01 \x01(\tR\rflagCountryId\x12&\n" +
 	"\x0farea_country_id\x18\x02 \x01(\tR\rareaCountryId\x12\x14\n" +
@@ -1736,7 +1994,7 @@ const file_planet_v1_admin_proto_rawDesc = "" +
 	"\x05limit\x18\x01 \x01(\rR\x05limit\"W\n" +
 	"\x12TopPlayersResponse\x12+\n" +
 	"\aplayers\x18\x01 \x03(\v2\x11.planet.v1.PlayerR\aplayers\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\rR\x05total\"\xe4\x03\n" +
+	"\x05total\x18\x02 \x01(\rR\x05total\"\x81\x04\n" +
 	"\x06Player\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
 	"\n" +
@@ -1745,73 +2003,80 @@ const file_planet_v1_admin_proto_rawDesc = "" +
 	"\bfirst_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\afirstAt\x123\n" +
 	"\alast_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06lastAt\x12\x1b\n" +
 	"\x06banned\x18\x05 \x01(\bH\x00R\x06banned\x88\x01\x01\x12=\n" +
-	"\fbanned_until\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vbannedUntil\x12\x18\n" +
-	"\aoffence\x18\a \x01(\rR\aoffence\x128\n" +
+	"\fbanned_until\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vbannedUntil\x128\n" +
 	"\n" +
 	"active_for\x18\b \x01(\v2\x19.google.protobuf.DurationR\tactiveFor\x12(\n" +
 	"\x10tiles_per_minute\x18\t \x01(\x01R\x0etilesPerMinute\x12\x14\n" +
 	"\x05takes\x18\n" +
 	" \x01(\rR\x05takes\x12(\n" +
-	"\x10takes_per_minute\x18\v \x01(\x01R\x0etakesPerMinuteB\t\n" +
-	"\a_banned\"~\n" +
-	"\x10BanPlayerRequest\x12\x14\n" +
-	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x03 \x01(\tR\taccountId\x125\n" +
-	"\bduration\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\bduration\"\xbd\x01\n" +
-	"\x11BanPlayerResponse\x12\x14\n" +
-	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x05 \x01(\tR\taccountId\x12\x18\n" +
-	"\aoffence\x18\x02 \x01(\rR\aoffence\x12=\n" +
-	"\fbanned_until\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vbannedUntil\x12\x1a\n" +
-	"\benforced\x18\x04 \x01(\bR\benforced\"I\n" +
-	"\x12UnbanPlayerRequest\x12\x14\n" +
-	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x02 \x01(\tR\taccountId\"\xa3\x01\n" +
-	"\x13UnbanPlayerResponse\x12\x14\n" +
-	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
-	"\n" +
-	"account_id\x18\x02 \x01(\tR\taccountId\x12\x18\n" +
-	"\aoffence\x18\x03 \x01(\rR\aoffence\x12=\n" +
-	"\fbanned_until\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vbannedUntil\"c\n" +
+	"\x10takes_per_minute\x18\v \x01(\x01R\x0etakesPerMinute\x12&\n" +
+	"\x0fflag_country_id\x18\r \x01(\tR\rflagCountryIdB\t\n" +
+	"\a_bannedJ\x04\b\a\x10\bR\aoffence\"c\n" +
 	"\x13RevertPlayerRequest\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x03 \x01(\tR\taccountId\x12\x17\n" +
-	"\adry_run\x18\x02 \x01(\bR\x06dryRun\"\x95\x01\n" +
-	"\x14RevertPlayerResponse\x12\x14\n" +
+	"\adry_run\x18\x02 \x01(\bR\x06dryRun\"n\n" +
+	"\x14RevertPlayerResponse\x12\x1b\n" +
+	"\trevert_id\x18\a \x01(\tR\brevertIdJ\x04\b\x01\x10\aR\x05scopeR\n" +
+	"account_idR\atouchedR\x04heldR\brestoredR\ashields\"H\n" +
+	"\x11GetRevertsRequest\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
 	"\n" +
-	"account_id\x18\x05 \x01(\tR\taccountId\x12\x18\n" +
-	"\atouched\x18\x02 \x01(\rR\atouched\x12\x12\n" +
-	"\x04held\x18\x03 \x01(\rR\x04held\x12\x1a\n" +
-	"\brestored\x18\x04 \x01(\rR\brestored\"}\n" +
-	"\x16ReassignCountryRequest\x12&\n" +
-	"\x0ffrom_country_id\x18\x01 \x01(\tR\rfromCountryId\x12\"\n" +
-	"\rto_country_id\x18\x02 \x01(\tR\vtoCountryId\x12\x17\n" +
-	"\adry_run\x18\x03 \x01(\bR\x06dryRun\"\xa7\x01\n" +
-	"\x17ReassignCountryResponse\x12\x1f\n" +
-	"\vfrom_before\x18\x01 \x01(\rR\n" +
-	"fromBefore\x12\x1b\n" +
-	"\tto_before\x18\x02 \x01(\rR\btoBefore\x12\x14\n" +
-	"\x05moved\x18\x03 \x01(\rR\x05moved\x12\x1d\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\"A\n" +
+	"\x12GetRevertsResponse\x12+\n" +
+	"\areverts\x18\x01 \x03(\v2\x11.planet.v1.RevertR\areverts\"\xbf\x03\n" +
+	"\x06Revert\x12\x1b\n" +
+	"\trevert_id\x18\x01 \x01(\tR\brevertId\x12\x14\n" +
+	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1d\n" +
 	"\n" +
-	"from_after\x18\x04 \x01(\rR\tfromAfter\x12\x19\n" +
-	"\bto_after\x18\x05 \x01(\rR\atoAfter2\xb2\x06\n" +
-	"\fAdminService\x12X\n" +
-	"\x0fReassignCountry\x12!.planet.v1.ReassignCountryRequest\x1a\".planet.v1.ReassignCountryResponse\x12L\n" +
-	"\vFindPlayers\x12\x1d.planet.v1.FindPlayersRequest\x1a\x1e.planet.v1.FindPlayersResponse\x12I\n" +
+	"account_id\x18\x03 \x01(\tR\taccountId\x12\x17\n" +
+	"\adry_run\x18\x04 \x01(\bR\x06dryRun\x12,\n" +
+	"\x05state\x18\x05 \x01(\x0e2\x16.planet.v1.RevertStateR\x05state\x125\n" +
+	"\basked_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\aaskedAt\x129\n" +
 	"\n" +
-	"TopPlayers\x12\x1c.planet.v1.TopPlayersRequest\x1a\x1d.planet.v1.TopPlayersResponse\x12F\n" +
-	"\tBanPlayer\x12\x1b.planet.v1.BanPlayerRequest\x1a\x1c.planet.v1.BanPlayerResponse\x12L\n" +
-	"\vUnbanPlayer\x12\x1d.planet.v1.UnbanPlayerRequest\x1a\x1e.planet.v1.UnbanPlayerResponse\x12O\n" +
-	"\fRevertPlayer\x12\x1e.planet.v1.RevertPlayerRequest\x1a\x1f.planet.v1.RevertPlayerResponse\x12[\n" +
-	"\x10PaintRandomTiles\x12\".planet.v1.PaintRandomTilesRequest\x1a#.planet.v1.PaintRandomTilesResponse\x12R\n" +
-	"\rInspectPlayer\x12\x1f.planet.v1.InspectPlayerRequest\x1a .planet.v1.InspectPlayerResponse\x12O\n" +
-	"\fGrantCharges\x12\x1e.planet.v1.GrantChargesRequest\x1a\x1f.planet.v1.GrantChargesResponse\x12F\n" +
-	"\tGetReplay\x12\x1b.planet.v1.GetReplayRequest\x1a\x1c.planet.v1.GetReplayResponseB\xb2\x01\n" +
+	"changed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\x12.\n" +
+	"\x13operator_account_id\x18\b \x01(\tR\x11operatorAccountId\x12\x16\n" +
+	"\x06client\x18\t \x01(\tR\x06client\x12\x18\n" +
+	"\atouched\x18\n" +
+	" \x01(\rR\atouched\x12\x12\n" +
+	"\x04held\x18\v \x01(\rR\x04held\x12\x1a\n" +
+	"\brestored\x18\f \x01(\rR\brestored\x12\x18\n" +
+	"\ashields\x18\r \x01(\rR\ashields\"\x11\n" +
+	"\x0fGetRulesRequest\"T\n" +
+	"\x10GetRulesResponse\x12&\n" +
+	"\x04sets\x18\x01 \x03(\v2\x12.planet.v1.RuleSetR\x04sets\x12\x18\n" +
+	"\aplaying\x18\x02 \x01(\tR\aplaying\"E\n" +
+	"\aRuleSet\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12&\n" +
+	"\x05rules\x18\x02 \x01(\v2\x10.planet.v1.RulesR\x05rules\":\n" +
+	"\x12SaveRuleSetRequest\x12$\n" +
+	"\x03set\x18\x01 \x01(\v2\x12.planet.v1.RuleSetR\x03set\"\x15\n" +
+	"\x13SaveRuleSetResponse*\xa9\x01\n" +
+	"\vRevertState\x12\x1c\n" +
+	"\x18REVERT_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14REVERT_STATE_WAITING\x10\x01\x12\x18\n" +
+	"\x14REVERT_STATE_RUNNING\x10\x02\x12\x15\n" +
+	"\x11REVERT_STATE_DONE\x10\x03\x12\x17\n" +
+	"\x13REVERT_STATE_FAILED\x10\x04\x12\x18\n" +
+	"\x14REVERT_STATE_STOPPED\x10\x052\x85\t\n" +
+	"\fAdminService\x12Q\n" +
+	"\vFindPlayers\x12\x1d.planet.v1.FindPlayersRequest\x1a\x1e.planet.v1.FindPlayersResponse\"\x03\x90\x02\x01\x12N\n" +
+	"\n" +
+	"TopPlayers\x12\x1c.planet.v1.TopPlayersRequest\x1a\x1d.planet.v1.TopPlayersResponse\"\x03\x90\x02\x01\x12O\n" +
+	"\fRevertPlayer\x12\x1e.planet.v1.RevertPlayerRequest\x1a\x1f.planet.v1.RevertPlayerResponse\x12N\n" +
+	"\n" +
+	"GetReverts\x12\x1c.planet.v1.GetRevertsRequest\x1a\x1d.planet.v1.GetRevertsResponse\"\x03\x90\x02\x01\x12O\n" +
+	"\fGrantCharges\x12\x1e.planet.v1.GrantChargesRequest\x1a\x1f.planet.v1.GrantChargesResponse\x12K\n" +
+	"\tGetReplay\x12\x1b.planet.v1.GetReplayRequest\x1a\x1c.planet.v1.GetReplayResponse\"\x03\x90\x02\x01\x12P\n" +
+	"\fStreamReplay\x12\x1b.planet.v1.GetReplayRequest\x1a\x1c.planet.v1.GetReplayResponse\"\x03\x90\x02\x010\x01\x12^\n" +
+	"\x11ReleaseAllegiance\x12#.planet.v1.ReleaseAllegianceRequest\x1a$.planet.v1.ReleaseAllegianceResponse\x12K\n" +
+	"\tGetLedger\x12\x1b.planet.v1.GetLedgerRequest\x1a\x1c.planet.v1.GetLedgerResponse\"\x03\x90\x02\x01\x12Z\n" +
+	"\x0eGetTerritories\x12 .planet.v1.GetTerritoriesRequest\x1a!.planet.v1.GetTerritoriesResponse\"\x03\x90\x02\x01\x12H\n" +
+	"\bGetRules\x12\x1a.planet.v1.GetRulesRequest\x1a\x1b.planet.v1.GetRulesResponse\"\x03\x90\x02\x01\x12L\n" +
+	"\vSaveRuleSet\x12\x1d.planet.v1.SaveRuleSetRequest\x1a\x1e.planet.v1.SaveRuleSetResponse\x12L\n" +
+	"\vSwitchBoard\x12\x1d.planet.v1.SwitchBoardRequest\x1a\x1e.planet.v1.SwitchBoardResponse\x12R\n" +
+	"\rArchiveLedger\x12\x1f.planet.v1.ArchiveLedgerRequest\x1a .planet.v1.ArchiveLedgerResponseB\xb2\x01\n" +
 	"\rcom.planet.v1B\n" +
 	"AdminProtoP\x01ZPgithub.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1;planetv1\xa2\x02\x03PXX\xaa\x02\tPlanet.V1\xca\x02\tPlanet\\V1\xe2\x02\x15Planet\\V1\\GPBMetadata\xea\x02\n" +
 	"Planet::V1b\x06proto3"
@@ -1828,88 +2093,111 @@ func file_planet_v1_admin_proto_rawDescGZIP() []byte {
 	return file_planet_v1_admin_proto_rawDescData
 }
 
-var file_planet_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_planet_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_planet_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_planet_v1_admin_proto_goTypes = []any{
-	(*GetReplayRequest)(nil),         // 0: planet.v1.GetReplayRequest
-	(*GetReplayResponse)(nil),        // 1: planet.v1.GetReplayResponse
-	(*ReplayedEvent)(nil),            // 2: planet.v1.ReplayedEvent
-	(*GrantChargesRequest)(nil),      // 3: planet.v1.GrantChargesRequest
-	(*GrantChargesResponse)(nil),     // 4: planet.v1.GrantChargesResponse
-	(*PaintRandomTilesRequest)(nil),  // 5: planet.v1.PaintRandomTilesRequest
-	(*PaintRandomTilesResponse)(nil), // 6: planet.v1.PaintRandomTilesResponse
-	(*InspectPlayerRequest)(nil),     // 7: planet.v1.InspectPlayerRequest
-	(*InspectPlayerResponse)(nil),    // 8: planet.v1.InspectPlayerResponse
-	(*WatchdogReading)(nil),          // 9: planet.v1.WatchdogReading
-	(*FindPlayersRequest)(nil),       // 10: planet.v1.FindPlayersRequest
-	(*FindPlayersResponse)(nil),      // 11: planet.v1.FindPlayersResponse
-	(*TopPlayersRequest)(nil),        // 12: planet.v1.TopPlayersRequest
-	(*TopPlayersResponse)(nil),       // 13: planet.v1.TopPlayersResponse
-	(*Player)(nil),                   // 14: planet.v1.Player
-	(*BanPlayerRequest)(nil),         // 15: planet.v1.BanPlayerRequest
-	(*BanPlayerResponse)(nil),        // 16: planet.v1.BanPlayerResponse
-	(*UnbanPlayerRequest)(nil),       // 17: planet.v1.UnbanPlayerRequest
-	(*UnbanPlayerResponse)(nil),      // 18: planet.v1.UnbanPlayerResponse
-	(*RevertPlayerRequest)(nil),      // 19: planet.v1.RevertPlayerRequest
-	(*RevertPlayerResponse)(nil),     // 20: planet.v1.RevertPlayerResponse
-	(*ReassignCountryRequest)(nil),   // 21: planet.v1.ReassignCountryRequest
-	(*ReassignCountryResponse)(nil),  // 22: planet.v1.ReassignCountryResponse
-	(*timestamppb.Timestamp)(nil),    // 23: google.protobuf.Timestamp
-	(*GetMapResponse)(nil),           // 24: planet.v1.GetMapResponse
-	(*PlanetEvent)(nil),              // 25: planet.v1.PlanetEvent
-	(*ChargesHeld)(nil),              // 26: planet.v1.ChargesHeld
-	(*durationpb.Duration)(nil),      // 27: google.protobuf.Duration
+	(RevertState)(0),                  // 0: planet.v1.RevertState
+	(*ArchiveLedgerRequest)(nil),      // 1: planet.v1.ArchiveLedgerRequest
+	(*ArchiveLedgerResponse)(nil),     // 2: planet.v1.ArchiveLedgerResponse
+	(*SwitchBoardRequest)(nil),        // 3: planet.v1.SwitchBoardRequest
+	(*SwitchBoardResponse)(nil),       // 4: planet.v1.SwitchBoardResponse
+	(*GetReplayRequest)(nil),          // 5: planet.v1.GetReplayRequest
+	(*GetReplayResponse)(nil),         // 6: planet.v1.GetReplayResponse
+	(*ReplayAside)(nil),               // 7: planet.v1.ReplayAside
+	(*ReplayedEvent)(nil),             // 8: planet.v1.ReplayedEvent
+	(*GrantChargesRequest)(nil),       // 9: planet.v1.GrantChargesRequest
+	(*GrantChargesResponse)(nil),      // 10: planet.v1.GrantChargesResponse
+	(*ReleaseAllegianceRequest)(nil),  // 11: planet.v1.ReleaseAllegianceRequest
+	(*ReleaseAllegianceResponse)(nil), // 12: planet.v1.ReleaseAllegianceResponse
+	(*FindPlayersRequest)(nil),        // 13: planet.v1.FindPlayersRequest
+	(*FindPlayersResponse)(nil),       // 14: planet.v1.FindPlayersResponse
+	(*TopPlayersRequest)(nil),         // 15: planet.v1.TopPlayersRequest
+	(*TopPlayersResponse)(nil),        // 16: planet.v1.TopPlayersResponse
+	(*Player)(nil),                    // 17: planet.v1.Player
+	(*RevertPlayerRequest)(nil),       // 18: planet.v1.RevertPlayerRequest
+	(*RevertPlayerResponse)(nil),      // 19: planet.v1.RevertPlayerResponse
+	(*GetRevertsRequest)(nil),         // 20: planet.v1.GetRevertsRequest
+	(*GetRevertsResponse)(nil),        // 21: planet.v1.GetRevertsResponse
+	(*Revert)(nil),                    // 22: planet.v1.Revert
+	(*GetRulesRequest)(nil),           // 23: planet.v1.GetRulesRequest
+	(*GetRulesResponse)(nil),          // 24: planet.v1.GetRulesResponse
+	(*RuleSet)(nil),                   // 25: planet.v1.RuleSet
+	(*SaveRuleSetRequest)(nil),        // 26: planet.v1.SaveRuleSetRequest
+	(*SaveRuleSetResponse)(nil),       // 27: planet.v1.SaveRuleSetResponse
+	(*timestamppb.Timestamp)(nil),     // 28: google.protobuf.Timestamp
+	(*GetMapResponse)(nil),            // 29: planet.v1.GetMapResponse
+	(*BoardEra)(nil),                  // 30: planet.v1.BoardEra
+	(*PlanetEvent)(nil),               // 31: planet.v1.PlanetEvent
+	(*ChargesHeld)(nil),               // 32: planet.v1.ChargesHeld
+	(*durationpb.Duration)(nil),       // 33: google.protobuf.Duration
+	(*Rules)(nil),                     // 34: planet.v1.Rules
+	(*GetLedgerRequest)(nil),          // 35: planet.v1.GetLedgerRequest
+	(*GetTerritoriesRequest)(nil),     // 36: planet.v1.GetTerritoriesRequest
+	(*GetLedgerResponse)(nil),         // 37: planet.v1.GetLedgerResponse
+	(*GetTerritoriesResponse)(nil),    // 38: planet.v1.GetTerritoriesResponse
 }
 var file_planet_v1_admin_proto_depIdxs = []int32{
-	23, // 0: planet.v1.GetReplayRequest.since:type_name -> google.protobuf.Timestamp
-	23, // 1: planet.v1.GetReplayRequest.until:type_name -> google.protobuf.Timestamp
-	24, // 2: planet.v1.GetReplayResponse.opening:type_name -> planet.v1.GetMapResponse
-	2,  // 3: planet.v1.GetReplayResponse.events:type_name -> planet.v1.ReplayedEvent
-	23, // 4: planet.v1.GetReplayResponse.since:type_name -> google.protobuf.Timestamp
-	23, // 5: planet.v1.GetReplayResponse.until:type_name -> google.protobuf.Timestamp
-	23, // 6: planet.v1.ReplayedEvent.at:type_name -> google.protobuf.Timestamp
-	25, // 7: planet.v1.ReplayedEvent.event:type_name -> planet.v1.PlanetEvent
-	26, // 8: planet.v1.GrantChargesResponse.before:type_name -> planet.v1.ChargesHeld
-	26, // 9: planet.v1.GrantChargesResponse.after:type_name -> planet.v1.ChargesHeld
-	23, // 10: planet.v1.InspectPlayerResponse.banned_until:type_name -> google.protobuf.Timestamp
-	9,  // 11: planet.v1.InspectPlayerResponse.readings:type_name -> planet.v1.WatchdogReading
-	27, // 12: planet.v1.InspectPlayerResponse.active_for:type_name -> google.protobuf.Duration
-	27, // 13: planet.v1.InspectPlayerResponse.longest_gap:type_name -> google.protobuf.Duration
-	23, // 14: planet.v1.InspectPlayerResponse.last_click_at:type_name -> google.protobuf.Timestamp
-	23, // 15: planet.v1.WatchdogReading.at:type_name -> google.protobuf.Timestamp
-	14, // 16: planet.v1.FindPlayersResponse.players:type_name -> planet.v1.Player
-	14, // 17: planet.v1.TopPlayersResponse.players:type_name -> planet.v1.Player
-	23, // 18: planet.v1.Player.first_at:type_name -> google.protobuf.Timestamp
-	23, // 19: planet.v1.Player.last_at:type_name -> google.protobuf.Timestamp
-	23, // 20: planet.v1.Player.banned_until:type_name -> google.protobuf.Timestamp
-	27, // 21: planet.v1.Player.active_for:type_name -> google.protobuf.Duration
-	27, // 22: planet.v1.BanPlayerRequest.duration:type_name -> google.protobuf.Duration
-	23, // 23: planet.v1.BanPlayerResponse.banned_until:type_name -> google.protobuf.Timestamp
-	23, // 24: planet.v1.UnbanPlayerResponse.banned_until:type_name -> google.protobuf.Timestamp
-	21, // 25: planet.v1.AdminService.ReassignCountry:input_type -> planet.v1.ReassignCountryRequest
-	10, // 26: planet.v1.AdminService.FindPlayers:input_type -> planet.v1.FindPlayersRequest
-	12, // 27: planet.v1.AdminService.TopPlayers:input_type -> planet.v1.TopPlayersRequest
-	15, // 28: planet.v1.AdminService.BanPlayer:input_type -> planet.v1.BanPlayerRequest
-	17, // 29: planet.v1.AdminService.UnbanPlayer:input_type -> planet.v1.UnbanPlayerRequest
-	19, // 30: planet.v1.AdminService.RevertPlayer:input_type -> planet.v1.RevertPlayerRequest
-	5,  // 31: planet.v1.AdminService.PaintRandomTiles:input_type -> planet.v1.PaintRandomTilesRequest
-	7,  // 32: planet.v1.AdminService.InspectPlayer:input_type -> planet.v1.InspectPlayerRequest
-	3,  // 33: planet.v1.AdminService.GrantCharges:input_type -> planet.v1.GrantChargesRequest
-	0,  // 34: planet.v1.AdminService.GetReplay:input_type -> planet.v1.GetReplayRequest
-	22, // 35: planet.v1.AdminService.ReassignCountry:output_type -> planet.v1.ReassignCountryResponse
-	11, // 36: planet.v1.AdminService.FindPlayers:output_type -> planet.v1.FindPlayersResponse
-	13, // 37: planet.v1.AdminService.TopPlayers:output_type -> planet.v1.TopPlayersResponse
-	16, // 38: planet.v1.AdminService.BanPlayer:output_type -> planet.v1.BanPlayerResponse
-	18, // 39: planet.v1.AdminService.UnbanPlayer:output_type -> planet.v1.UnbanPlayerResponse
-	20, // 40: planet.v1.AdminService.RevertPlayer:output_type -> planet.v1.RevertPlayerResponse
-	6,  // 41: planet.v1.AdminService.PaintRandomTiles:output_type -> planet.v1.PaintRandomTilesResponse
-	8,  // 42: planet.v1.AdminService.InspectPlayer:output_type -> planet.v1.InspectPlayerResponse
-	4,  // 43: planet.v1.AdminService.GrantCharges:output_type -> planet.v1.GrantChargesResponse
-	1,  // 44: planet.v1.AdminService.GetReplay:output_type -> planet.v1.GetReplayResponse
-	35, // [35:45] is the sub-list for method output_type
-	25, // [25:35] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	28, // 0: planet.v1.SwitchBoardResponse.switched_at:type_name -> google.protobuf.Timestamp
+	28, // 1: planet.v1.GetReplayRequest.since:type_name -> google.protobuf.Timestamp
+	28, // 2: planet.v1.GetReplayRequest.until:type_name -> google.protobuf.Timestamp
+	29, // 3: planet.v1.GetReplayResponse.opening:type_name -> planet.v1.GetMapResponse
+	8,  // 4: planet.v1.GetReplayResponse.events:type_name -> planet.v1.ReplayedEvent
+	28, // 5: planet.v1.GetReplayResponse.since:type_name -> google.protobuf.Timestamp
+	28, // 6: planet.v1.GetReplayResponse.until:type_name -> google.protobuf.Timestamp
+	7,  // 7: planet.v1.GetReplayResponse.asides:type_name -> planet.v1.ReplayAside
+	30, // 8: planet.v1.GetReplayResponse.eras:type_name -> planet.v1.BoardEra
+	28, // 9: planet.v1.ReplayAside.opened_at:type_name -> google.protobuf.Timestamp
+	28, // 10: planet.v1.ReplayAside.closed_at:type_name -> google.protobuf.Timestamp
+	28, // 11: planet.v1.ReplayedEvent.at:type_name -> google.protobuf.Timestamp
+	31, // 12: planet.v1.ReplayedEvent.event:type_name -> planet.v1.PlanetEvent
+	32, // 13: planet.v1.GrantChargesResponse.before:type_name -> planet.v1.ChargesHeld
+	32, // 14: planet.v1.GrantChargesResponse.after:type_name -> planet.v1.ChargesHeld
+	17, // 15: planet.v1.FindPlayersResponse.players:type_name -> planet.v1.Player
+	17, // 16: planet.v1.TopPlayersResponse.players:type_name -> planet.v1.Player
+	28, // 17: planet.v1.Player.first_at:type_name -> google.protobuf.Timestamp
+	28, // 18: planet.v1.Player.last_at:type_name -> google.protobuf.Timestamp
+	28, // 19: planet.v1.Player.banned_until:type_name -> google.protobuf.Timestamp
+	33, // 20: planet.v1.Player.active_for:type_name -> google.protobuf.Duration
+	22, // 21: planet.v1.GetRevertsResponse.reverts:type_name -> planet.v1.Revert
+	0,  // 22: planet.v1.Revert.state:type_name -> planet.v1.RevertState
+	28, // 23: planet.v1.Revert.asked_at:type_name -> google.protobuf.Timestamp
+	28, // 24: planet.v1.Revert.changed_at:type_name -> google.protobuf.Timestamp
+	25, // 25: planet.v1.GetRulesResponse.sets:type_name -> planet.v1.RuleSet
+	34, // 26: planet.v1.RuleSet.rules:type_name -> planet.v1.Rules
+	25, // 27: planet.v1.SaveRuleSetRequest.set:type_name -> planet.v1.RuleSet
+	13, // 28: planet.v1.AdminService.FindPlayers:input_type -> planet.v1.FindPlayersRequest
+	15, // 29: planet.v1.AdminService.TopPlayers:input_type -> planet.v1.TopPlayersRequest
+	18, // 30: planet.v1.AdminService.RevertPlayer:input_type -> planet.v1.RevertPlayerRequest
+	20, // 31: planet.v1.AdminService.GetReverts:input_type -> planet.v1.GetRevertsRequest
+	9,  // 32: planet.v1.AdminService.GrantCharges:input_type -> planet.v1.GrantChargesRequest
+	5,  // 33: planet.v1.AdminService.GetReplay:input_type -> planet.v1.GetReplayRequest
+	5,  // 34: planet.v1.AdminService.StreamReplay:input_type -> planet.v1.GetReplayRequest
+	11, // 35: planet.v1.AdminService.ReleaseAllegiance:input_type -> planet.v1.ReleaseAllegianceRequest
+	35, // 36: planet.v1.AdminService.GetLedger:input_type -> planet.v1.GetLedgerRequest
+	36, // 37: planet.v1.AdminService.GetTerritories:input_type -> planet.v1.GetTerritoriesRequest
+	23, // 38: planet.v1.AdminService.GetRules:input_type -> planet.v1.GetRulesRequest
+	26, // 39: planet.v1.AdminService.SaveRuleSet:input_type -> planet.v1.SaveRuleSetRequest
+	3,  // 40: planet.v1.AdminService.SwitchBoard:input_type -> planet.v1.SwitchBoardRequest
+	1,  // 41: planet.v1.AdminService.ArchiveLedger:input_type -> planet.v1.ArchiveLedgerRequest
+	14, // 42: planet.v1.AdminService.FindPlayers:output_type -> planet.v1.FindPlayersResponse
+	16, // 43: planet.v1.AdminService.TopPlayers:output_type -> planet.v1.TopPlayersResponse
+	19, // 44: planet.v1.AdminService.RevertPlayer:output_type -> planet.v1.RevertPlayerResponse
+	21, // 45: planet.v1.AdminService.GetReverts:output_type -> planet.v1.GetRevertsResponse
+	10, // 46: planet.v1.AdminService.GrantCharges:output_type -> planet.v1.GrantChargesResponse
+	6,  // 47: planet.v1.AdminService.GetReplay:output_type -> planet.v1.GetReplayResponse
+	6,  // 48: planet.v1.AdminService.StreamReplay:output_type -> planet.v1.GetReplayResponse
+	12, // 49: planet.v1.AdminService.ReleaseAllegiance:output_type -> planet.v1.ReleaseAllegianceResponse
+	37, // 50: planet.v1.AdminService.GetLedger:output_type -> planet.v1.GetLedgerResponse
+	38, // 51: planet.v1.AdminService.GetTerritories:output_type -> planet.v1.GetTerritoriesResponse
+	24, // 52: planet.v1.AdminService.GetRules:output_type -> planet.v1.GetRulesResponse
+	27, // 53: planet.v1.AdminService.SaveRuleSet:output_type -> planet.v1.SaveRuleSetResponse
+	4,  // 54: planet.v1.AdminService.SwitchBoard:output_type -> planet.v1.SwitchBoardResponse
+	2,  // 55: planet.v1.AdminService.ArchiveLedger:output_type -> planet.v1.ArchiveLedgerResponse
+	42, // [42:56] is the sub-list for method output_type
+	28, // [28:42] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_planet_v1_admin_proto_init() }
@@ -1917,21 +2205,25 @@ func file_planet_v1_admin_proto_init() {
 	if File_planet_v1_admin_proto != nil {
 		return
 	}
+	file_planet_v1_history_proto_init()
+	file_planet_v1_internal_proto_init()
+	file_planet_v1_ledger_proto_init()
 	file_planet_v1_planet_proto_init()
-	file_planet_v1_admin_proto_msgTypes[8].OneofWrappers = []any{}
-	file_planet_v1_admin_proto_msgTypes[14].OneofWrappers = []any{}
+	file_planet_v1_rules_proto_init()
+	file_planet_v1_admin_proto_msgTypes[16].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_planet_v1_admin_proto_rawDesc), len(file_planet_v1_admin_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   23,
+			NumEnums:      1,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_planet_v1_admin_proto_goTypes,
 		DependencyIndexes: file_planet_v1_admin_proto_depIdxs,
+		EnumInfos:         file_planet_v1_admin_proto_enumTypes,
 		MessageInfos:      file_planet_v1_admin_proto_msgTypes,
 	}.Build()
 	File_planet_v1_admin_proto = out.File

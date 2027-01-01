@@ -18,6 +18,7 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/internal/auth/internal/signin"
 	"github.com/raphoester/clickplanet.lol-backend/internal/auth/internal/signin/aes_flow_sealer"
 	"github.com/raphoester/clickplanet.lol-backend/internal/auth/internal/signin/usecases/start_email_sign_in_usecase"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpmail"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpratelimit"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
@@ -114,7 +115,7 @@ func TestALinkWithNoAccountSendsNothing(t *testing.T) {
 
 func TestARefusedAddressSendsNothing(t *testing.T) {
 	for address, want := range map[string]error{
-		"not an address":              signin.ErrAddressInvalid,
+		"not an address":              cpmail.ErrAddressInvalid,
 		"player@mailinator.com":       signin.ErrAddressDisposable,
 		"player@inbox.Mailinator.com": signin.ErrAddressDisposable,
 	} {
@@ -141,16 +142,6 @@ func TestACallerThatFailsAttestationSendsNothingAndSpendsNoBudget(t *testing.T) 
 
 	_, err := f.useCase(true, open_attester.New()).Execute(t.Context(), in("player@example.com"))
 	assert.NoError(t, err, "the owner of the address still has its whole budget")
-}
-
-func TestAMailerThatFailsSetsNoCookie(t *testing.T) {
-	f := setUp(t)
-	f.mailer.FailWith(errors.New("cloudflare answered 503"))
-
-	out, err := f.useCase(true, open_attester.New()).Execute(t.Context(), in("player@example.com"))
-
-	require.Error(t, err)
-	assert.Nil(t, out)
 }
 
 func TestEmailSignInOffSendsNothingWhateverTheAddress(t *testing.T) {

@@ -2,10 +2,14 @@ package ledger
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
+
+var ErrShortRetention = errors.New("the ledger keeps less than the recent history and its partial step")
 
 type Config struct {
 	Retention     time.Duration
@@ -16,6 +20,18 @@ const (
 	defaultRetention     = 72 * time.Hour
 	defaultSweepInterval = 5 * time.Minute
 )
+
+func (c Config) Validate() error {
+	if c.Retention > 0 && c.Retention < recentSpan+recentStep {
+		return fmt.Errorf("%w: %s", ErrShortRetention, c.Retention)
+	}
+	return nil
+}
+
+// Kept is how far back memory keeps the ledger.
+func (c Config) Kept() time.Duration {
+	return c.withDefaults().Retention
+}
 
 func (c Config) withDefaults() Config {
 	if c.Retention <= 0 {

@@ -4,119 +4,45 @@ package cppg
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"io/fs"
-	"net"
 	"strings"
-	"testing"
-	"time"
 
-	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/wait"
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/lib/pq"
 )
 
-const testImage = "postgres:16-alpine"
+// MigrateTo runs the migrations up or down to version, so a test of one migration starts from the version before it,
+// seeds the rows it converts, and runs it.
+func (p *Postgres) MigrateTo(ctx context.Context, migrations fs.FS, version uint) error {
+	if _, err := p.sqlClient.ExecContext(ctx, "CREATE SCHEMA IF NOT EXISTS "+pq.QuoteIdentifier(p.config.Schema)); err != nil {
+		return fmt.Errorf("failed to create schema %s: %w", p.config.Schema, err)
+	}
 
-type TestServer struct {
-	config Config
-}
-
-func StartTestServer(t testing.TB) *TestServer {
-	t.Helper()
-
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
-	defer cancel()
-
-	container, err := startContainer(ctx)
-	testcontainers.CleanupContainer(t, container)
-	require.NoError(t, err, "failed to start the test postgres")
-
-	endpoint, err := container.PortEndpoint(ctx, "5432", "")
-	require.NoError(t, err, "failed to get the test postgres endpoint")
-
-	config, err := configFor(endpoint)
-	require.NoError(t, err, "failed to read the test postgres endpoint")
-
-	return &TestServer{config: config}
-}
-
-func (s *TestServer) ConfigFor(schema string) Config {
-	config := s.config
-	config.Schema = schema
-	return config
-}
-
-func (s *TestServer) OpenSchema(t testing.TB, schema string, migrations fs.FS) *Postgres {
-	t.Helper()
-
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-
-	client, err := openSchema(ctx, s.config, schema, migrations)
-	require.NoError(t, err, "failed to open the test schema")
-	t.Cleanup(func() { _ = client.Close() })
-
-	return client
-}
-
-func startContainer(ctx context.Context) (testcontainers.Container, error) {
-	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
-		ContainerRequest: testcontainers.ContainerRequest{
-			Image:        testImage,
-			ExposedPorts: []string{"5432/tcp"},
-			Env: map[string]string{
-				"POSTGRES_PASSWORD": testPassword,
-			},
-			WaitingFor: wait.ForLog("database system is ready to accept connections").
-				WithOccurrence(2).
-				WithStartupTimeout(time.Minute),
-		},
-		Started: true,
-	})
+	source, err := iofs.New(migrations, ".")
 	if err != nil {
-		return nil, fmt.Errorf("failed to start postgres container: %w", err)
+		return fmt.Errorf("failed to create iofs source: %w", err)
 	}
+	defer func() { _ = source.Close() }()
 
-	return container, nil
-}
-
-const testPassword = "postgres"
-
-func configFor(endpoint string) (Config, error) {
-	host, port, err := net.SplitHostPort(endpoint)
+	m, err := migrate.NewWithSourceInstance("iofs", source, p.url())
 	if err != nil {
-		return Config{}, fmt.Errorf("failed to split host and port: %w", err)
+		return fmt.Errorf("failed to create migrate instance: %w", err)
+	}
+	defer func() { _, _ = m.Close() }()
+
+	if err := m.Migrate(version); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return fmt.Errorf("failed to migrate schema %s to %d: %w", p.config.Schema, version, err)
 	}
 
-	return Config{
-		Host:     host,
-		Port:     port,
-		User:     "postgres",
-		Password: testPassword,
-		DBName:   "postgres",
-		SSLMode:  "disable",
-	}, nil
-}
-
-func openSchema(ctx context.Context, config Config, schema string, migrations fs.FS) (*Postgres, error) {
-	config.Schema = schema
-	client := New(config)
-
-	if err := client.ConnectCtx(ctx); err != nil {
-		return nil, err
-	}
-
-	if err := client.Migrate(ctx, migrations); err != nil {
-		_ = client.Close()
-		return nil, err
-	}
-
-	return client, nil
+	return nil
 }
 
 func (p *Postgres) Purge(ctx context.Context) error {
-	rows, err := p.QueryContext(ctx, `
+	rows, err := p.sqlClient.QueryContext(ctx, `
 		SELECT quote_ident(table_schema) || '.' || quote_ident(table_name)
 		FROM information_schema.tables
 		WHERE table_schema = $1
@@ -124,7 +50,7 @@ func (p *Postgres) Purge(ctx context.Context) error {
 		  AND table_name <> 'schema_migrations'
 	`, p.config.Schema)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to list tables: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -144,7 +70,12 @@ func (p *Postgres) Purge(ctx context.Context) error {
 		return nil
 	}
 
-	_, err = p.ExecContext(ctx, "TRUNCATE TABLE "+strings.Join(tables, ", ")+" CASCADE")
+	if _, err := p.sqlClient.ExecContext(ctx, "TRUNCATE TABLE "+strings.Join(tables, ", ")+" CASCADE"); err != nil {
+		return fmt.Errorf("failed to empty the tables: %w", err)
+	}
+	return nil
+}
 
-	return err
+func (p *Postgres) Stats() sql.DBStats {
+	return p.sqlClient.Stats()
 }

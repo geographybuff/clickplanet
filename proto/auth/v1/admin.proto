@@ -1,0 +1,159 @@
+syntax = "proto3";
+
+package auth.v1;
+
+import "auth/v1/auth.proto";
+import "google/protobuf/timestamp.proto";
+
+// The admin page's own sign-in: Google only, an account flagged operator only, a session of its own (cp_admin). And
+// where the accounts came from, counted.
+service AdminService {
+  rpc StartSignIn(AdminStartSignInRequest) returns (AdminStartSignInResponse);
+
+  // PermissionDenied for a Google account no operator holds; FailedPrecondition to start again.
+  rpc CompleteSignIn(AdminCompleteSignInRequest) returns (AdminCompleteSignInResponse);
+
+  rpc SignOut(AdminSignOutRequest) returns (AdminSignOutResponse);
+
+  // The account the cookie names, when it operates: the admin page's own. Unauthenticated with no cookie.
+  rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse);
+
+  // The admin page's half of connecting an app such as Claude over OAuth: what asks to operate as the caller, read
+  // from the request the authorization endpoint sent the browser to the page with. FailedPrecondition for a request
+  // past its time, InvalidArgument for one this server did not seal.
+  rpc DescribeConnection(DescribeConnectionRequest) returns (DescribeConnectionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The operator lets the app in: where to send the browser back, with an authorization code the app trades for its
+  // tokens. Only the page's session makes this call, and the code is for the account of that session.
+  rpc ApproveConnection(ApproveConnectionRequest) returns (ApproveConnectionResponse);
+
+  // How many accounts came from each source on each UTC day of a window: TikTok (clickplanet.lol/t), YouTube (/y), a
+  // player's link or video, or unknown. Read from the address the browser first opened, when the account was
+  // made, guests included. A deleted account's arrival still counts, so a day's count never shrinks. A day and a source
+  // with no account are not listed. TikTok was counted apart from 2026-11-20; before, its arrivals are unknown.
+  rpc CountArrivals(CountArrivalsRequest) returns (CountArrivalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // How many accounts the page asked whether they want alerts on their phone, how many said yes and no, and how many
+  // then allowed or blocked the browser's prompt, by the device of each step and apart for the re-ask, in a window. An account asked on two devices counts on each. A deleted account's steps still
+  // count. A step and a device with no account are not listed.
+  rpc CountPushAsks(CountPushAsksRequest) returns (CountPushAsksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message AdminStartSignInRequest {}
+
+message AdminStartSignInResponse {
+  string authorization_url = 1;
+}
+
+message AdminCompleteSignInRequest {
+  string code = 1;
+  string state = 2;
+}
+
+message AdminCompleteSignInResponse {
+  string account_id = 1;
+}
+
+message AdminSignOutRequest {}
+
+message AdminSignOutResponse {}
+
+message WhoAmIRequest {}
+
+message WhoAmIResponse {
+  string account_id = 1;
+}
+
+message DescribeConnectionRequest {
+  string request = 1;
+}
+
+message DescribeConnectionResponse {
+  // As the app named itself when it registered: shown to the operator, and trusted for nothing.
+  string client_name = 1;
+  // The host the browser goes back to, which the operator can check.
+  string redirect_host = 2;
+  // Where to send the browser to refuse: the app's own callback, with access_denied.
+  string deny_url = 3;
+}
+
+message ApproveConnectionRequest {
+  string request = 1;
+}
+
+message ApproveConnectionResponse {
+  string redirect_url = 1;
+}
+
+// Where an account came from, by the tag of the first address it opened.
+enum ArrivalSource {
+  ARRIVAL_SOURCE_UNSPECIFIED = 0;
+  // A tag nobody posted, or none: the site typed alone, an old link, a streamer's own link.
+  ARRIVAL_SOURCE_UNKNOWN = 1;
+  // clickplanet.lol/y, and the old ?s=yt.
+  ARRIVAL_SOURCE_YOUTUBE = 2;
+  // clickplanet.lol/t.
+  ARRIVAL_SOURCE_TIKTOK = 3;
+  // A player's link, pressed: clickplanet.lol/r.
+  ARRIVAL_SOURCE_RECRUIT = 4;
+  // The address a player's video shows, typed: clickplanet.lol/v.
+  ARRIVAL_SOURCE_RECRUIT_VIDEO = 5;
+
+  reserved 6;
+  reserved "ARRIVAL_SOURCE_CRAZYGAMES";
+}
+
+message CountArrivalsRequest {
+  // The accounts made in [since, until). Unset is from the first arrival kept, and until now. A day cut by either is
+  // counted for its part in the window only.
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+}
+
+message CountArrivalsResponse {
+  // The oldest day first.
+  repeated ArrivalCount counts = 1;
+}
+
+message ArrivalCount {
+  // The UTC day, as YYYY-MM-DD.
+  string day = 1;
+  ArrivalSource source = 2;
+  // The accounts made that day by an arrival from that source.
+  uint32 accounts = 3;
+}
+
+enum PushAskStep {
+  PUSH_ASK_STEP_UNSPECIFIED = 0;
+  PUSH_ASK_STEP_SHOWN = 1;
+  PUSH_ASK_STEP_YES = 2;
+  PUSH_ASK_STEP_NO = 3;
+  // The browser's prompt, shown after a yes: the player allowed the notifications, or blocked them.
+  PUSH_ASK_STEP_GRANTED = 4;
+  PUSH_ASK_STEP_DENIED = 5;
+}
+
+message CountPushAsksRequest {
+  // The steps taken in [since, until). Unset is from the first step kept, and until now.
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+}
+
+message CountPushAsksResponse {
+  repeated PushAskCount counts = 1;
+}
+
+message PushAskCount {
+  PushAskStep step = 1;
+  Device device = 2;
+  // The accounts that took that step on that device in the window.
+  uint32 accounts = 3;
+  // The steps of the one ask again of an account that said yes to the fake door, counted apart.
+  bool reask = 4;
+}

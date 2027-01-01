@@ -1,10 +1,7 @@
 package cpsession_test
 
 import (
-	"crypto/ed25519"
 	"encoding/base64"
-	"encoding/binary"
-	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpipscope"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpsession"
 )
 
@@ -95,31 +91,20 @@ func TestAnUnsetTTLTakesTheDefault(t *testing.T) {
 	signer, err := cpsession.NewSigner(signing)
 	require.NoError(t, err)
 
-	token, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	token, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 	assert.Equal(t, now.Add(time.Hour), token.ExpiresAt)
-}
-
-func TestTheTwoHalvesOfOneBlockAgree(t *testing.T) {
-	signer, verifier := newPair(t)
-
-	token, err := signer.Mint("1.2.3.4", cpsession.Nobody, now)
-	require.NoError(t, err)
-
-	_, err = verifier.Verify(token.Value, "1.2.3.4", now)
-	assert.NoError(t, err, "planet builds its verifier from the public half of the block auth mints with")
 }
 
 func TestAMintedTokenVerifiesForTheAddressItWasMintedFor(t *testing.T) {
 	signer, verifier := newPair(t)
 
-	token, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	token, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 	assert.Equal(t, now.Add(ttl), token.ExpiresAt)
 
 	claims, err := verifier.Verify(token.Value, "203.0.113.7", now)
 	require.NoError(t, err)
-	assert.Equal(t, token.ID, claims.ID)
 	assert.Equal(t, cpsession.NoAccount, claims.Account)
 }
 
@@ -163,28 +148,6 @@ func TestAGuestCannotMarkItsTokenLinked(t *testing.T) {
 	assert.ErrorIs(t, err, cpsession.ErrBadSignature)
 }
 
-func TestATokenMintedBeforeTheLinkedByteVerifiesAsNotLinked(t *testing.T) {
-	_, verifier := newPair(t)
-	secret, _ := cpsession.TestKeyPair()
-	seed, err := hex.DecodeString(secret)
-	require.NoError(t, err)
-	account := cpsession.AccountID(uuid.MustParse("01926c6e-7a4b-7c3d-8e9f-0a1b2c3d4e5f"))
-
-	payload := make([]byte, 0, linkedAt)
-	payload = append(payload, 1)
-	payload = binary.BigEndian.AppendUint64(payload, uint64(now.Add(ttl).UnixMilli()))
-	payload = append(payload, 1, 2, 3, 4, 5, 6, 7, 8)
-	payload = append(payload, account[:]...)
-	signed := append(append([]byte{}, payload...), cpipscope.Of("203.0.113.7")...)
-	token := append(append([]byte{}, payload...), ed25519.Sign(ed25519.NewKeyFromSeed(seed), signed)...)
-
-	claims, err := verifier.Verify(encode(token), "203.0.113.7", now)
-	require.NoError(t, err)
-	assert.Equal(t, account, claims.Account)
-	assert.False(t, claims.Linked)
-	assert.True(t, claims.Attested, "every mint before version 3 followed a Turnstile check")
-}
-
 func TestATokenSaysWhetherItWasMintedAfterATurnstileCheck(t *testing.T) {
 	signer, verifier := newPair(t)
 	account := cpsession.AccountID(uuid.MustParse("01926c6e-7a4b-7c3d-8e9f-0a1b2c3d4e5f"))
@@ -214,29 +177,6 @@ func TestATokenThatOnlyNamesItsHolderCannotClaimTheCheck(t *testing.T) {
 	assert.ErrorIs(t, err, cpsession.ErrBadSignature)
 }
 
-func TestATokenMintedBeforeTheAttestedByteVerifiesAsAttested(t *testing.T) {
-	_, verifier := newPair(t)
-	secret, _ := cpsession.TestKeyPair()
-	seed, err := hex.DecodeString(secret)
-	require.NoError(t, err)
-	account := cpsession.AccountID(uuid.MustParse("01926c6e-7a4b-7c3d-8e9f-0a1b2c3d4e5f"))
-
-	payload := make([]byte, 0, attestedAt)
-	payload = append(payload, 2)
-	payload = binary.BigEndian.AppendUint64(payload, uint64(now.Add(ttl).UnixMilli()))
-	payload = append(payload, 1, 2, 3, 4, 5, 6, 7, 8)
-	payload = append(payload, account[:]...)
-	payload = append(payload, 1)
-	signed := append(append([]byte{}, payload...), cpipscope.Of("203.0.113.7")...)
-	token := append(append([]byte{}, payload...), ed25519.Sign(ed25519.NewKeyFromSeed(seed), signed)...)
-
-	claims, err := verifier.Verify(encode(token), "203.0.113.7", now)
-	require.NoError(t, err)
-	assert.Equal(t, account, claims.Account)
-	assert.True(t, claims.Linked)
-	assert.True(t, claims.Attested, "every mint before version 3 followed a Turnstile check")
-}
-
 func TestASwappedAccountDoesNotVerify(t *testing.T) {
 	signer, verifier := newPair(t)
 
@@ -254,7 +194,7 @@ func TestASwappedAccountDoesNotVerify(t *testing.T) {
 func TestATokenIsRefusedForAnotherAddress(t *testing.T) {
 	signer, verifier := newPair(t)
 
-	token, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	token, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
 	_, err = verifier.Verify(token.Value, "203.0.113.8", now)
@@ -264,7 +204,7 @@ func TestATokenIsRefusedForAnotherAddress(t *testing.T) {
 func TestATokenIsRefusedOnceItHasExpired(t *testing.T) {
 	signer, verifier := newPair(t)
 
-	token, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	token, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
 	_, err = verifier.Verify(token.Value, "203.0.113.7", now.Add(ttl-time.Second))
@@ -277,7 +217,7 @@ func TestATokenIsRefusedOnceItHasExpired(t *testing.T) {
 func TestATokenIsRefusedByAVerifierHoldingAnotherKey(t *testing.T) {
 	signer, _ := newPair(t)
 
-	token, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	token, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
 	other, err := cpsession.NewVerifier("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a")
@@ -290,7 +230,7 @@ func TestATokenIsRefusedByAVerifierHoldingAnotherKey(t *testing.T) {
 func TestAnExtendedExpiryDoesNotVerify(t *testing.T) {
 	signer, verifier := newPair(t)
 
-	token, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	token, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
 	raw := decode(t, token.Value)
@@ -305,20 +245,22 @@ func TestAnExtendedExpiryDoesNotVerify(t *testing.T) {
 func TestATokenOfAnotherVersionIsMalformed(t *testing.T) {
 	signer, verifier := newPair(t)
 
-	token, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	token, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
-	raw := decode(t, token.Value)
-	raw[0] = cpsession.Version + 1
+	for _, version := range []byte{cpsession.Version - 1, cpsession.Version + 1} {
+		raw := decode(t, token.Value)
+		raw[0] = version
 
-	_, err = verifier.Verify(encode(raw), "203.0.113.7", now)
-	assert.ErrorIs(t, err, cpsession.ErrMalformed)
+		_, err = verifier.Verify(encode(raw), "203.0.113.7", now)
+		assert.ErrorIs(t, err, cpsession.ErrMalformed)
+	}
 }
 
 func TestMalformedTokensAreRefusedRatherThanPanicking(t *testing.T) {
 	signer, verifier := newPair(t)
 
-	valid, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	valid, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
 	for name, value := range map[string]string{
@@ -339,10 +281,10 @@ func TestMalformedTokensAreRefusedRatherThanPanicking(t *testing.T) {
 func TestTwoMintsProduceDifferentTokensAndIDs(t *testing.T) {
 	signer, _ := newPair(t)
 
-	first, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	first, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
-	second, err := signer.Mint("203.0.113.7", cpsession.Nobody, now)
+	second, err := signer.Mint("203.0.113.7", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
 	assert.NotEqual(t, first.Value, second.Value)
@@ -366,21 +308,23 @@ func TestADisabledBlockNeedsNoSeed(t *testing.T) {
 func TestAV6TokenVerifiesAcrossItsOwnPrefix(t *testing.T) {
 	signer, verifier := newPair(t)
 
-	token, err := signer.Mint("2001:db8:1:2::1", cpsession.Nobody, now)
+	token, err := signer.Mint("2001:db8:1:2::1", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
-	claims, err := verifier.Verify(token.Value, "2001:db8:1:2:aaaa:bbbb:cccc:dddd", now)
+	_, err = verifier.Verify(token.Value, "2001:db8:1:2:aaaa:bbbb:cccc:dddd", now)
 	require.NoError(t, err)
-	assert.Equal(t, token.ID, claims.ID)
 }
 
 func TestAV6TokenIsRefusedOutsideItsPrefix(t *testing.T) {
 	signer, verifier := newPair(t)
 
-	token, err := signer.Mint("2001:db8:1:2::1", cpsession.Nobody, now)
+	token, err := signer.Mint("2001:db8:1:2::1", cpsession.Holder{}, now)
 	require.NoError(t, err)
 
 	_, err = verifier.Verify(token.Value, "2001:db8:1:3::1", now)
+	assert.ErrorIs(t, err, cpsession.ErrBadSignature)
+
+	_, err = verifier.Verify(token.Value, "192.0.2.1", now)
 	assert.ErrorIs(t, err, cpsession.ErrBadSignature)
 }
 

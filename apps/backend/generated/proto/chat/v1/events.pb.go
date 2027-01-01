@@ -7,6 +7,7 @@
 package chatv1
 
 import (
+	v1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/support/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
@@ -84,10 +85,13 @@ func (x *MessageSent) GetSentAt() *timestamppb.Timestamp {
 }
 
 type AccountMuted struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	MutedAt       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=muted_at,json=mutedAt,proto3" json:"muted_at,omitempty"`
-	Duration      *durationpb.Duration   `protobuf:"bytes,3,opt,name=duration,proto3" json:"duration,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	MutedAt   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=muted_at,json=mutedAt,proto3" json:"muted_at,omitempty"`
+	Duration  *durationpb.Duration   `protobuf:"bytes,3,opt,name=duration,proto3" json:"duration,omitempty"`
+	MuteId    string                 `protobuf:"bytes,4,opt,name=mute_id,json=muteId,proto3" json:"mute_id,omitempty"`
+	// What the mute takes away: the chat announces a mute of the GIFs as such.
+	Kind          MuteKind `protobuf:"varint,5,opt,name=kind,proto3,enum=chat.v1.MuteKind" json:"kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -143,22 +147,124 @@ func (x *AccountMuted) GetDuration() *durationpb.Duration {
 	return nil
 }
 
+func (x *AccountMuted) GetMuteId() string {
+	if x != nil {
+		return x.MuteId
+	}
+	return ""
+}
+
+func (x *AccountMuted) GetKind() MuteKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MuteKind_MUTE_KIND_CHAT
+}
+
+// The chat's judge closed a report support told, in the transaction that acts on it. The chat hears it and asks support
+// to close the report.
+type ReportJudged struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DecisionId string                 `protobuf:"bytes,5,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	ReportId   string                 `protobuf:"bytes,1,opt,name=report_id,json=reportId,proto3" json:"report_id,omitempty"`
+	Outcome    v1.ReportOutcome       `protobuf:"varint,2,opt,name=outcome,proto3,enum=support.v1.ReportOutcome" json:"outcome,omitempty"`
+	// Why, in the judge's words.
+	Comment       string                 `protobuf:"bytes,3,opt,name=comment,proto3" json:"comment,omitempty"`
+	JudgedAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=judged_at,json=judgedAt,proto3" json:"judged_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportJudged) Reset() {
+	*x = ReportJudged{}
+	mi := &file_chat_v1_events_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportJudged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportJudged) ProtoMessage() {}
+
+func (x *ReportJudged) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_events_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportJudged.ProtoReflect.Descriptor instead.
+func (*ReportJudged) Descriptor() ([]byte, []int) {
+	return file_chat_v1_events_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReportJudged) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+func (x *ReportJudged) GetReportId() string {
+	if x != nil {
+		return x.ReportId
+	}
+	return ""
+}
+
+func (x *ReportJudged) GetOutcome() v1.ReportOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return v1.ReportOutcome(0)
+}
+
+func (x *ReportJudged) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
+}
+
+func (x *ReportJudged) GetJudgedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.JudgedAt
+	}
+	return nil
+}
+
 var File_chat_v1_events_proto protoreflect.FileDescriptor
 
 const file_chat_v1_events_proto_rawDesc = "" +
 	"\n" +
-	"\x14chat/v1/events.proto\x12\achat.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x80\x01\n" +
+	"\x14chat/v1/events.proto\x12\achat.v1\x1a\x12chat/v1/chat.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16support/v1/admin.proto\"\x80\x01\n" +
 	"\vMessageSent\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x02 \x01(\tR\taccountId\x123\n" +
-	"\asent_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\"\x9b\x01\n" +
+	"\asent_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\"\xdb\x01\n" +
 	"\fAccountMuted\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x125\n" +
 	"\bmuted_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\amutedAt\x125\n" +
-	"\bduration\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\bdurationB\xa5\x01\n" +
+	"\bduration\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\bduration\x12\x17\n" +
+	"\amute_id\x18\x04 \x01(\tR\x06muteId\x12%\n" +
+	"\x04kind\x18\x05 \x01(\x0e2\x11.chat.v1.MuteKindR\x04kind\"\xd4\x01\n" +
+	"\fReportJudged\x12\x1f\n" +
+	"\vdecision_id\x18\x05 \x01(\tR\n" +
+	"decisionId\x12\x1b\n" +
+	"\treport_id\x18\x01 \x01(\tR\breportId\x123\n" +
+	"\aoutcome\x18\x02 \x01(\x0e2\x19.support.v1.ReportOutcomeR\aoutcome\x12\x18\n" +
+	"\acomment\x18\x03 \x01(\tR\acomment\x127\n" +
+	"\tjudged_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bjudgedAtB\xa5\x01\n" +
 	"\vcom.chat.v1B\vEventsProtoP\x01ZLgithub.com/raphoester/clickplanet.lol-backend/generated/proto/chat/v1;chatv1\xa2\x02\x03CXX\xaa\x02\aChat.V1\xca\x02\aChat\\V1\xe2\x02\x13Chat\\V1\\GPBMetadata\xea\x02\bChat::V1b\x06proto3"
 
 var (
@@ -173,22 +279,28 @@ func file_chat_v1_events_proto_rawDescGZIP() []byte {
 	return file_chat_v1_events_proto_rawDescData
 }
 
-var file_chat_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_chat_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_chat_v1_events_proto_goTypes = []any{
 	(*MessageSent)(nil),           // 0: chat.v1.MessageSent
 	(*AccountMuted)(nil),          // 1: chat.v1.AccountMuted
-	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 3: google.protobuf.Duration
+	(*ReportJudged)(nil),          // 2: chat.v1.ReportJudged
+	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 4: google.protobuf.Duration
+	(MuteKind)(0),                 // 5: chat.v1.MuteKind
+	(v1.ReportOutcome)(0),         // 6: support.v1.ReportOutcome
 }
 var file_chat_v1_events_proto_depIdxs = []int32{
-	2, // 0: chat.v1.MessageSent.sent_at:type_name -> google.protobuf.Timestamp
-	2, // 1: chat.v1.AccountMuted.muted_at:type_name -> google.protobuf.Timestamp
-	3, // 2: chat.v1.AccountMuted.duration:type_name -> google.protobuf.Duration
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	3, // 0: chat.v1.MessageSent.sent_at:type_name -> google.protobuf.Timestamp
+	3, // 1: chat.v1.AccountMuted.muted_at:type_name -> google.protobuf.Timestamp
+	4, // 2: chat.v1.AccountMuted.duration:type_name -> google.protobuf.Duration
+	5, // 3: chat.v1.AccountMuted.kind:type_name -> chat.v1.MuteKind
+	6, // 4: chat.v1.ReportJudged.outcome:type_name -> support.v1.ReportOutcome
+	3, // 5: chat.v1.ReportJudged.judged_at:type_name -> google.protobuf.Timestamp
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_chat_v1_events_proto_init() }
@@ -196,13 +308,14 @@ func file_chat_v1_events_proto_init() {
 	if File_chat_v1_events_proto != nil {
 		return
 	}
+	file_chat_v1_chat_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chat_v1_events_proto_rawDesc), len(file_chat_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

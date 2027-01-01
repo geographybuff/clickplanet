@@ -12,8 +12,6 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/internal/player/internal/players"
 	"github.com/raphoester/clickplanet.lol-backend/internal/player/internal/presence"
 	"github.com/raphoester/clickplanet.lol-backend/internal/player/internal/presence/inmemory_visit_storage"
-	"github.com/raphoester/clickplanet.lol-backend/internal/player/internal/titles"
-	"github.com/raphoester/clickplanet.lol-backend/internal/player/internal/wearing"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
 
@@ -24,17 +22,14 @@ func account(n int) players.AccountID {
 }
 
 func visit(n int, tag players.Tag, at time.Time) presence.Visit {
-	author := wearing.AuthorOf(players.GuestAuthor(players.GuestCode(tag), players.Streak{}), titles.Standing{})
-	return presence.NewVisit(account(n), author, tag, "fr", at)
+	shown := players.GuestPlayer(players.GuestCode(tag))
+	return presence.NewVisit(account(n), shown, tag, "fr", at)
 }
 
-var (
-	ada   = wearing.AuthorOf(players.NamedAuthor(players.ProfileOf(players.AccountID{}, "Ada_L", time.Time{}, false, 0), players.Streak{}), titles.Standing{})
-	og, _ = titles.NewCatalog().StandingOf("og")
-)
+var ada = players.NamedPlayer(players.ProfileSnapshot{Name: "Ada_L"}.Restore())
 
-func named(visit presence.Visit, author wearing.Author) presence.Visit {
-	return visit.For(visit.Account(), author)
+func named(visit presence.Visit, shown players.Player) presence.Visit {
+	return visit.For(visit.Account(), shown)
 }
 
 func withoutKeys(visits []presence.Visit) []presence.Visit {
@@ -69,12 +64,60 @@ func accounts(visits []presence.Visit) []players.AccountID {
 	return ids
 }
 
+func TestServerFlagsOverrideStaleTabsAndCannotBeForgedByAnAnnouncement(t *testing.T) {
+	clock := cptime.NewFixedClock(start)
+	s := inmemory_visit_storage.New(clock)
+	first, other := visit(1, "one", start), visit(2, "two", start)
+	s.Record(first)
+	roster, changes := s.Subscribe(t.Context())
+	require.Len(t, roster, 1)
+	key := roster[0].Key()
+	s.Record(first.WithCountry("void"))
+	require.Empty(t, changesOf(t, changes))
+	require.Equal(t, "fr", presence.EntryOf(s.Visits()[0]).Country())
+	flags := map[players.AccountID]string{first.Account(): "void", other.Account(): "void"}
+	s.SetFlags(flags)
+	got := changesOf(t, changes)
+	require.Len(t, got, 1)
+	require.Equal(t, key, got[0].Entry().Key())
+	require.Equal(t, "void", got[0].Entry().Country())
+	s.Record(first)
+	s.Record(first.WithCountry("void"))
+	s.SetFlags(flags)
+	require.Empty(t, changesOf(t, changes))
+	now, _ := s.Subscribe(t.Context())
+	require.Len(t, now, 1)
+	require.Equal(t, "void", now[0].Country())
+	clock.Advance(time.Minute)
+	s.SetFlags(nil)
+	got = changesOf(t, changes)
+	require.Len(t, got, 1)
+	require.Equal(t, "fr", got[0].Entry().Country())
+	require.Equal(t, key, got[0].Entry().Key())
+	require.Equal(t, start, s.LastVisitAt(first.Account()))
+	clock.Advance(presence.TTL)
+	s.SetFlags(flags)
+	require.Empty(t, changesOf(t, changes))
+}
+
+func TestAReconnectedRosterUsesRestoredFlagsEvenOnTheFirstVisit(t *testing.T) {
+	s := inmemory_visit_storage.New(cptime.NewFixedClock(start))
+	s.SetFlags(map[players.AccountID]string{account(1): "void"})
+	s.Record(visit(1, "one", start))
+	s.Record(visit(2, "two", start).WithCountry("void"))
+	roster, _ := s.Subscribe(t.Context())
+	require.Len(t, roster, 2)
+	for _, line := range roster {
+		require.Equal(t, line.Account() == account(1), line.Country() == "void")
+	}
+}
+
 func TestALaterVisitReplacesTheAccountsLastOne(t *testing.T) {
 	storage := inmemory_visit_storage.New(cptime.NewFixedClock(start))
 
 	storage.Record(visit(1, "aaaaaa", start))
 	base := visit(1, "bbbbbb", start.Add(time.Second))
-	later := presence.NewVisit(base.Account(), base.Author(), base.Tag(), "de", base.At())
+	later := presence.NewVisit(base.Account(), base.Player(), base.Tag(), "de", base.At())
 	storage.Record(later)
 
 	assert.Equal(t, []presence.Visit{later}, withoutKeys(storage.Visits()))
@@ -151,7 +194,7 @@ func TestAMoveToTheSameAccountRenamesIt(t *testing.T) {
 	storage.Move(account(1), account(1), ada)
 
 	require.Len(t, storage.Visits(), 1)
-	assert.Equal(t, ada, storage.Visits()[0].Author())
+	assert.Equal(t, ada, storage.Visits()[0].Player())
 }
 
 func TestAMoveReplacesTheVisitTheAccountHeld(t *testing.T) {
@@ -184,40 +227,14 @@ func TestARenameKeepsEverythingButTheName(t *testing.T) {
 	assert.Equal(t, []presence.Visit{renamed}, withoutKeys(storage.Visits()))
 }
 
-func TestARenameKeepsTheTitleWorn(t *testing.T) {
+func TestARenameKeepsTheColor(t *testing.T) {
 	storage := inmemory_visit_storage.New(cptime.NewFixedClock(start))
-	storage.Record(named(visit(1, "aaaaaa", start), wearing.AuthorOf(players.NamedAuthor(players.ProfileOf(players.AccountID{}, "Ada", time.Time{}, false, 0), players.Streak{}), og)))
+	storage.Record(named(visit(1, "aaaaaa", start), players.NamedPlayer(players.ProfileSnapshot{Name: "Ada", Color: 3}.Restore())))
 
 	storage.Rename(account(1), "Ada_L")
 
 	require.Len(t, storage.Visits(), 1)
-	assert.Equal(t, wearing.AuthorOf(players.NamedAuthor(players.ProfileOf(players.AccountID{}, "Ada_L", time.Time{}, false, 0), players.Streak{}), og), storage.Visits()[0].Author())
-}
-
-func TestAWornTitleShowsOnTheLineAndIsAChange(t *testing.T) {
-	storage := inmemory_visit_storage.New(cptime.NewFixedClock(start))
-	storage.Record(named(visit(1, "aaaaaa", start), ada))
-	_, changes := storage.Subscribe(t.Context())
-
-	storage.Wear(account(1), og)
-	storage.Wear(account(1), og)
-	storage.Wear(account(2), og)
-
-	require.Len(t, storage.Visits(), 1)
-	assert.Equal(t, ada.Wearing(og), storage.Visits()[0].Author())
-	read := changesOf(t, changes)
-	require.Len(t, read, 1, "wearing the title already worn is not a change")
-	assert.Equal(t, og, read[0].Entry().Title())
-}
-
-func TestAGuestLineWearsNoTitle(t *testing.T) {
-	storage := inmemory_visit_storage.New(cptime.NewFixedClock(start))
-	storage.Record(visit(1, "aaaaaa", start))
-
-	storage.Wear(account(1), og)
-
-	require.Len(t, storage.Visits(), 1)
-	assert.True(t, storage.Visits()[0].Author().Worn().Empty())
+	assert.Equal(t, players.NamedPlayer(players.ProfileSnapshot{Name: "Ada_L", Color: 3}.Restore()), storage.Visits()[0].Player())
 }
 
 func TestForgetTakesOnlyThatAccountOff(t *testing.T) {

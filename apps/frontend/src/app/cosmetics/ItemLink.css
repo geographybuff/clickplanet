@@ -1,0 +1,9 @@
+/* A door from a worn piece to the shop: a small navy button. Translated words wrap rather than overflow. */
+.item-link {
+    height: auto;
+    min-block-size: 36px;
+    max-inline-size: 100%;
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+}

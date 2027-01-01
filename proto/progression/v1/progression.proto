@@ -1,0 +1,226 @@
+syntax = "proto3";
+
+package progression.v1;
+
+import "missions/v1/kind.proto";
+import "planet/v1/planet.proto";
+import "progression/v1/title.proto";
+
+service ProgressionService {
+  rpc GetTitles(GetTitlesRequest) returns (GetTitlesResponse);
+
+  rpc WearTitle(WearTitleRequest) returns (WearTitleResponse);
+
+  rpc GetTakesByCountry(GetTakesByCountryRequest) returns (GetTakesByCountryResponse);
+
+  // The badges of a page of accounts, for the page to draw beside their names. At most 100 ids, or InvalidArgument.
+  rpc GetBadges(GetBadgesRequest) returns (GetBadgesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // A player's progression on its public card, beside player.v1's GetPlayer. NotFound for an account the other
+  // players do not see: a guest, one asked deleted, one never named.
+  rpc GetProgress(GetProgressRequest) returns (GetProgressResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The caller's own stats, a guest's too: what the page tells a newcomer from.
+  rpc GetStats(GetStatsRequest) returns (GetStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The caller's own level, with what each kind of mission pays.
+  rpc GetLevel(GetLevelRequest) returns (GetLevelResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // The titles the caller earns and the levels it reaches, as it gets them. Unauthenticated without a token.
+  rpc ListenForEvents(ListenForEventsRequest) returns (stream ProgressionEvent);
+}
+
+message Stats {
+  uint64 tiles_taken = 1;
+  uint32 streak_current = 2;
+  uint32 streak_best = 3;
+  string streak_last_day = 4;
+  // The streak freezes held as of today: the ones that keep the streak through the days missed since its last day are
+  // used already.
+  uint32 freezes_held = 5;
+  // The days a freeze kept on the streak as of today, as YYYY-MM-DD, in order: the days missed since its last day too.
+  repeated string frozen_days = 6;
+  // GetProgress reports the current maximum number of streak freezes an account may hold.
+  optional uint32 freeze_limit = 7;
+  // The number of additional freezes that can be stored before the next take.
+  optional uint32 freeze_slots = 8;
+}
+
+message CountryTiles {
+  string country_id = 1;
+  uint64 tiles = 2;
+}
+
+message GetTakesByCountryRequest {}
+
+message GetTakesByCountryResponse {
+  repeated CountryTiles plays_for = 1;
+  repeated CountryTiles plays_against = 2;
+}
+
+message GetTitlesRequest {}
+
+message GetTitlesResponse {
+  Title worn = 1;
+  repeated Title wearable = 2;
+  repeated Track tracks = 3;
+}
+
+message Track {
+  string id = 1;
+  string name = 2;
+  uint64 progress = 3;
+  repeated Step steps = 4;
+}
+
+message Step {
+  Title title = 1;
+  uint64 threshold = 2;
+  bool earned = 3;
+}
+
+message WearTitleRequest {
+  string title_id = 1;
+}
+
+message WearTitleResponse {
+  Title worn = 1;
+}
+
+message GetBadgesRequest {
+  repeated string account_ids = 1;
+}
+
+// Only the accounts with a badge to show, once each: an unknown one, a guest, one asked deleted, or one with neither a
+// streak nor a title is left out.
+message GetBadgesResponse {
+  repeated Badge badges = 1;
+}
+
+// What is drawn beside a player's name: its streak as of today, and the title it wears.
+message Badge {
+  string account_id = 1;
+  uint32 streak = 2;
+  Title worn_title = 3;
+}
+
+message GetStatsRequest {}
+
+message GetStatsResponse {
+  Stats stats = 1;
+}
+
+message GetProgressRequest {
+  string account_id = 1;
+}
+
+message GetProgressResponse {
+  Progress progress = 1;
+}
+
+message Progress {
+  Stats stats = 1;
+  repeated Title titles = 2;
+  Title worn_title = 3;
+  repeated CountryTiles plays_for = 4;
+  repeated CountryTiles plays_against = 5;
+  // Unset when none is kept: a guest, or an account no fact has raised yet.
+  Level level = 6;
+}
+
+// The level kept and its bar's thresholds, with the XP of now: it can pass next_level_xp until the raise lands.
+message Level {
+  uint32 level = 1;
+  uint64 xp = 2;
+  uint64 level_xp = 3;
+  uint64 next_level_xp = 4;
+}
+
+message GetLevelRequest {}
+
+message GetLevelResponse {
+  // Unset when none is kept: a guest, or an account no fact has raised yet.
+  Level level = 1;
+  repeated MissionRate mission_rates = 2;
+  // Each kind a level unlocks, at its level, for the page to draw a locked kind. A kind not here unlocks at no level:
+  // whether anyone may draw it is the bonuses' open_kinds (bonuses.v1.GetGrantRulesResponse).
+  repeated Unlock unlocks = 3;
+  // What each source of XP pays but the missions, which pay by kind (mission_rates), for the page to say how to gain XP.
+  repeated XpRate xp_rates = 4;
+}
+
+// From this level on, a box or a right answer may be drawn as this kind while the bonuses' gates are on.
+message Unlock {
+  planet.v1.BonusKind kind = 1;
+  uint32 level = 2;
+}
+
+// What gives XP: one value per source of the server's scale. A message sent gives none, so it has none.
+enum XpSource {
+  XP_SOURCE_UNSPECIFIED = 0;
+  // A tile taken.
+  XP_SOURCE_TILES_TAKEN = 1;
+  // A day played: the first take, or paid action on the world Void, of a UTC day.
+  XP_SOURCE_DAYS_PLAYED = 2;
+  // A mission done, its goal times its kind's rate.
+  XP_SOURCE_MISSIONS_DONE = 3;
+  XP_SOURCE_BOMBS_DROPPED = 4;
+  XP_SOURCE_BOXES_CAUGHT = 5;
+  // A quiz answered right: a wrong answer gives nothing.
+  XP_SOURCE_RIGHT_ANSWERS = 6;
+  // A tile a fortify shielded.
+  XP_SOURCE_TILES_FORTIFIED = 7;
+  // A direct hit on the world Void.
+  XP_SOURCE_VOID_STRIKES = 8;
+}
+
+// Each one of the source's count pays xp / per XP, floored on the total.
+message XpRate {
+  XpSource source = 1;
+  uint32 xp = 2;
+  uint32 per = 3;
+}
+
+// A mission of this kind pays goal × xp / per XP, floored.
+message MissionRate {
+  missions.v1.MissionKind kind = 1;
+  uint32 xp = 2;
+  uint32 per = 3;
+}
+
+message ListenForEventsRequest {}
+
+message ProgressionEvent {
+  oneof event {
+    Heartbeat heartbeat = 1;
+    TitleEarned title_earned = 2;
+    Level level_reached = 3;
+    XpGained xp_gained = 4;
+  }
+}
+
+// The XP the caller's last facts gave, by source, and its level on its bar after them. Told only to an account with a
+// level kept, before the level_reached the same facts bring.
+message XpGained {
+  repeated XpGain gains = 1;
+  Level level = 2;
+}
+
+message XpGain {
+  XpSource source = 1;
+  uint64 xp = 2;
+}
+
+message Heartbeat {}
+
+message TitleEarned {
+  Title title = 1;
+}

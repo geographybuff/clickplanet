@@ -2,6 +2,7 @@ package sequencer
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -11,23 +12,34 @@ import (
 
 const Name = "sequencer"
 
-type Config struct {
+type Rules struct {
+	Enabled bool
+
 	MinSteps int
 	MinShare float64
 
 	CertainSteps int
 	CertainShare float64
+}
 
+func (r Rules) Validate() error {
+	return errors.Join(
+		detect.Positive("minSteps", r.MinSteps),
+		detect.Positive("minShare", r.MinShare),
+		detect.Share("minShare", r.MinShare),
+		detect.AtLeast("certainSteps", r.CertainSteps, "minSteps", r.MinSteps),
+		detect.AtLeast("certainShare", r.CertainShare, "minShare", r.MinShare),
+		detect.Share("certainShare", r.CertainShare),
+	)
+}
+
+type Config struct {
 	TrackWindow time.Duration
 
 	SweepInterval time.Duration
 }
 
 const (
-	defaultMinSteps      = 40
-	defaultMinShare      = 0.75
-	defaultCertainSteps  = 200
-	defaultCertainShare  = 0.95
 	defaultTrackWindow   = 15 * time.Minute
 	defaultSweepInterval = time.Minute
 
@@ -35,24 +47,6 @@ const (
 )
 
 func (c Config) withDefaults() Config {
-	if c.MinSteps <= 0 {
-		c.MinSteps = defaultMinSteps
-	}
-	if c.MinShare <= 0 {
-		c.MinShare = defaultMinShare
-	}
-	if c.CertainSteps <= 0 {
-		c.CertainSteps = defaultCertainSteps
-	}
-	if c.CertainShare <= 0 {
-		c.CertainShare = defaultCertainShare
-	}
-	if c.CertainSteps < c.MinSteps {
-		c.CertainSteps = c.MinSteps
-	}
-	if c.CertainShare < c.MinShare {
-		c.CertainShare = c.MinShare
-	}
 	if c.TrackWindow <= 0 {
 		c.TrackWindow = defaultTrackWindow
 	}
@@ -62,13 +56,14 @@ func (c Config) withDefaults() Config {
 	return c
 }
 
-func New(config Config, clock cptime.Clock) *Watchdog {
+func New(config Config, rules func() Rules, clock cptime.Clock) *Watchdog {
 	if clock == nil {
 		clock = cptime.SystemClock{}
 	}
 
 	return &Watchdog{
 		config:  config.withDefaults(),
+		rules:   rules,
 		clock:   clock,
 		callers: make(map[string]*caller),
 	}
@@ -76,6 +71,7 @@ func New(config Config, clock cptime.Clock) *Watchdog {
 
 type Watchdog struct {
 	config Config
+	rules  func() Rules
 	clock  cptime.Clock
 
 	mu      sync.Mutex
@@ -85,24 +81,31 @@ type Watchdog struct {
 var _ detect.Watchdog = (*Watchdog)(nil)
 
 type caller struct {
-	lastTile uint32
-	seen     bool
+	lastTile     uint32
+	lastPosition detect.Point
+	lastMove     detect.Point
+	seen         bool
 
 	steps []step
 }
 
 type step struct {
-	at   time.Time
-	size int64
+	at         time.Time
+	size       int64
+	breaksLine bool
 }
 
 func (w *Watchdog) Name() string { return Name }
+
+func (w *Watchdog) Enabled() bool { return w.rules().Enabled }
 
 func (w *Watchdog) Attempted(detect.Click) {}
 
 func (w *Watchdog) Committed(detect.Click) {}
 
 func (w *Watchdog) Watch(click detect.Click) (detect.Verdict, detect.Evidence) {
+	rules := w.rules()
+
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
@@ -113,29 +116,34 @@ func (w *Watchdog) Watch(click detect.Click) (detect.Verdict, detect.Evidence) {
 	}
 
 	if c.seen {
+		move := displacement(c.lastPosition, click.Position)
 		c.record(step{
-			at:   click.At,
-			size: int64(click.Tile) - int64(c.lastTile),
-		}, w.config.TrackWindow, w.capacity())
+			at:         click.At,
+			size:       int64(click.Tile) - int64(c.lastTile),
+			breaksLine: !click.Position.Known() || doublesBack(c.lastMove, move),
+		}, w.config.TrackWindow, capacity(rules))
+		c.lastMove = move
 	}
 
 	c.lastTile = click.Tile
+	c.lastPosition = click.Position
 	c.seen = true
 
 	c.prune(click.At.Add(-w.config.TrackWindow))
 
-	if len(c.steps) < w.config.MinSteps {
+	if len(c.steps) < rules.MinSteps {
 		return detect.Clear, detect.Evidence{}
 	}
 
 	stride, share := c.stride()
 
-	if stride == 0 || share < w.config.MinShare {
+	if stride == 0 || share < rules.MinShare {
 		return detect.Clear, detect.Evidence{}
 	}
 
+	breaks := c.lineBreaks(stride)
 	verdict := detect.Suspect
-	if len(c.steps) >= w.config.CertainSteps && share >= w.config.CertainShare {
+	if len(c.steps) >= rules.CertainSteps && share >= rules.CertainShare && breaks > 0 {
 		verdict = detect.Certain
 	}
 
@@ -145,15 +153,37 @@ func (w *Watchdog) Watch(click detect.Click) (detect.Verdict, detect.Evidence) {
 			{Key: "stride", Value: stride},
 			{Key: "share", Value: share},
 			{Key: "steps", Value: len(c.steps)},
+			{Key: "breaks", Value: breaks},
 		},
 	}
 }
 
-func (w *Watchdog) capacity() int {
-	if w.config.CertainSteps > maxSamples {
-		return maxSamples
+func displacement(from, to detect.Point) detect.Point {
+	if !from.Known() || !to.Known() {
+		return detect.Point{}
 	}
-	return w.config.CertainSteps
+	return detect.Point{X: to.X - from.X, Y: to.Y - from.Y, Z: to.Z - from.Z}
+}
+
+// A gap in the land can lengthen a step along a row. A wrap to the
+// far end of the next row sends the stroke backwards.
+func doublesBack(a, b detect.Point) bool {
+	return a.X*b.X+a.Y*b.Y+a.Z*b.Z < 0
+}
+
+func (c *caller) lineBreaks(stride int64) int {
+	n := 0
+	for i := 1; i < len(c.steps); i++ {
+		s := c.steps[i]
+		if s.breaksLine && s.size == stride && c.steps[i-1].size == stride {
+			n++
+		}
+	}
+	return n
+}
+
+func capacity(rules Rules) int {
+	return min(rules.CertainSteps, maxSamples)
 }
 
 func (c *caller) record(s step, window time.Duration, capacity int) {

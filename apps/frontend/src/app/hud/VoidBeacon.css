@@ -1,0 +1,396 @@
+.void-beacon.panel-box {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: var(--space-2) var(--space-3);
+    background: radial-gradient(ellipse at left, color-mix(in srgb, var(--void-muscle) 20%, var(--panel-sunk)), var(--ink));
+    color: var(--text);
+    font-size: var(--text-s);
+    font-weight: var(--weight-text);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.menu-body > :is(.void-beacon, .void-choice-row) {
+    margin-bottom: var(--space-2);
+}
+
+.void-beacon:hover,
+.void-beacon:focus-visible {
+    border-color: var(--void-glint);
+}
+
+.void-beacon-mark {
+    width: 32px;
+    flex: none;
+}
+
+.void-beacon-overview {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: var(--space-3);
+}
+
+.void-beacon strong {
+    padding-top: var(--space-1);
+    font: normal var(--display-m)/1 var(--font-display);
+}
+
+.void-beacon-counts {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
+}
+
+.void-beacon-counts .void-heart-mark {
+    margin-inline-start: var(--space-1);
+}
+
+.void-beacon svg {
+    width: var(--text-s);
+    flex: none;
+    color: var(--text-muted);
+}
+
+.void-beacon .void-beacon-aim {
+    width: 20px;
+    margin-inline-start: auto;
+    color: var(--void-glint);
+}
+
+.void-heart-tip {
+    position: fixed;
+    z-index: 125;
+    pointer-events: none;
+    user-select: none;
+    display: grid;
+    gap: var(--space-1);
+    width: max-content;
+    box-sizing: border-box;
+    max-width: min(258px, calc(100vw - 24px));
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-m);
+    border: var(--outline-thin) solid var(--ink);
+    box-shadow: var(--drop-xs), inset 0 1px var(--line);
+    background: var(--panel-sunk);
+    color: var(--void-glint);
+    font-size: var(--text-s);
+    font-weight: var(--weight-text);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.void-heart-tip:has(.void-unlock), .void-heart-tip.void-exposed {
+    width: 268px;
+    max-width: calc(100vw - 24px);
+}
+
+.void-beacon .void-heart-mark,
+.void-heart-tip .void-heart-mark {
+    color: var(--void-muscle);
+    width: var(--text-s);
+    flex-shrink: 0;
+}
+
+.void-heart-tip strong {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text);
+    font-size: var(--text-m);
+    font-weight: var(--weight-text);
+}
+
+.void-heart-tip bdi {
+    margin-inline-start: auto;
+    white-space: nowrap;
+    color: var(--void-glint);
+}
+
+.void-heart-energy {
+    height: 5px;
+    background: var(--line);
+    border-radius: var(--radius-m);
+    overflow: hidden;
+}
+
+.void-heart-energy span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--void-muscle), var(--void-glint));
+}
+
+.void-balance {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-m);
+    background: var(--panel-raised);
+    box-shadow: var(--depth-box);
+    font-size: var(--text-m);
+}
+
+.void-exposed strong {
+    margin-top: var(--space-1);
+}
+
+.void-exposed .void-heart-mark, .void-exposed strong bdi {
+    color: var(--danger);
+}
+
+.void-exposed .void-heart-energy {
+    height: 11px;
+    margin: 2px 0 var(--space-1);
+    background: var(--panel-light);
+    box-shadow: var(--depth-well);
+}
+
+.void-exposed .void-heart-energy span {
+    background: linear-gradient(90deg, var(--clicks-warning), var(--danger));
+    box-shadow: inset 0 2px var(--gloss), inset 0 -2px var(--well-shadow);
+}
+
+.void-heart-level {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text);
+    margin-bottom: var(--space-1);
+}
+
+.void-heart-level > span {
+    flex-shrink: 0;
+    border-radius: var(--radius-s);
+    background: var(--void-muscle);
+    padding: var(--space-1) var(--space-2);
+    color: var(--ink);
+}
+
+.void-unlock {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: 2px;
+    border-top: 1px solid var(--line);
+    padding-top: var(--space-3);
+    color: var(--text);
+    --step: 22px;
+}
+
+.void-goal {
+    --fill: var(--gold);
+    display: grid;
+    position: relative;
+    grid-template-columns: var(--step) minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+}
+
+.void-goal::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    inset-inline-start: calc(var(--step) / 2 - 1px);
+    height: calc(50% + var(--space-3) + var(--space-1));
+    background: var(--line);
+    width: 2px;
+}
+
+.void-goal.complete {
+    --fill: var(--xp);
+}
+
+.void-goal.complete::before {
+    background: var(--fill);
+}
+
+.void-goal.waiting {
+    --fill: var(--text-muted);
+    color: var(--text-muted);
+}
+
+.void-step {
+    position: relative;
+    grid-row: 1 / 3;
+    border-radius: 50%;
+    height: var(--step);
+    display: grid;
+    place-items: center;
+    background: var(--fill);
+    color: var(--ink);
+}
+
+.void-step svg {
+    width: 15px;
+}
+
+.void-step .void-heart-mark {
+    color: var(--ink);
+}
+
+.void-unlock.void-colony {
+    margin-top: var(--space-2);
+}
+
+.void-colony .void-track[role="meter"] {
+    height: 11px;
+}
+
+.void-condition {
+    margin-inline-start: calc(var(--step) + var(--space-2));
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.void-condition::before {
+    content: "";
+    position: absolute;
+    margin-inline-start: calc(-1 * (var(--step) + var(--space-2)));
+    width: var(--step);
+    height: var(--step);
+    background: currentColor;
+    clip-path: polygon(27% 10%, 43% 10%, 43% 68%, 57% 68%, 57% 10%, 73% 10%, 73% 68%, 27% 68%);
+}
+
+.void-colony .void-reward canvas {
+    background: radial-gradient(closest-side, var(--void-muscle), transparent);
+}
+
+.void-reward:is(.arriving, .landed) > svg, .void-reward:is(.arriving, .landed) span {
+    color: var(--xp);
+}
+
+.void-reward.landed {
+    box-shadow: var(--depth-box), inset 0 0 0 1px var(--xp);
+}
+
+.waiting .void-step {
+    background: var(--panel-raised);
+    color: var(--text-muted);
+    box-shadow: var(--depth-box);
+}
+
+.void-goal bdi {
+    color: var(--fill);
+    font-size: var(--text-m);
+}
+
+.void-goal bdi span {
+    color: var(--text-soft);
+}
+
+.void-countdown {
+    display: flex;
+    gap: var(--space-1);
+    align-items: center;
+    color: var(--fill);
+}
+
+.void-countdown svg {
+    width: var(--text-s);
+}
+
+.void-track {
+    grid-column: 2 / -1;
+    height: 8px;
+    border-radius: var(--radius-s);
+    background: var(--panel-light);
+    box-shadow: var(--depth-well);
+    overflow: hidden;
+}
+
+.void-track span {
+    display: block;
+    height: 100%;
+    background: var(--fill);
+    border-radius: inherit;
+    box-shadow: inset 0 2px 0 var(--gloss), inset 0 -2px 0 var(--well-shadow);
+}
+
+.void-track[role="meter"] span {
+    border-inline-end: 2px solid var(--text);
+    box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .void-goal.active [role="progressbar"] span {
+        transition: width 1.5s linear;
+    }
+
+    .void-colony .void-track[role="meter"] span {
+        transition: width 240ms ease-out;
+    }
+}
+
+.void-reward {
+    display: grid;
+    position: relative;
+    align-items: center;
+    gap: var(--space-2);
+    grid-template-columns: var(--step) minmax(0, 1fr) 44px;
+    background: radial-gradient(circle at 90% 50%, color-mix(in srgb, var(--void-muscle) 55%, var(--panel)), transparent 32%),
+        linear-gradient(115deg, var(--panel-raised), var(--panel));
+    box-shadow: var(--depth-box);
+    margin-inline: calc(-1 * var(--space-1));
+    padding: var(--space-1);
+    border-radius: var(--radius-s);
+}
+
+.void-reward > svg {
+    width: 16px;
+    justify-self: center;
+    color: var(--gold);
+}
+
+.void-reward span {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--gold);
+    margin-bottom: 2px;
+}
+
+.void-reward canvas {
+    width: 44px;
+    height: 44px;
+    pointer-events: none;
+}
+
+.void-moving-hearts {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    color: var(--void-muscle);
+    font-variant-numeric: tabular-nums;
+}
+
+.void-heart-area {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+    color: var(--text);
+}
+
+.void-heart-area::before {
+    content: "";
+    flex-shrink: 0;
+    width: var(--text-s);
+    height: var(--text-s);
+    background: var(--void-muscle);
+    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+.void-heart-hint {
+    margin-top: var(--space-1);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-body);
+    text-wrap: pretty;
+}

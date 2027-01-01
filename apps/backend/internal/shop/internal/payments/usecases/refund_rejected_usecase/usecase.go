@@ -1,0 +1,70 @@
+package refund_rejected_usecase
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shop/internal/checkouts"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shop/internal/checkouts/usecases/stop_sales_usecase"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shop/internal/orders"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shop/internal/payments"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shop/internal/renewals"
+)
+
+type Refunder interface {
+	Expire(ctx context.Context, id checkouts.SessionID) error
+	Refund(ctx context.Context, intent payments.IntentID) error
+	Cancel(ctx context.Context, id renewals.SubscriptionID) error
+}
+
+func New(
+	clock cptime.Clock, opened checkouts.Store, paid payments.Store, renewed renewals.Store, stripe Refunder,
+) *UseCase {
+	return &UseCase{clock: clock, opened: opened, paid: paid, renewed: renewed, stripe: stripe}
+}
+
+type UseCase struct {
+	clock   cptime.Clock
+	opened  checkouts.Store
+	paid    payments.Store
+	renewed renewals.Store
+	stripe  Refunder
+}
+
+// Execute closes the pages still open for a rejected submission, cancels its renewals, then refunds every payment for
+// it: Stripe's refunds take its time back as any refund does. Told again, it refunds and cancels nothing twice.
+func (u *UseCase) Execute(ctx context.Context, submission string, at time.Time) error {
+	target, err := orders.ParseTarget(submission, "")
+	if err != nil {
+		return err //nolint:wrapcheck // the parse names it.
+	}
+	stop := stop_sales_usecase.UseCase{Clock: u.clock, Pages: u.opened, Renewals: u.renewed, Gateway: u.stripe}
+	if err := stop.Execute(ctx, target, at); err != nil {
+		return fmt.Errorf("stop selling rejected submission: %w", err)
+	}
+	paid, err := u.paid.OfTarget(ctx, target)
+	if err != nil {
+		return fmt.Errorf("failed to read the payments for %s: %w", submission, err)
+	}
+	for _, payment := range paid {
+		p := payment.TakeSnapshot()
+		if p.Order.AgreedAt.After(at) {
+			continue
+		}
+		if intent, ok := payment.Refundable(); ok {
+			claimed, err := u.paid.ClaimReturn(ctx, p.ID, payments.Provider)
+			if err != nil {
+				return fmt.Errorf("reserve rejected payment refund: %w", err)
+			}
+			if !claimed {
+				continue
+			}
+			if err := u.stripe.Refund(ctx, intent); err != nil {
+				return err //nolint:wrapcheck // the gateway names it.
+			}
+		}
+	}
+	return nil
+}

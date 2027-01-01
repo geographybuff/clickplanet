@@ -1,62 +1,81 @@
 .players-panel {
     display: flex;
     flex-direction: column;
-    padding-bottom: 36px;
+    gap: var(--space-3);
 }
 
 .players-group-title {
-    margin-top: 0;
-}
-
-.players-group + .players-group .players-group-title {
-    margin-top: var(--space-3);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
 }
 
 .players-group-count {
-    order: 1;
-    color: var(--text-muted);
+    font-family: var(--font-text);
+    font-size: var(--text-m);
+    font-weight: var(--weight-text);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-soft);
+    -webkit-text-stroke-width: 0;
+    text-shadow: none;
+    translate: 0 calc(-1 * var(--icon-rise));
 }
 
 .players-list {
+    display: flex;
+    flex-direction: column;
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
+/* Only the name opens the player card. The flag and worn badges stay outside its tap target. */
 .players-entry {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--space-2);
     min-width: 0;
-    padding: 6px var(--space-1);
+    min-height: 52px;
+    padding: var(--space-1) var(--space-2);
+}
+
+.players-entry + .players-entry {
+    border-block-start: 1px solid var(--line);
 }
 
 .players-entry-country {
+    display: flex;
     flex-shrink: 0;
-    font-size: var(--display-m);
+    font-size: var(--display-l);
 }
 
 .players-entry-country .country-flag {
-    margin-right: 0;
+    margin-inline-end: 0;
 }
 
 .players-entry-name {
     min-width: 0;
+    min-height: var(--tap);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     font-family: var(--font-text);
-    font-weight: 700;
+    font-weight: var(--weight-text);
     font-size: var(--text-l);
     color: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-name-lightness));
 }
 
-.players-empty {
-    margin: var(--space-2) var(--space-1);
+.players-entry-name:active {
+    color: var(--gold);
 }
 
-@media only screen and (max-width: 768px) {
-    .players-entry {
-        padding: 5px var(--space-1);
-    }
+.players-entry-end {
+    display: flex;
+    flex-shrink: 0;
+    margin-inline-start: auto;
+}
+
+.players-empty {
+    margin: var(--space-2) var(--space-1);
 }

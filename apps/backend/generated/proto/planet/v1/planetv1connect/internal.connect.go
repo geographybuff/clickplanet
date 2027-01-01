@@ -33,18 +33,206 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// InternalServiceGetTakesByCountryProcedure is the fully-qualified name of the InternalService's
-	// GetTakesByCountry RPC.
-	InternalServiceGetTakesByCountryProcedure = "/planet.v1.InternalService/GetTakesByCountry"
+	// InternalServiceReadOccupationProcedure is the fully-qualified name of the InternalService's
+	// ReadOccupation RPC.
+	InternalServiceReadOccupationProcedure = "/planet.v1.InternalService/ReadOccupation"
+	// InternalServiceApplyOccupationProcedure is the fully-qualified name of the InternalService's
+	// ApplyOccupation RPC.
+	InternalServiceApplyOccupationProcedure = "/planet.v1.InternalService/ApplyOccupation"
+	// InternalServiceGetMoveOfferProcedure is the fully-qualified name of the InternalService's
+	// GetMoveOffer RPC.
+	InternalServiceGetMoveOfferProcedure = "/planet.v1.InternalService/GetMoveOffer"
+	// InternalServiceMoveTilesProcedure is the fully-qualified name of the InternalService's MoveTiles
+	// RPC.
+	InternalServiceMoveTilesProcedure = "/planet.v1.InternalService/MoveTiles"
+	// InternalServiceLockTilesProcedure is the fully-qualified name of the InternalService's LockTiles
+	// RPC.
+	InternalServiceLockTilesProcedure = "/planet.v1.InternalService/LockTiles"
+	// InternalServiceUnlockTilesProcedure is the fully-qualified name of the InternalService's
+	// UnlockTiles RPC.
+	InternalServiceUnlockTilesProcedure = "/planet.v1.InternalService/UnlockTiles"
+	// InternalServiceTransferTilesProcedure is the fully-qualified name of the InternalService's
+	// TransferTiles RPC.
+	InternalServiceTransferTilesProcedure = "/planet.v1.InternalService/TransferTiles"
+	// InternalServiceGetProvinceHoldersProcedure is the fully-qualified name of the InternalService's
+	// GetProvinceHolders RPC.
+	InternalServiceGetProvinceHoldersProcedure = "/planet.v1.InternalService/GetProvinceHolders"
+	// InternalServiceGetHeldTilesOfProcedure is the fully-qualified name of the InternalService's
+	// GetHeldTilesOf RPC.
+	InternalServiceGetHeldTilesOfProcedure = "/planet.v1.InternalService/GetHeldTilesOf"
+	// InternalServicePlayRuleSetProcedure is the fully-qualified name of the InternalService's
+	// PlayRuleSet RPC.
+	InternalServicePlayRuleSetProcedure = "/planet.v1.InternalService/PlayRuleSet"
+	// InternalServiceResetMapProcedure is the fully-qualified name of the InternalService's ResetMap
+	// RPC.
+	InternalServiceResetMapProcedure = "/planet.v1.InternalService/ResetMap"
+	// InternalServiceOpenArenaProcedure is the fully-qualified name of the InternalService's OpenArena
+	// RPC.
+	InternalServiceOpenArenaProcedure = "/planet.v1.InternalService/OpenArena"
+	// InternalServiceCloseArenaProcedure is the fully-qualified name of the InternalService's
+	// CloseArena RPC.
+	InternalServiceCloseArenaProcedure = "/planet.v1.InternalService/CloseArena"
+	// InternalServiceMoveArenaEndProcedure is the fully-qualified name of the InternalService's
+	// MoveArenaEnd RPC.
+	InternalServiceMoveArenaEndProcedure = "/planet.v1.InternalService/MoveArenaEnd"
+	// InternalServiceGetLedgerProcedure is the fully-qualified name of the InternalService's GetLedger
+	// RPC.
+	InternalServiceGetLedgerProcedure = "/planet.v1.InternalService/GetLedger"
+	// InternalServiceGetAccountTakesProcedure is the fully-qualified name of the InternalService's
+	// GetAccountTakes RPC.
+	InternalServiceGetAccountTakesProcedure = "/planet.v1.InternalService/GetAccountTakes"
+	// InternalServiceGetPlayDaysProcedure is the fully-qualified name of the InternalService's
+	// GetPlayDays RPC.
+	InternalServiceGetPlayDaysProcedure = "/planet.v1.InternalService/GetPlayDays"
+	// InternalServiceGetLedgerTotalsProcedure is the fully-qualified name of the InternalService's
+	// GetLedgerTotals RPC.
+	InternalServiceGetLedgerTotalsProcedure = "/planet.v1.InternalService/GetLedgerTotals"
+	// InternalServiceGetMapHistoryProcedure is the fully-qualified name of the InternalService's
+	// GetMapHistory RPC.
+	InternalServiceGetMapHistoryProcedure = "/planet.v1.InternalService/GetMapHistory"
+	// InternalServiceStreamMapHistoryProcedure is the fully-qualified name of the InternalService's
+	// StreamMapHistory RPC.
+	InternalServiceStreamMapHistoryProcedure = "/planet.v1.InternalService/StreamMapHistory"
 	// InternalServiceGetTerritoriesProcedure is the fully-qualified name of the InternalService's
 	// GetTerritories RPC.
 	InternalServiceGetTerritoriesProcedure = "/planet.v1.InternalService/GetTerritories"
+	// InternalServiceGetCountrySizesProcedure is the fully-qualified name of the InternalService's
+	// GetCountrySizes RPC.
+	InternalServiceGetCountrySizesProcedure = "/planet.v1.InternalService/GetCountrySizes"
+	// InternalServiceGetAllegianceOfProcedure is the fully-qualified name of the InternalService's
+	// GetAllegianceOf RPC.
+	InternalServiceGetAllegianceOfProcedure = "/planet.v1.InternalService/GetAllegianceOf"
+	// InternalServiceGetFlagPlayableProcedure is the fully-qualified name of the InternalService's
+	// GetFlagPlayable RPC.
+	InternalServiceGetFlagPlayableProcedure = "/planet.v1.InternalService/GetFlagPlayable"
+	// InternalServiceGetRuleSetNamesProcedure is the fully-qualified name of the InternalService's
+	// GetRuleSetNames RPC.
+	InternalServiceGetRuleSetNamesProcedure = "/planet.v1.InternalService/GetRuleSetNames"
+	// InternalServiceGetRuleSetProcedure is the fully-qualified name of the InternalService's
+	// GetRuleSet RPC.
+	InternalServiceGetRuleSetProcedure = "/planet.v1.InternalService/GetRuleSet"
+	// InternalServiceGrantChargesProcedure is the fully-qualified name of the InternalService's
+	// GrantCharges RPC.
+	InternalServiceGrantChargesProcedure = "/planet.v1.InternalService/GrantCharges"
+	// InternalServiceFillChargesProcedure is the fully-qualified name of the InternalService's
+	// FillCharges RPC.
+	InternalServiceFillChargesProcedure = "/planet.v1.InternalService/FillCharges"
+	// InternalServiceGetFreezeProcedure is the fully-qualified name of the InternalService's GetFreeze
+	// RPC.
+	InternalServiceGetFreezeProcedure = "/planet.v1.InternalService/GetFreeze"
+	// InternalServiceGetTilesProcedure is the fully-qualified name of the InternalService's GetTiles
+	// RPC.
+	InternalServiceGetTilesProcedure = "/planet.v1.InternalService/GetTiles"
+	// InternalServiceRefuseCallerProcedure is the fully-qualified name of the InternalService's
+	// RefuseCaller RPC.
+	InternalServiceRefuseCallerProcedure = "/planet.v1.InternalService/RefuseCaller"
+	// InternalServiceAdmitCallerProcedure is the fully-qualified name of the InternalService's
+	// AdmitCaller RPC.
+	InternalServiceAdmitCallerProcedure = "/planet.v1.InternalService/AdmitCaller"
+	// InternalServiceGetSharedScopeTakesProcedure is the fully-qualified name of the InternalService's
+	// GetSharedScopeTakes RPC.
+	InternalServiceGetSharedScopeTakesProcedure = "/planet.v1.InternalService/GetSharedScopeTakes"
+	// InternalServiceGetProvinceGroundProcedure is the fully-qualified name of the InternalService's
+	// GetProvinceGround RPC.
+	InternalServiceGetProvinceGroundProcedure = "/planet.v1.InternalService/GetProvinceGround"
 )
 
 // InternalServiceClient is a client for the planet.v1.InternalService service.
 type InternalServiceClient interface {
-	GetTakesByCountry(context.Context, *connect.Request[v1.GetTakesByCountryRequest]) (*connect.Response[v1.GetTakesByCountryResponse], error)
+	// Read a consistent view of this world's defences and accepted impacts.
+	ReadOccupation(context.Context, *connect.Request[v1.ReadOccupationRequest]) (*connect.Response[v1.ReadOccupationResponse], error)
+	// Atomically accept a batch against the view, or refuse it for replanning.
+	ApplyOccupation(context.Context, *connect.Request[v1.ApplyOccupationRequest]) (*connect.Response[v1.ApplyOccupationResponse], error)
+	GetMoveOffer(context.Context, *connect.Request[v1.GetMoveOfferRequest]) (*connect.Response[v1.GetMoveOfferResponse], error)
+	MoveTiles(context.Context, *connect.Request[v1.MoveTilesRequest]) (*connect.Response[v1.MoveTilesResponse], error)
+	LockTiles(context.Context, *connect.Request[v1.LockTilesRequest]) (*connect.Response[v1.LockTilesResponse], error)
+	UnlockTiles(context.Context, *connect.Request[v1.UnlockTilesRequest]) (*connect.Response[v1.UnlockTilesResponse], error)
+	TransferTiles(context.Context, *connect.Request[v1.TransferTilesRequest]) (*connect.Response[v1.TransferTilesResponse], error)
+	GetProvinceHolders(context.Context, *connect.Request[v1.GetProvinceHoldersRequest]) (*connect.Response[v1.GetProvinceHoldersResponse], error)
+	GetHeldTilesOf(context.Context, *connect.Request[v1.GetHeldTilesOfRequest]) (*connect.Response[v1.GetHeldTilesOfResponse], error)
+	// Plays the rule set of this name. Planet keeps the latest decision by decided_at, so a call made twice, or after a
+	// newer one, changes nothing. A name it keeps no set of plays default,
+	// which the answer says, and the choice is kept: a set of that name made later plays. FailedPrecondition for a set
+	// kept that cannot play: planet plays on the set it plays.
+	PlayRuleSet(context.Context, *connect.Request[v1.PlayRuleSetRequest]) (*connect.Response[v1.PlayRuleSetResponse], error)
+	// Wipes the map: every tile goes blank, with no holder and no shield, and every fortify lock goes. The map starts a
+	// new epoch, so every client reads it again. Planet keeps each reset_id it applied, so a reset asked twice wipes
+	// once. decided_at is when the reset is due: a replay never reaches before it. The wipe goes on when the caller gives
+	// up. InvalidArgument for a reset with no id or no time.
+	ResetMap(context.Context, *connect.Request[v1.ResetMapRequest]) (*connect.Response[v1.ResetMapResponse], error)
+	// An arena is the blank map an arena battle is fought on, kept apart from the world's map, which plays again when it
+	// closes. Each call is idempotent by arena_id, and its swap of the map goes on when the caller gives up.
+	//
+	// Plays the arena's map, fresh, while the world's map stays as it is: a new epoch, so every client reads the map
+	// again. The map starts as rule_set's seed says. Every play is refused for rule_set's arena.freeze after it opens and
+	// before ends_at. An arena open already is left as it is. FailedPrecondition for an arena closed already, at or after
+	// ends_at, while another is open, or with a set planet cannot seed it with; InvalidArgument for a bad id.
+	OpenArena(context.Context, *connect.Request[v1.OpenArenaRequest]) (*connect.Response[v1.OpenArenaResponse], error)
+	// Deletes the arena's map and plays the world's again, with a new epoch. An arena never opened closes with the map
+	// left as it is, and never opens. One closed already is left as it is. InvalidArgument for a bad id.
+	CloseArena(context.Context, *connect.Request[v1.CloseArenaRequest]) (*connect.Response[v1.CloseArenaResponse], error)
+	// Moves the end of the arena open sooner, as its battle's end moved: kept, so a restart keeps it. Every play is
+	// refused from rule_set's arena.freeze before the new end, so an end within the freeze or past freezes the map at
+	// once. An arena that finished stays frozen. The same end again changes nothing. FailedPrecondition for a later end,
+	// or an arena that never opened or closed already; InvalidArgument for a bad id or no end.
+	MoveArenaEnd(context.Context, *connect.Request[v1.MoveArenaEndRequest]) (*connect.Response[v1.MoveArenaEndResponse], error)
+	// AdminService/GetLedger, for the clips module's cast and the vandal squad's patrols: who took which tile.
+	GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error)
+	// Each account's takes before a position, from the postgres ledger, for progression's backfill of its takes by
+	// country: every take as TilesTaken tells it, a forgotten one too, by the flag that took it and the flag it took it
+	// from, and each event a revert forgot, as TakesForgotten tells it. An account with no before is read up to the
+	// ledger's end, which the answer names. An account with no take is left out. InvalidArgument for a bad id, or for more
+	// than 500 asked at once.
+	GetAccountTakes(context.Context, *connect.Request[v1.GetAccountTakesRequest]) (*connect.Response[v1.GetAccountTakesResponse], error)
+	// The UTC days each account asked took at least one tile on, from the postgres ledger: a take, or a spread or an
+	// enclose that took a tile, as TilesTaken tells them; a reverted take still counts. For progression's backfill of the
+	// days played. An account with no take is left out. InvalidArgument for a bad id, or for more than 500 asked at once.
+	GetPlayDays(context.Context, *connect.Request[v1.GetPlayDaysRequest]) (*connect.Response[v1.GetPlayDaysResponse], error)
+	// The ledger's totals from since to until, for the gamemaster's season totals. A scan of the window: the caller
+	// keeps the answer. InvalidArgument unless since is before until.
+	GetLedgerTotals(context.Context, *connect.Request[v1.GetLedgerTotalsRequest]) (*connect.Response[v1.GetLedgerTotalsResponse], error)
+	// The map every step from since to until, replayed from the ledger's first event, for the gamemaster's season replay.
+	// The takes a revert forgot are none of it. A read of the whole ledger: the caller keeps the answer, and asks again
+	// with kept_forgetting, which planet answers kept until a revert forgets more. InvalidArgument unless since is before
+	// until, and the step makes 5,000 frames at most.
+	GetMapHistory(context.Context, *connect.Request[v1.GetMapHistoryRequest]) (*connect.Response[v1.GetMapHistoryResponse], error)
+	StreamMapHistory(context.Context, *connect.Request[v1.GetMapHistoryRequest]) (*connect.ServerStreamForClient[v1.GetMapHistoryResponse], error)
 	GetTerritories(context.Context, *connect.Request[v1.GetTerritoriesRequest]) (*connect.Response[v1.GetTerritoriesResponse], error)
+	GetCountrySizes(context.Context, *connect.Request[v1.GetCountrySizesRequest]) (*connect.Response[v1.GetCountrySizesResponse], error)
+	GetAllegianceOf(context.Context, *connect.Request[v1.GetAllegianceOfRequest]) (*connect.Response[v1.GetAllegianceOfResponse], error)
+	// Whether a player may play for a flag now: one the game ships with, or one opened and not closed since.
+	GetFlagPlayable(context.Context, *connect.Request[v1.GetFlagPlayableRequest]) (*connect.Response[v1.GetFlagPlayableResponse], error)
+	GetRuleSetNames(context.Context, *connect.Request[v1.GetRuleSetNamesRequest]) (*connect.Response[v1.GetRuleSetNamesResponse], error)
+	// The values a set plays: default's, with the set's own written over them, for the promo module's cards. NotFound for
+	// a set postgres does not keep.
+	GetRuleSet(context.Context, *connect.Request[v1.GetRuleSetRequest]) (*connect.Response[v1.GetRuleSetResponse], error)
+	// Grants charges to an account at once, and answers what fit its stack and all it holds after. Planet grants each
+	// grant_id once: a call made again keeps nothing more, and answers what the first call kept and the hand as it is.
+	// What does not fit is not granted.
+	// InvalidArgument for a bad id, an unknown kind or no amount.
+	GrantCharges(context.Context, *connect.Request[v1.InternalGrantChargesRequest]) (*connect.Response[v1.InternalGrantChargesResponse], error)
+	// Fills each stack named up to its base size, at once, in one grant. Planet keeps the grant_id for good and grants it
+	// once. A kind the rules turn off is kept none of. InvalidArgument for a bad id, an unknown kind or no kind.
+	FillCharges(context.Context, *connect.Request[v1.FillChargesRequest]) (*connect.Response[v1.FillChargesResponse], error)
+	// Whether the map takes no play now: the rules in force freeze it, or an arena's freeze holds it.
+	GetFreeze(context.Context, *connect.Request[v1.GetFreezeRequest]) (*connect.Response[v1.GetFreezeResponse], error)
+	// Each tile asked, as the map holds it now: its flag, the account whose take holds it, where it is on the globe and
+	// the tiles it touches, for the vandal squad's look at what a player painted. InvalidArgument for a tile off the map,
+	// or for more than 20,000 asked at once.
+	GetTiles(context.Context, *connect.Request[v1.GetTilesRequest]) (*connect.Response[v1.GetTilesResponse], error)
+	// Refuses the caller's clicks, bombs and shields until a time. Planet keeps the latest decision on each caller by
+	// decided_at, so a call made twice, or after a newer one, changes nothing. InvalidArgument for no caller or no time.
+	RefuseCaller(context.Context, *connect.Request[v1.RefuseCallerRequest]) (*connect.Response[v1.RefuseCallerResponse], error)
+	// Ends the caller's refusal now, by the same rule.
+	AdmitCaller(context.Context, *connect.Request[v1.AdmitCallerRequest]) (*connect.Response[v1.AdmitCallerResponse], error)
+	// Every take memory keeps (the ledger's retention) of an account, and of each account that took from one of its
+	// scopes, the takes a revert forgot too, for the antibot's evidence of a cheating report. A take is any act on a tile
+	// by a hand: a click that took or struck, a spread, an enclose, a bomb, a shield, a virus or a mine. A take with no
+	// account is left out. It reads memory alone, never postgres. InvalidArgument for a bad id.
+	GetSharedScopeTakes(context.Context, *connect.Request[v1.GetSharedScopeTakesRequest]) (*connect.Response[v1.GetSharedScopeTakesResponse], error)
+	// A province's tiles and the tiles that touch it, on any board this app carries, each with where it is on the
+	// globe, and the board's spacing: the ground a minigame plays. NotFound for a board or a province it has not.
+	GetProvinceGround(context.Context, *connect.Request[v1.GetProvinceGroundRequest]) (*connect.Response[v1.GetProvinceGroundResponse], error)
 }
 
 // NewInternalServiceClient constructs a client for the planet.v1.InternalService service. By
@@ -58,10 +246,139 @@ func NewInternalServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 	baseURL = strings.TrimRight(baseURL, "/")
 	internalServiceMethods := v1.File_planet_v1_internal_proto.Services().ByName("InternalService").Methods()
 	return &internalServiceClient{
-		getTakesByCountry: connect.NewClient[v1.GetTakesByCountryRequest, v1.GetTakesByCountryResponse](
+		readOccupation: connect.NewClient[v1.ReadOccupationRequest, v1.ReadOccupationResponse](
 			httpClient,
-			baseURL+InternalServiceGetTakesByCountryProcedure,
-			connect.WithSchema(internalServiceMethods.ByName("GetTakesByCountry")),
+			baseURL+InternalServiceReadOccupationProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("ReadOccupation")),
+			connect.WithClientOptions(opts...),
+		),
+		applyOccupation: connect.NewClient[v1.ApplyOccupationRequest, v1.ApplyOccupationResponse](
+			httpClient,
+			baseURL+InternalServiceApplyOccupationProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("ApplyOccupation")),
+			connect.WithClientOptions(opts...),
+		),
+		getMoveOffer: connect.NewClient[v1.GetMoveOfferRequest, v1.GetMoveOfferResponse](
+			httpClient,
+			baseURL+InternalServiceGetMoveOfferProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetMoveOffer")),
+			connect.WithClientOptions(opts...),
+		),
+		moveTiles: connect.NewClient[v1.MoveTilesRequest, v1.MoveTilesResponse](
+			httpClient,
+			baseURL+InternalServiceMoveTilesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("MoveTiles")),
+			connect.WithClientOptions(opts...),
+		),
+		lockTiles: connect.NewClient[v1.LockTilesRequest, v1.LockTilesResponse](
+			httpClient,
+			baseURL+InternalServiceLockTilesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("LockTiles")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		unlockTiles: connect.NewClient[v1.UnlockTilesRequest, v1.UnlockTilesResponse](
+			httpClient,
+			baseURL+InternalServiceUnlockTilesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("UnlockTiles")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		transferTiles: connect.NewClient[v1.TransferTilesRequest, v1.TransferTilesResponse](
+			httpClient,
+			baseURL+InternalServiceTransferTilesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("TransferTiles")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		getProvinceHolders: connect.NewClient[v1.GetProvinceHoldersRequest, v1.GetProvinceHoldersResponse](
+			httpClient,
+			baseURL+InternalServiceGetProvinceHoldersProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetProvinceHolders")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getHeldTilesOf: connect.NewClient[v1.GetHeldTilesOfRequest, v1.GetHeldTilesOfResponse](
+			httpClient,
+			baseURL+InternalServiceGetHeldTilesOfProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetHeldTilesOf")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		playRuleSet: connect.NewClient[v1.PlayRuleSetRequest, v1.PlayRuleSetResponse](
+			httpClient,
+			baseURL+InternalServicePlayRuleSetProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("PlayRuleSet")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		resetMap: connect.NewClient[v1.ResetMapRequest, v1.ResetMapResponse](
+			httpClient,
+			baseURL+InternalServiceResetMapProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("ResetMap")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		openArena: connect.NewClient[v1.OpenArenaRequest, v1.OpenArenaResponse](
+			httpClient,
+			baseURL+InternalServiceOpenArenaProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("OpenArena")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		closeArena: connect.NewClient[v1.CloseArenaRequest, v1.CloseArenaResponse](
+			httpClient,
+			baseURL+InternalServiceCloseArenaProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("CloseArena")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		moveArenaEnd: connect.NewClient[v1.MoveArenaEndRequest, v1.MoveArenaEndResponse](
+			httpClient,
+			baseURL+InternalServiceMoveArenaEndProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("MoveArenaEnd")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		getLedger: connect.NewClient[v1.GetLedgerRequest, v1.GetLedgerResponse](
+			httpClient,
+			baseURL+InternalServiceGetLedgerProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetLedger")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getAccountTakes: connect.NewClient[v1.GetAccountTakesRequest, v1.GetAccountTakesResponse](
+			httpClient,
+			baseURL+InternalServiceGetAccountTakesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetAccountTakes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getPlayDays: connect.NewClient[v1.GetPlayDaysRequest, v1.GetPlayDaysResponse](
+			httpClient,
+			baseURL+InternalServiceGetPlayDaysProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetPlayDays")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getLedgerTotals: connect.NewClient[v1.GetLedgerTotalsRequest, v1.GetLedgerTotalsResponse](
+			httpClient,
+			baseURL+InternalServiceGetLedgerTotalsProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetLedgerTotals")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getMapHistory: connect.NewClient[v1.GetMapHistoryRequest, v1.GetMapHistoryResponse](
+			httpClient,
+			baseURL+InternalServiceGetMapHistoryProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetMapHistory")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		streamMapHistory: connect.NewClient[v1.GetMapHistoryRequest, v1.GetMapHistoryResponse](
+			httpClient,
+			baseURL+InternalServiceStreamMapHistoryProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("StreamMapHistory")),
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
@@ -72,18 +389,236 @@ func NewInternalServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		getCountrySizes: connect.NewClient[v1.GetCountrySizesRequest, v1.GetCountrySizesResponse](
+			httpClient,
+			baseURL+InternalServiceGetCountrySizesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetCountrySizes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getAllegianceOf: connect.NewClient[v1.GetAllegianceOfRequest, v1.GetAllegianceOfResponse](
+			httpClient,
+			baseURL+InternalServiceGetAllegianceOfProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetAllegianceOf")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getFlagPlayable: connect.NewClient[v1.GetFlagPlayableRequest, v1.GetFlagPlayableResponse](
+			httpClient,
+			baseURL+InternalServiceGetFlagPlayableProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetFlagPlayable")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getRuleSetNames: connect.NewClient[v1.GetRuleSetNamesRequest, v1.GetRuleSetNamesResponse](
+			httpClient,
+			baseURL+InternalServiceGetRuleSetNamesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetRuleSetNames")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getRuleSet: connect.NewClient[v1.GetRuleSetRequest, v1.GetRuleSetResponse](
+			httpClient,
+			baseURL+InternalServiceGetRuleSetProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetRuleSet")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		grantCharges: connect.NewClient[v1.InternalGrantChargesRequest, v1.InternalGrantChargesResponse](
+			httpClient,
+			baseURL+InternalServiceGrantChargesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GrantCharges")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		fillCharges: connect.NewClient[v1.FillChargesRequest, v1.FillChargesResponse](
+			httpClient,
+			baseURL+InternalServiceFillChargesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("FillCharges")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		getFreeze: connect.NewClient[v1.GetFreezeRequest, v1.GetFreezeResponse](
+			httpClient,
+			baseURL+InternalServiceGetFreezeProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetFreeze")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getTiles: connect.NewClient[v1.GetTilesRequest, v1.GetTilesResponse](
+			httpClient,
+			baseURL+InternalServiceGetTilesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetTiles")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		refuseCaller: connect.NewClient[v1.RefuseCallerRequest, v1.RefuseCallerResponse](
+			httpClient,
+			baseURL+InternalServiceRefuseCallerProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("RefuseCaller")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		admitCaller: connect.NewClient[v1.AdmitCallerRequest, v1.AdmitCallerResponse](
+			httpClient,
+			baseURL+InternalServiceAdmitCallerProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("AdmitCaller")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		getSharedScopeTakes: connect.NewClient[v1.GetSharedScopeTakesRequest, v1.GetSharedScopeTakesResponse](
+			httpClient,
+			baseURL+InternalServiceGetSharedScopeTakesProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetSharedScopeTakes")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getProvinceGround: connect.NewClient[v1.GetProvinceGroundRequest, v1.GetProvinceGroundResponse](
+			httpClient,
+			baseURL+InternalServiceGetProvinceGroundProcedure,
+			connect.WithSchema(internalServiceMethods.ByName("GetProvinceGround")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // internalServiceClient implements InternalServiceClient.
 type internalServiceClient struct {
-	getTakesByCountry *connect.Client[v1.GetTakesByCountryRequest, v1.GetTakesByCountryResponse]
-	getTerritories    *connect.Client[v1.GetTerritoriesRequest, v1.GetTerritoriesResponse]
+	readOccupation      *connect.Client[v1.ReadOccupationRequest, v1.ReadOccupationResponse]
+	applyOccupation     *connect.Client[v1.ApplyOccupationRequest, v1.ApplyOccupationResponse]
+	getMoveOffer        *connect.Client[v1.GetMoveOfferRequest, v1.GetMoveOfferResponse]
+	moveTiles           *connect.Client[v1.MoveTilesRequest, v1.MoveTilesResponse]
+	lockTiles           *connect.Client[v1.LockTilesRequest, v1.LockTilesResponse]
+	unlockTiles         *connect.Client[v1.UnlockTilesRequest, v1.UnlockTilesResponse]
+	transferTiles       *connect.Client[v1.TransferTilesRequest, v1.TransferTilesResponse]
+	getProvinceHolders  *connect.Client[v1.GetProvinceHoldersRequest, v1.GetProvinceHoldersResponse]
+	getHeldTilesOf      *connect.Client[v1.GetHeldTilesOfRequest, v1.GetHeldTilesOfResponse]
+	playRuleSet         *connect.Client[v1.PlayRuleSetRequest, v1.PlayRuleSetResponse]
+	resetMap            *connect.Client[v1.ResetMapRequest, v1.ResetMapResponse]
+	openArena           *connect.Client[v1.OpenArenaRequest, v1.OpenArenaResponse]
+	closeArena          *connect.Client[v1.CloseArenaRequest, v1.CloseArenaResponse]
+	moveArenaEnd        *connect.Client[v1.MoveArenaEndRequest, v1.MoveArenaEndResponse]
+	getLedger           *connect.Client[v1.GetLedgerRequest, v1.GetLedgerResponse]
+	getAccountTakes     *connect.Client[v1.GetAccountTakesRequest, v1.GetAccountTakesResponse]
+	getPlayDays         *connect.Client[v1.GetPlayDaysRequest, v1.GetPlayDaysResponse]
+	getLedgerTotals     *connect.Client[v1.GetLedgerTotalsRequest, v1.GetLedgerTotalsResponse]
+	getMapHistory       *connect.Client[v1.GetMapHistoryRequest, v1.GetMapHistoryResponse]
+	streamMapHistory    *connect.Client[v1.GetMapHistoryRequest, v1.GetMapHistoryResponse]
+	getTerritories      *connect.Client[v1.GetTerritoriesRequest, v1.GetTerritoriesResponse]
+	getCountrySizes     *connect.Client[v1.GetCountrySizesRequest, v1.GetCountrySizesResponse]
+	getAllegianceOf     *connect.Client[v1.GetAllegianceOfRequest, v1.GetAllegianceOfResponse]
+	getFlagPlayable     *connect.Client[v1.GetFlagPlayableRequest, v1.GetFlagPlayableResponse]
+	getRuleSetNames     *connect.Client[v1.GetRuleSetNamesRequest, v1.GetRuleSetNamesResponse]
+	getRuleSet          *connect.Client[v1.GetRuleSetRequest, v1.GetRuleSetResponse]
+	grantCharges        *connect.Client[v1.InternalGrantChargesRequest, v1.InternalGrantChargesResponse]
+	fillCharges         *connect.Client[v1.FillChargesRequest, v1.FillChargesResponse]
+	getFreeze           *connect.Client[v1.GetFreezeRequest, v1.GetFreezeResponse]
+	getTiles            *connect.Client[v1.GetTilesRequest, v1.GetTilesResponse]
+	refuseCaller        *connect.Client[v1.RefuseCallerRequest, v1.RefuseCallerResponse]
+	admitCaller         *connect.Client[v1.AdmitCallerRequest, v1.AdmitCallerResponse]
+	getSharedScopeTakes *connect.Client[v1.GetSharedScopeTakesRequest, v1.GetSharedScopeTakesResponse]
+	getProvinceGround   *connect.Client[v1.GetProvinceGroundRequest, v1.GetProvinceGroundResponse]
 }
 
-// GetTakesByCountry calls planet.v1.InternalService.GetTakesByCountry.
-func (c *internalServiceClient) GetTakesByCountry(ctx context.Context, req *connect.Request[v1.GetTakesByCountryRequest]) (*connect.Response[v1.GetTakesByCountryResponse], error) {
-	return c.getTakesByCountry.CallUnary(ctx, req)
+// ReadOccupation calls planet.v1.InternalService.ReadOccupation.
+func (c *internalServiceClient) ReadOccupation(ctx context.Context, req *connect.Request[v1.ReadOccupationRequest]) (*connect.Response[v1.ReadOccupationResponse], error) {
+	return c.readOccupation.CallUnary(ctx, req)
+}
+
+// ApplyOccupation calls planet.v1.InternalService.ApplyOccupation.
+func (c *internalServiceClient) ApplyOccupation(ctx context.Context, req *connect.Request[v1.ApplyOccupationRequest]) (*connect.Response[v1.ApplyOccupationResponse], error) {
+	return c.applyOccupation.CallUnary(ctx, req)
+}
+
+// GetMoveOffer calls planet.v1.InternalService.GetMoveOffer.
+func (c *internalServiceClient) GetMoveOffer(ctx context.Context, req *connect.Request[v1.GetMoveOfferRequest]) (*connect.Response[v1.GetMoveOfferResponse], error) {
+	return c.getMoveOffer.CallUnary(ctx, req)
+}
+
+// MoveTiles calls planet.v1.InternalService.MoveTiles.
+func (c *internalServiceClient) MoveTiles(ctx context.Context, req *connect.Request[v1.MoveTilesRequest]) (*connect.Response[v1.MoveTilesResponse], error) {
+	return c.moveTiles.CallUnary(ctx, req)
+}
+
+// LockTiles calls planet.v1.InternalService.LockTiles.
+func (c *internalServiceClient) LockTiles(ctx context.Context, req *connect.Request[v1.LockTilesRequest]) (*connect.Response[v1.LockTilesResponse], error) {
+	return c.lockTiles.CallUnary(ctx, req)
+}
+
+// UnlockTiles calls planet.v1.InternalService.UnlockTiles.
+func (c *internalServiceClient) UnlockTiles(ctx context.Context, req *connect.Request[v1.UnlockTilesRequest]) (*connect.Response[v1.UnlockTilesResponse], error) {
+	return c.unlockTiles.CallUnary(ctx, req)
+}
+
+// TransferTiles calls planet.v1.InternalService.TransferTiles.
+func (c *internalServiceClient) TransferTiles(ctx context.Context, req *connect.Request[v1.TransferTilesRequest]) (*connect.Response[v1.TransferTilesResponse], error) {
+	return c.transferTiles.CallUnary(ctx, req)
+}
+
+// GetProvinceHolders calls planet.v1.InternalService.GetProvinceHolders.
+func (c *internalServiceClient) GetProvinceHolders(ctx context.Context, req *connect.Request[v1.GetProvinceHoldersRequest]) (*connect.Response[v1.GetProvinceHoldersResponse], error) {
+	return c.getProvinceHolders.CallUnary(ctx, req)
+}
+
+// GetHeldTilesOf calls planet.v1.InternalService.GetHeldTilesOf.
+func (c *internalServiceClient) GetHeldTilesOf(ctx context.Context, req *connect.Request[v1.GetHeldTilesOfRequest]) (*connect.Response[v1.GetHeldTilesOfResponse], error) {
+	return c.getHeldTilesOf.CallUnary(ctx, req)
+}
+
+// PlayRuleSet calls planet.v1.InternalService.PlayRuleSet.
+func (c *internalServiceClient) PlayRuleSet(ctx context.Context, req *connect.Request[v1.PlayRuleSetRequest]) (*connect.Response[v1.PlayRuleSetResponse], error) {
+	return c.playRuleSet.CallUnary(ctx, req)
+}
+
+// ResetMap calls planet.v1.InternalService.ResetMap.
+func (c *internalServiceClient) ResetMap(ctx context.Context, req *connect.Request[v1.ResetMapRequest]) (*connect.Response[v1.ResetMapResponse], error) {
+	return c.resetMap.CallUnary(ctx, req)
+}
+
+// OpenArena calls planet.v1.InternalService.OpenArena.
+func (c *internalServiceClient) OpenArena(ctx context.Context, req *connect.Request[v1.OpenArenaRequest]) (*connect.Response[v1.OpenArenaResponse], error) {
+	return c.openArena.CallUnary(ctx, req)
+}
+
+// CloseArena calls planet.v1.InternalService.CloseArena.
+func (c *internalServiceClient) CloseArena(ctx context.Context, req *connect.Request[v1.CloseArenaRequest]) (*connect.Response[v1.CloseArenaResponse], error) {
+	return c.closeArena.CallUnary(ctx, req)
+}
+
+// MoveArenaEnd calls planet.v1.InternalService.MoveArenaEnd.
+func (c *internalServiceClient) MoveArenaEnd(ctx context.Context, req *connect.Request[v1.MoveArenaEndRequest]) (*connect.Response[v1.MoveArenaEndResponse], error) {
+	return c.moveArenaEnd.CallUnary(ctx, req)
+}
+
+// GetLedger calls planet.v1.InternalService.GetLedger.
+func (c *internalServiceClient) GetLedger(ctx context.Context, req *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error) {
+	return c.getLedger.CallUnary(ctx, req)
+}
+
+// GetAccountTakes calls planet.v1.InternalService.GetAccountTakes.
+func (c *internalServiceClient) GetAccountTakes(ctx context.Context, req *connect.Request[v1.GetAccountTakesRequest]) (*connect.Response[v1.GetAccountTakesResponse], error) {
+	return c.getAccountTakes.CallUnary(ctx, req)
+}
+
+// GetPlayDays calls planet.v1.InternalService.GetPlayDays.
+func (c *internalServiceClient) GetPlayDays(ctx context.Context, req *connect.Request[v1.GetPlayDaysRequest]) (*connect.Response[v1.GetPlayDaysResponse], error) {
+	return c.getPlayDays.CallUnary(ctx, req)
+}
+
+// GetLedgerTotals calls planet.v1.InternalService.GetLedgerTotals.
+func (c *internalServiceClient) GetLedgerTotals(ctx context.Context, req *connect.Request[v1.GetLedgerTotalsRequest]) (*connect.Response[v1.GetLedgerTotalsResponse], error) {
+	return c.getLedgerTotals.CallUnary(ctx, req)
+}
+
+// GetMapHistory calls planet.v1.InternalService.GetMapHistory.
+func (c *internalServiceClient) GetMapHistory(ctx context.Context, req *connect.Request[v1.GetMapHistoryRequest]) (*connect.Response[v1.GetMapHistoryResponse], error) {
+	return c.getMapHistory.CallUnary(ctx, req)
+}
+
+// StreamMapHistory calls planet.v1.InternalService.StreamMapHistory.
+func (c *internalServiceClient) StreamMapHistory(ctx context.Context, req *connect.Request[v1.GetMapHistoryRequest]) (*connect.ServerStreamForClient[v1.GetMapHistoryResponse], error) {
+	return c.streamMapHistory.CallServerStream(ctx, req)
 }
 
 // GetTerritories calls planet.v1.InternalService.GetTerritories.
@@ -91,10 +626,167 @@ func (c *internalServiceClient) GetTerritories(ctx context.Context, req *connect
 	return c.getTerritories.CallUnary(ctx, req)
 }
 
+// GetCountrySizes calls planet.v1.InternalService.GetCountrySizes.
+func (c *internalServiceClient) GetCountrySizes(ctx context.Context, req *connect.Request[v1.GetCountrySizesRequest]) (*connect.Response[v1.GetCountrySizesResponse], error) {
+	return c.getCountrySizes.CallUnary(ctx, req)
+}
+
+// GetAllegianceOf calls planet.v1.InternalService.GetAllegianceOf.
+func (c *internalServiceClient) GetAllegianceOf(ctx context.Context, req *connect.Request[v1.GetAllegianceOfRequest]) (*connect.Response[v1.GetAllegianceOfResponse], error) {
+	return c.getAllegianceOf.CallUnary(ctx, req)
+}
+
+// GetFlagPlayable calls planet.v1.InternalService.GetFlagPlayable.
+func (c *internalServiceClient) GetFlagPlayable(ctx context.Context, req *connect.Request[v1.GetFlagPlayableRequest]) (*connect.Response[v1.GetFlagPlayableResponse], error) {
+	return c.getFlagPlayable.CallUnary(ctx, req)
+}
+
+// GetRuleSetNames calls planet.v1.InternalService.GetRuleSetNames.
+func (c *internalServiceClient) GetRuleSetNames(ctx context.Context, req *connect.Request[v1.GetRuleSetNamesRequest]) (*connect.Response[v1.GetRuleSetNamesResponse], error) {
+	return c.getRuleSetNames.CallUnary(ctx, req)
+}
+
+// GetRuleSet calls planet.v1.InternalService.GetRuleSet.
+func (c *internalServiceClient) GetRuleSet(ctx context.Context, req *connect.Request[v1.GetRuleSetRequest]) (*connect.Response[v1.GetRuleSetResponse], error) {
+	return c.getRuleSet.CallUnary(ctx, req)
+}
+
+// GrantCharges calls planet.v1.InternalService.GrantCharges.
+func (c *internalServiceClient) GrantCharges(ctx context.Context, req *connect.Request[v1.InternalGrantChargesRequest]) (*connect.Response[v1.InternalGrantChargesResponse], error) {
+	return c.grantCharges.CallUnary(ctx, req)
+}
+
+// FillCharges calls planet.v1.InternalService.FillCharges.
+func (c *internalServiceClient) FillCharges(ctx context.Context, req *connect.Request[v1.FillChargesRequest]) (*connect.Response[v1.FillChargesResponse], error) {
+	return c.fillCharges.CallUnary(ctx, req)
+}
+
+// GetFreeze calls planet.v1.InternalService.GetFreeze.
+func (c *internalServiceClient) GetFreeze(ctx context.Context, req *connect.Request[v1.GetFreezeRequest]) (*connect.Response[v1.GetFreezeResponse], error) {
+	return c.getFreeze.CallUnary(ctx, req)
+}
+
+// GetTiles calls planet.v1.InternalService.GetTiles.
+func (c *internalServiceClient) GetTiles(ctx context.Context, req *connect.Request[v1.GetTilesRequest]) (*connect.Response[v1.GetTilesResponse], error) {
+	return c.getTiles.CallUnary(ctx, req)
+}
+
+// RefuseCaller calls planet.v1.InternalService.RefuseCaller.
+func (c *internalServiceClient) RefuseCaller(ctx context.Context, req *connect.Request[v1.RefuseCallerRequest]) (*connect.Response[v1.RefuseCallerResponse], error) {
+	return c.refuseCaller.CallUnary(ctx, req)
+}
+
+// AdmitCaller calls planet.v1.InternalService.AdmitCaller.
+func (c *internalServiceClient) AdmitCaller(ctx context.Context, req *connect.Request[v1.AdmitCallerRequest]) (*connect.Response[v1.AdmitCallerResponse], error) {
+	return c.admitCaller.CallUnary(ctx, req)
+}
+
+// GetSharedScopeTakes calls planet.v1.InternalService.GetSharedScopeTakes.
+func (c *internalServiceClient) GetSharedScopeTakes(ctx context.Context, req *connect.Request[v1.GetSharedScopeTakesRequest]) (*connect.Response[v1.GetSharedScopeTakesResponse], error) {
+	return c.getSharedScopeTakes.CallUnary(ctx, req)
+}
+
+// GetProvinceGround calls planet.v1.InternalService.GetProvinceGround.
+func (c *internalServiceClient) GetProvinceGround(ctx context.Context, req *connect.Request[v1.GetProvinceGroundRequest]) (*connect.Response[v1.GetProvinceGroundResponse], error) {
+	return c.getProvinceGround.CallUnary(ctx, req)
+}
+
 // InternalServiceHandler is an implementation of the planet.v1.InternalService service.
 type InternalServiceHandler interface {
-	GetTakesByCountry(context.Context, *connect.Request[v1.GetTakesByCountryRequest]) (*connect.Response[v1.GetTakesByCountryResponse], error)
+	// Read a consistent view of this world's defences and accepted impacts.
+	ReadOccupation(context.Context, *connect.Request[v1.ReadOccupationRequest]) (*connect.Response[v1.ReadOccupationResponse], error)
+	// Atomically accept a batch against the view, or refuse it for replanning.
+	ApplyOccupation(context.Context, *connect.Request[v1.ApplyOccupationRequest]) (*connect.Response[v1.ApplyOccupationResponse], error)
+	GetMoveOffer(context.Context, *connect.Request[v1.GetMoveOfferRequest]) (*connect.Response[v1.GetMoveOfferResponse], error)
+	MoveTiles(context.Context, *connect.Request[v1.MoveTilesRequest]) (*connect.Response[v1.MoveTilesResponse], error)
+	LockTiles(context.Context, *connect.Request[v1.LockTilesRequest]) (*connect.Response[v1.LockTilesResponse], error)
+	UnlockTiles(context.Context, *connect.Request[v1.UnlockTilesRequest]) (*connect.Response[v1.UnlockTilesResponse], error)
+	TransferTiles(context.Context, *connect.Request[v1.TransferTilesRequest]) (*connect.Response[v1.TransferTilesResponse], error)
+	GetProvinceHolders(context.Context, *connect.Request[v1.GetProvinceHoldersRequest]) (*connect.Response[v1.GetProvinceHoldersResponse], error)
+	GetHeldTilesOf(context.Context, *connect.Request[v1.GetHeldTilesOfRequest]) (*connect.Response[v1.GetHeldTilesOfResponse], error)
+	// Plays the rule set of this name. Planet keeps the latest decision by decided_at, so a call made twice, or after a
+	// newer one, changes nothing. A name it keeps no set of plays default,
+	// which the answer says, and the choice is kept: a set of that name made later plays. FailedPrecondition for a set
+	// kept that cannot play: planet plays on the set it plays.
+	PlayRuleSet(context.Context, *connect.Request[v1.PlayRuleSetRequest]) (*connect.Response[v1.PlayRuleSetResponse], error)
+	// Wipes the map: every tile goes blank, with no holder and no shield, and every fortify lock goes. The map starts a
+	// new epoch, so every client reads it again. Planet keeps each reset_id it applied, so a reset asked twice wipes
+	// once. decided_at is when the reset is due: a replay never reaches before it. The wipe goes on when the caller gives
+	// up. InvalidArgument for a reset with no id or no time.
+	ResetMap(context.Context, *connect.Request[v1.ResetMapRequest]) (*connect.Response[v1.ResetMapResponse], error)
+	// An arena is the blank map an arena battle is fought on, kept apart from the world's map, which plays again when it
+	// closes. Each call is idempotent by arena_id, and its swap of the map goes on when the caller gives up.
+	//
+	// Plays the arena's map, fresh, while the world's map stays as it is: a new epoch, so every client reads the map
+	// again. The map starts as rule_set's seed says. Every play is refused for rule_set's arena.freeze after it opens and
+	// before ends_at. An arena open already is left as it is. FailedPrecondition for an arena closed already, at or after
+	// ends_at, while another is open, or with a set planet cannot seed it with; InvalidArgument for a bad id.
+	OpenArena(context.Context, *connect.Request[v1.OpenArenaRequest]) (*connect.Response[v1.OpenArenaResponse], error)
+	// Deletes the arena's map and plays the world's again, with a new epoch. An arena never opened closes with the map
+	// left as it is, and never opens. One closed already is left as it is. InvalidArgument for a bad id.
+	CloseArena(context.Context, *connect.Request[v1.CloseArenaRequest]) (*connect.Response[v1.CloseArenaResponse], error)
+	// Moves the end of the arena open sooner, as its battle's end moved: kept, so a restart keeps it. Every play is
+	// refused from rule_set's arena.freeze before the new end, so an end within the freeze or past freezes the map at
+	// once. An arena that finished stays frozen. The same end again changes nothing. FailedPrecondition for a later end,
+	// or an arena that never opened or closed already; InvalidArgument for a bad id or no end.
+	MoveArenaEnd(context.Context, *connect.Request[v1.MoveArenaEndRequest]) (*connect.Response[v1.MoveArenaEndResponse], error)
+	// AdminService/GetLedger, for the clips module's cast and the vandal squad's patrols: who took which tile.
+	GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error)
+	// Each account's takes before a position, from the postgres ledger, for progression's backfill of its takes by
+	// country: every take as TilesTaken tells it, a forgotten one too, by the flag that took it and the flag it took it
+	// from, and each event a revert forgot, as TakesForgotten tells it. An account with no before is read up to the
+	// ledger's end, which the answer names. An account with no take is left out. InvalidArgument for a bad id, or for more
+	// than 500 asked at once.
+	GetAccountTakes(context.Context, *connect.Request[v1.GetAccountTakesRequest]) (*connect.Response[v1.GetAccountTakesResponse], error)
+	// The UTC days each account asked took at least one tile on, from the postgres ledger: a take, or a spread or an
+	// enclose that took a tile, as TilesTaken tells them; a reverted take still counts. For progression's backfill of the
+	// days played. An account with no take is left out. InvalidArgument for a bad id, or for more than 500 asked at once.
+	GetPlayDays(context.Context, *connect.Request[v1.GetPlayDaysRequest]) (*connect.Response[v1.GetPlayDaysResponse], error)
+	// The ledger's totals from since to until, for the gamemaster's season totals. A scan of the window: the caller
+	// keeps the answer. InvalidArgument unless since is before until.
+	GetLedgerTotals(context.Context, *connect.Request[v1.GetLedgerTotalsRequest]) (*connect.Response[v1.GetLedgerTotalsResponse], error)
+	// The map every step from since to until, replayed from the ledger's first event, for the gamemaster's season replay.
+	// The takes a revert forgot are none of it. A read of the whole ledger: the caller keeps the answer, and asks again
+	// with kept_forgetting, which planet answers kept until a revert forgets more. InvalidArgument unless since is before
+	// until, and the step makes 5,000 frames at most.
+	GetMapHistory(context.Context, *connect.Request[v1.GetMapHistoryRequest]) (*connect.Response[v1.GetMapHistoryResponse], error)
+	StreamMapHistory(context.Context, *connect.Request[v1.GetMapHistoryRequest], *connect.ServerStream[v1.GetMapHistoryResponse]) error
 	GetTerritories(context.Context, *connect.Request[v1.GetTerritoriesRequest]) (*connect.Response[v1.GetTerritoriesResponse], error)
+	GetCountrySizes(context.Context, *connect.Request[v1.GetCountrySizesRequest]) (*connect.Response[v1.GetCountrySizesResponse], error)
+	GetAllegianceOf(context.Context, *connect.Request[v1.GetAllegianceOfRequest]) (*connect.Response[v1.GetAllegianceOfResponse], error)
+	// Whether a player may play for a flag now: one the game ships with, or one opened and not closed since.
+	GetFlagPlayable(context.Context, *connect.Request[v1.GetFlagPlayableRequest]) (*connect.Response[v1.GetFlagPlayableResponse], error)
+	GetRuleSetNames(context.Context, *connect.Request[v1.GetRuleSetNamesRequest]) (*connect.Response[v1.GetRuleSetNamesResponse], error)
+	// The values a set plays: default's, with the set's own written over them, for the promo module's cards. NotFound for
+	// a set postgres does not keep.
+	GetRuleSet(context.Context, *connect.Request[v1.GetRuleSetRequest]) (*connect.Response[v1.GetRuleSetResponse], error)
+	// Grants charges to an account at once, and answers what fit its stack and all it holds after. Planet grants each
+	// grant_id once: a call made again keeps nothing more, and answers what the first call kept and the hand as it is.
+	// What does not fit is not granted.
+	// InvalidArgument for a bad id, an unknown kind or no amount.
+	GrantCharges(context.Context, *connect.Request[v1.InternalGrantChargesRequest]) (*connect.Response[v1.InternalGrantChargesResponse], error)
+	// Fills each stack named up to its base size, at once, in one grant. Planet keeps the grant_id for good and grants it
+	// once. A kind the rules turn off is kept none of. InvalidArgument for a bad id, an unknown kind or no kind.
+	FillCharges(context.Context, *connect.Request[v1.FillChargesRequest]) (*connect.Response[v1.FillChargesResponse], error)
+	// Whether the map takes no play now: the rules in force freeze it, or an arena's freeze holds it.
+	GetFreeze(context.Context, *connect.Request[v1.GetFreezeRequest]) (*connect.Response[v1.GetFreezeResponse], error)
+	// Each tile asked, as the map holds it now: its flag, the account whose take holds it, where it is on the globe and
+	// the tiles it touches, for the vandal squad's look at what a player painted. InvalidArgument for a tile off the map,
+	// or for more than 20,000 asked at once.
+	GetTiles(context.Context, *connect.Request[v1.GetTilesRequest]) (*connect.Response[v1.GetTilesResponse], error)
+	// Refuses the caller's clicks, bombs and shields until a time. Planet keeps the latest decision on each caller by
+	// decided_at, so a call made twice, or after a newer one, changes nothing. InvalidArgument for no caller or no time.
+	RefuseCaller(context.Context, *connect.Request[v1.RefuseCallerRequest]) (*connect.Response[v1.RefuseCallerResponse], error)
+	// Ends the caller's refusal now, by the same rule.
+	AdmitCaller(context.Context, *connect.Request[v1.AdmitCallerRequest]) (*connect.Response[v1.AdmitCallerResponse], error)
+	// Every take memory keeps (the ledger's retention) of an account, and of each account that took from one of its
+	// scopes, the takes a revert forgot too, for the antibot's evidence of a cheating report. A take is any act on a tile
+	// by a hand: a click that took or struck, a spread, an enclose, a bomb, a shield, a virus or a mine. A take with no
+	// account is left out. It reads memory alone, never postgres. InvalidArgument for a bad id.
+	GetSharedScopeTakes(context.Context, *connect.Request[v1.GetSharedScopeTakesRequest]) (*connect.Response[v1.GetSharedScopeTakesResponse], error)
+	// A province's tiles and the tiles that touch it, on any board this app carries, each with where it is on the
+	// globe, and the board's spacing: the ground a minigame plays. NotFound for a board or a province it has not.
+	GetProvinceGround(context.Context, *connect.Request[v1.GetProvinceGroundRequest]) (*connect.Response[v1.GetProvinceGroundResponse], error)
 }
 
 // NewInternalServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -104,10 +796,139 @@ type InternalServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewInternalServiceHandler(svc InternalServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	internalServiceMethods := v1.File_planet_v1_internal_proto.Services().ByName("InternalService").Methods()
-	internalServiceGetTakesByCountryHandler := connect.NewUnaryHandler(
-		InternalServiceGetTakesByCountryProcedure,
-		svc.GetTakesByCountry,
-		connect.WithSchema(internalServiceMethods.ByName("GetTakesByCountry")),
+	internalServiceReadOccupationHandler := connect.NewUnaryHandler(
+		InternalServiceReadOccupationProcedure,
+		svc.ReadOccupation,
+		connect.WithSchema(internalServiceMethods.ByName("ReadOccupation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceApplyOccupationHandler := connect.NewUnaryHandler(
+		InternalServiceApplyOccupationProcedure,
+		svc.ApplyOccupation,
+		connect.WithSchema(internalServiceMethods.ByName("ApplyOccupation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetMoveOfferHandler := connect.NewUnaryHandler(
+		InternalServiceGetMoveOfferProcedure,
+		svc.GetMoveOffer,
+		connect.WithSchema(internalServiceMethods.ByName("GetMoveOffer")),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceMoveTilesHandler := connect.NewUnaryHandler(
+		InternalServiceMoveTilesProcedure,
+		svc.MoveTiles,
+		connect.WithSchema(internalServiceMethods.ByName("MoveTiles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceLockTilesHandler := connect.NewUnaryHandler(
+		InternalServiceLockTilesProcedure,
+		svc.LockTiles,
+		connect.WithSchema(internalServiceMethods.ByName("LockTiles")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceUnlockTilesHandler := connect.NewUnaryHandler(
+		InternalServiceUnlockTilesProcedure,
+		svc.UnlockTiles,
+		connect.WithSchema(internalServiceMethods.ByName("UnlockTiles")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceTransferTilesHandler := connect.NewUnaryHandler(
+		InternalServiceTransferTilesProcedure,
+		svc.TransferTiles,
+		connect.WithSchema(internalServiceMethods.ByName("TransferTiles")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetProvinceHoldersHandler := connect.NewUnaryHandler(
+		InternalServiceGetProvinceHoldersProcedure,
+		svc.GetProvinceHolders,
+		connect.WithSchema(internalServiceMethods.ByName("GetProvinceHolders")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetHeldTilesOfHandler := connect.NewUnaryHandler(
+		InternalServiceGetHeldTilesOfProcedure,
+		svc.GetHeldTilesOf,
+		connect.WithSchema(internalServiceMethods.ByName("GetHeldTilesOf")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServicePlayRuleSetHandler := connect.NewUnaryHandler(
+		InternalServicePlayRuleSetProcedure,
+		svc.PlayRuleSet,
+		connect.WithSchema(internalServiceMethods.ByName("PlayRuleSet")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceResetMapHandler := connect.NewUnaryHandler(
+		InternalServiceResetMapProcedure,
+		svc.ResetMap,
+		connect.WithSchema(internalServiceMethods.ByName("ResetMap")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceOpenArenaHandler := connect.NewUnaryHandler(
+		InternalServiceOpenArenaProcedure,
+		svc.OpenArena,
+		connect.WithSchema(internalServiceMethods.ByName("OpenArena")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceCloseArenaHandler := connect.NewUnaryHandler(
+		InternalServiceCloseArenaProcedure,
+		svc.CloseArena,
+		connect.WithSchema(internalServiceMethods.ByName("CloseArena")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceMoveArenaEndHandler := connect.NewUnaryHandler(
+		InternalServiceMoveArenaEndProcedure,
+		svc.MoveArenaEnd,
+		connect.WithSchema(internalServiceMethods.ByName("MoveArenaEnd")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetLedgerHandler := connect.NewUnaryHandler(
+		InternalServiceGetLedgerProcedure,
+		svc.GetLedger,
+		connect.WithSchema(internalServiceMethods.ByName("GetLedger")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetAccountTakesHandler := connect.NewUnaryHandler(
+		InternalServiceGetAccountTakesProcedure,
+		svc.GetAccountTakes,
+		connect.WithSchema(internalServiceMethods.ByName("GetAccountTakes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetPlayDaysHandler := connect.NewUnaryHandler(
+		InternalServiceGetPlayDaysProcedure,
+		svc.GetPlayDays,
+		connect.WithSchema(internalServiceMethods.ByName("GetPlayDays")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetLedgerTotalsHandler := connect.NewUnaryHandler(
+		InternalServiceGetLedgerTotalsProcedure,
+		svc.GetLedgerTotals,
+		connect.WithSchema(internalServiceMethods.ByName("GetLedgerTotals")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetMapHistoryHandler := connect.NewUnaryHandler(
+		InternalServiceGetMapHistoryProcedure,
+		svc.GetMapHistory,
+		connect.WithSchema(internalServiceMethods.ByName("GetMapHistory")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceStreamMapHistoryHandler := connect.NewServerStreamHandler(
+		InternalServiceStreamMapHistoryProcedure,
+		svc.StreamMapHistory,
+		connect.WithSchema(internalServiceMethods.ByName("StreamMapHistory")),
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
@@ -118,12 +939,167 @@ func NewInternalServiceHandler(svc InternalServiceHandler, opts ...connect.Handl
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	internalServiceGetCountrySizesHandler := connect.NewUnaryHandler(
+		InternalServiceGetCountrySizesProcedure,
+		svc.GetCountrySizes,
+		connect.WithSchema(internalServiceMethods.ByName("GetCountrySizes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetAllegianceOfHandler := connect.NewUnaryHandler(
+		InternalServiceGetAllegianceOfProcedure,
+		svc.GetAllegianceOf,
+		connect.WithSchema(internalServiceMethods.ByName("GetAllegianceOf")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetFlagPlayableHandler := connect.NewUnaryHandler(
+		InternalServiceGetFlagPlayableProcedure,
+		svc.GetFlagPlayable,
+		connect.WithSchema(internalServiceMethods.ByName("GetFlagPlayable")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetRuleSetNamesHandler := connect.NewUnaryHandler(
+		InternalServiceGetRuleSetNamesProcedure,
+		svc.GetRuleSetNames,
+		connect.WithSchema(internalServiceMethods.ByName("GetRuleSetNames")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetRuleSetHandler := connect.NewUnaryHandler(
+		InternalServiceGetRuleSetProcedure,
+		svc.GetRuleSet,
+		connect.WithSchema(internalServiceMethods.ByName("GetRuleSet")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGrantChargesHandler := connect.NewUnaryHandler(
+		InternalServiceGrantChargesProcedure,
+		svc.GrantCharges,
+		connect.WithSchema(internalServiceMethods.ByName("GrantCharges")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceFillChargesHandler := connect.NewUnaryHandler(
+		InternalServiceFillChargesProcedure,
+		svc.FillCharges,
+		connect.WithSchema(internalServiceMethods.ByName("FillCharges")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetFreezeHandler := connect.NewUnaryHandler(
+		InternalServiceGetFreezeProcedure,
+		svc.GetFreeze,
+		connect.WithSchema(internalServiceMethods.ByName("GetFreeze")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetTilesHandler := connect.NewUnaryHandler(
+		InternalServiceGetTilesProcedure,
+		svc.GetTiles,
+		connect.WithSchema(internalServiceMethods.ByName("GetTiles")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceRefuseCallerHandler := connect.NewUnaryHandler(
+		InternalServiceRefuseCallerProcedure,
+		svc.RefuseCaller,
+		connect.WithSchema(internalServiceMethods.ByName("RefuseCaller")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceAdmitCallerHandler := connect.NewUnaryHandler(
+		InternalServiceAdmitCallerProcedure,
+		svc.AdmitCaller,
+		connect.WithSchema(internalServiceMethods.ByName("AdmitCaller")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetSharedScopeTakesHandler := connect.NewUnaryHandler(
+		InternalServiceGetSharedScopeTakesProcedure,
+		svc.GetSharedScopeTakes,
+		connect.WithSchema(internalServiceMethods.ByName("GetSharedScopeTakes")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	internalServiceGetProvinceGroundHandler := connect.NewUnaryHandler(
+		InternalServiceGetProvinceGroundProcedure,
+		svc.GetProvinceGround,
+		connect.WithSchema(internalServiceMethods.ByName("GetProvinceGround")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/planet.v1.InternalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case InternalServiceGetTakesByCountryProcedure:
-			internalServiceGetTakesByCountryHandler.ServeHTTP(w, r)
+		case InternalServiceReadOccupationProcedure:
+			internalServiceReadOccupationHandler.ServeHTTP(w, r)
+		case InternalServiceApplyOccupationProcedure:
+			internalServiceApplyOccupationHandler.ServeHTTP(w, r)
+		case InternalServiceGetMoveOfferProcedure:
+			internalServiceGetMoveOfferHandler.ServeHTTP(w, r)
+		case InternalServiceMoveTilesProcedure:
+			internalServiceMoveTilesHandler.ServeHTTP(w, r)
+		case InternalServiceLockTilesProcedure:
+			internalServiceLockTilesHandler.ServeHTTP(w, r)
+		case InternalServiceUnlockTilesProcedure:
+			internalServiceUnlockTilesHandler.ServeHTTP(w, r)
+		case InternalServiceTransferTilesProcedure:
+			internalServiceTransferTilesHandler.ServeHTTP(w, r)
+		case InternalServiceGetProvinceHoldersProcedure:
+			internalServiceGetProvinceHoldersHandler.ServeHTTP(w, r)
+		case InternalServiceGetHeldTilesOfProcedure:
+			internalServiceGetHeldTilesOfHandler.ServeHTTP(w, r)
+		case InternalServicePlayRuleSetProcedure:
+			internalServicePlayRuleSetHandler.ServeHTTP(w, r)
+		case InternalServiceResetMapProcedure:
+			internalServiceResetMapHandler.ServeHTTP(w, r)
+		case InternalServiceOpenArenaProcedure:
+			internalServiceOpenArenaHandler.ServeHTTP(w, r)
+		case InternalServiceCloseArenaProcedure:
+			internalServiceCloseArenaHandler.ServeHTTP(w, r)
+		case InternalServiceMoveArenaEndProcedure:
+			internalServiceMoveArenaEndHandler.ServeHTTP(w, r)
+		case InternalServiceGetLedgerProcedure:
+			internalServiceGetLedgerHandler.ServeHTTP(w, r)
+		case InternalServiceGetAccountTakesProcedure:
+			internalServiceGetAccountTakesHandler.ServeHTTP(w, r)
+		case InternalServiceGetPlayDaysProcedure:
+			internalServiceGetPlayDaysHandler.ServeHTTP(w, r)
+		case InternalServiceGetLedgerTotalsProcedure:
+			internalServiceGetLedgerTotalsHandler.ServeHTTP(w, r)
+		case InternalServiceGetMapHistoryProcedure:
+			internalServiceGetMapHistoryHandler.ServeHTTP(w, r)
+		case InternalServiceStreamMapHistoryProcedure:
+			internalServiceStreamMapHistoryHandler.ServeHTTP(w, r)
 		case InternalServiceGetTerritoriesProcedure:
 			internalServiceGetTerritoriesHandler.ServeHTTP(w, r)
+		case InternalServiceGetCountrySizesProcedure:
+			internalServiceGetCountrySizesHandler.ServeHTTP(w, r)
+		case InternalServiceGetAllegianceOfProcedure:
+			internalServiceGetAllegianceOfHandler.ServeHTTP(w, r)
+		case InternalServiceGetFlagPlayableProcedure:
+			internalServiceGetFlagPlayableHandler.ServeHTTP(w, r)
+		case InternalServiceGetRuleSetNamesProcedure:
+			internalServiceGetRuleSetNamesHandler.ServeHTTP(w, r)
+		case InternalServiceGetRuleSetProcedure:
+			internalServiceGetRuleSetHandler.ServeHTTP(w, r)
+		case InternalServiceGrantChargesProcedure:
+			internalServiceGrantChargesHandler.ServeHTTP(w, r)
+		case InternalServiceFillChargesProcedure:
+			internalServiceFillChargesHandler.ServeHTTP(w, r)
+		case InternalServiceGetFreezeProcedure:
+			internalServiceGetFreezeHandler.ServeHTTP(w, r)
+		case InternalServiceGetTilesProcedure:
+			internalServiceGetTilesHandler.ServeHTTP(w, r)
+		case InternalServiceRefuseCallerProcedure:
+			internalServiceRefuseCallerHandler.ServeHTTP(w, r)
+		case InternalServiceAdmitCallerProcedure:
+			internalServiceAdmitCallerHandler.ServeHTTP(w, r)
+		case InternalServiceGetSharedScopeTakesProcedure:
+			internalServiceGetSharedScopeTakesHandler.ServeHTTP(w, r)
+		case InternalServiceGetProvinceGroundProcedure:
+			internalServiceGetProvinceGroundHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -133,10 +1109,138 @@ func NewInternalServiceHandler(svc InternalServiceHandler, opts ...connect.Handl
 // UnimplementedInternalServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedInternalServiceHandler struct{}
 
-func (UnimplementedInternalServiceHandler) GetTakesByCountry(context.Context, *connect.Request[v1.GetTakesByCountryRequest]) (*connect.Response[v1.GetTakesByCountryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetTakesByCountry is not implemented"))
+func (UnimplementedInternalServiceHandler) ReadOccupation(context.Context, *connect.Request[v1.ReadOccupationRequest]) (*connect.Response[v1.ReadOccupationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.ReadOccupation is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) ApplyOccupation(context.Context, *connect.Request[v1.ApplyOccupationRequest]) (*connect.Response[v1.ApplyOccupationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.ApplyOccupation is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetMoveOffer(context.Context, *connect.Request[v1.GetMoveOfferRequest]) (*connect.Response[v1.GetMoveOfferResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetMoveOffer is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) MoveTiles(context.Context, *connect.Request[v1.MoveTilesRequest]) (*connect.Response[v1.MoveTilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.MoveTiles is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) LockTiles(context.Context, *connect.Request[v1.LockTilesRequest]) (*connect.Response[v1.LockTilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.LockTiles is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) UnlockTiles(context.Context, *connect.Request[v1.UnlockTilesRequest]) (*connect.Response[v1.UnlockTilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.UnlockTiles is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) TransferTiles(context.Context, *connect.Request[v1.TransferTilesRequest]) (*connect.Response[v1.TransferTilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.TransferTiles is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetProvinceHolders(context.Context, *connect.Request[v1.GetProvinceHoldersRequest]) (*connect.Response[v1.GetProvinceHoldersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetProvinceHolders is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetHeldTilesOf(context.Context, *connect.Request[v1.GetHeldTilesOfRequest]) (*connect.Response[v1.GetHeldTilesOfResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetHeldTilesOf is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) PlayRuleSet(context.Context, *connect.Request[v1.PlayRuleSetRequest]) (*connect.Response[v1.PlayRuleSetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.PlayRuleSet is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) ResetMap(context.Context, *connect.Request[v1.ResetMapRequest]) (*connect.Response[v1.ResetMapResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.ResetMap is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) OpenArena(context.Context, *connect.Request[v1.OpenArenaRequest]) (*connect.Response[v1.OpenArenaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.OpenArena is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) CloseArena(context.Context, *connect.Request[v1.CloseArenaRequest]) (*connect.Response[v1.CloseArenaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.CloseArena is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) MoveArenaEnd(context.Context, *connect.Request[v1.MoveArenaEndRequest]) (*connect.Response[v1.MoveArenaEndResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.MoveArenaEnd is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetLedger is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetAccountTakes(context.Context, *connect.Request[v1.GetAccountTakesRequest]) (*connect.Response[v1.GetAccountTakesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetAccountTakes is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetPlayDays(context.Context, *connect.Request[v1.GetPlayDaysRequest]) (*connect.Response[v1.GetPlayDaysResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetPlayDays is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetLedgerTotals(context.Context, *connect.Request[v1.GetLedgerTotalsRequest]) (*connect.Response[v1.GetLedgerTotalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetLedgerTotals is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetMapHistory(context.Context, *connect.Request[v1.GetMapHistoryRequest]) (*connect.Response[v1.GetMapHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetMapHistory is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) StreamMapHistory(context.Context, *connect.Request[v1.GetMapHistoryRequest], *connect.ServerStream[v1.GetMapHistoryResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.StreamMapHistory is not implemented"))
 }
 
 func (UnimplementedInternalServiceHandler) GetTerritories(context.Context, *connect.Request[v1.GetTerritoriesRequest]) (*connect.Response[v1.GetTerritoriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetTerritories is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetCountrySizes(context.Context, *connect.Request[v1.GetCountrySizesRequest]) (*connect.Response[v1.GetCountrySizesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetCountrySizes is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetAllegianceOf(context.Context, *connect.Request[v1.GetAllegianceOfRequest]) (*connect.Response[v1.GetAllegianceOfResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetAllegianceOf is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetFlagPlayable(context.Context, *connect.Request[v1.GetFlagPlayableRequest]) (*connect.Response[v1.GetFlagPlayableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetFlagPlayable is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetRuleSetNames(context.Context, *connect.Request[v1.GetRuleSetNamesRequest]) (*connect.Response[v1.GetRuleSetNamesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetRuleSetNames is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetRuleSet(context.Context, *connect.Request[v1.GetRuleSetRequest]) (*connect.Response[v1.GetRuleSetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetRuleSet is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GrantCharges(context.Context, *connect.Request[v1.InternalGrantChargesRequest]) (*connect.Response[v1.InternalGrantChargesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GrantCharges is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) FillCharges(context.Context, *connect.Request[v1.FillChargesRequest]) (*connect.Response[v1.FillChargesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.FillCharges is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetFreeze(context.Context, *connect.Request[v1.GetFreezeRequest]) (*connect.Response[v1.GetFreezeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetFreeze is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetTiles(context.Context, *connect.Request[v1.GetTilesRequest]) (*connect.Response[v1.GetTilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetTiles is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) RefuseCaller(context.Context, *connect.Request[v1.RefuseCallerRequest]) (*connect.Response[v1.RefuseCallerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.RefuseCaller is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) AdmitCaller(context.Context, *connect.Request[v1.AdmitCallerRequest]) (*connect.Response[v1.AdmitCallerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.AdmitCaller is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetSharedScopeTakes(context.Context, *connect.Request[v1.GetSharedScopeTakesRequest]) (*connect.Response[v1.GetSharedScopeTakesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetSharedScopeTakes is not implemented"))
+}
+
+func (UnimplementedInternalServiceHandler) GetProvinceGround(context.Context, *connect.Request[v1.GetProvinceGroundRequest]) (*connect.Response[v1.GetProvinceGroundResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.InternalService.GetProvinceGround is not implemented"))
 }

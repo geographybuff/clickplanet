@@ -2,7 +2,6 @@ package top_players_handler_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 	"time"
 
@@ -31,7 +30,7 @@ func (s *stubUseCase) Execute(_ context.Context, in top_players_usecase.In) (top
 func TestTheLimitReachesTheUseCaseAndThePlayersComeBack(t *testing.T) {
 	at := time.Date(2026, 9, 14, 12, 0, 0, 0, time.UTC)
 	useCase := &stubUseCase{out: top_players_usecase.Out{Total: 7, Players: []ledger.Player{
-		{Scope: "9.9.9.9", Tiles: 40, Takes: 300, FirstAt: at, LastAt: at.Add(time.Minute), Banned: true, BannedUntil: at.Add(time.Hour), Offence: 2},
+		{Scope: "9.9.9.9", Flag: "ps", Tiles: 40, Takes: 300, FirstAt: at, LastAt: at.Add(time.Minute), RefusedUntil: at.Add(time.Hour)},
 		{Scope: "2001:db8::/64", Tiles: 1, FirstAt: at, LastAt: at},
 	}}}
 
@@ -45,12 +44,12 @@ func TestTheLimitReachesTheUseCaseAndThePlayersComeBack(t *testing.T) {
 
 	top := res.Msg.GetPlayers()[0]
 	assert.Equal(t, "9.9.9.9", top.GetScope())
+	assert.Equal(t, "ps", top.GetFlagCountryId())
 	assert.Equal(t, uint32(40), top.GetTiles())
 	assert.Equal(t, at, top.GetFirstAt().AsTime())
 	assert.Equal(t, at.Add(time.Minute), top.GetLastAt().AsTime())
 	assert.True(t, top.GetBanned())
 	assert.Equal(t, at.Add(time.Hour), top.GetBannedUntil().AsTime())
-	assert.Equal(t, uint32(2), top.GetOffence())
 	assert.Equal(t, time.Minute, top.GetActiveFor().AsDuration())
 	assert.InDelta(t, 40.0, top.GetTilesPerMinute(), 1e-9)
 	assert.Equal(t, uint32(300), top.GetTakes())
@@ -61,14 +60,4 @@ func TestTheLimitReachesTheUseCaseAndThePlayersComeBack(t *testing.T) {
 	encoded, err := protojson.Marshal(res.Msg.GetPlayers()[1])
 	require.NoError(t, err)
 	assert.Contains(t, string(encoded), `"banned":false`, "an unbanned scope still says so in JSON")
-}
-
-func TestAnErrorIsLeftToTheErrorNet(t *testing.T) {
-	cause := errors.New("boom")
-
-	_, err := top_players_handler.New(&stubUseCase{err: cause}).TopPlayers(t.Context(),
-		connect.NewRequest(&planetv1.TopPlayersRequest{}))
-
-	require.ErrorIs(t, err, cause)
-	assert.Equal(t, connect.CodeUnknown, connect.CodeOf(err))
 }

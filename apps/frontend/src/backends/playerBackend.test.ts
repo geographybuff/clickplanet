@@ -1,25 +1,20 @@
 import {afterEach, describe, expect, it, vi} from "vitest"
 import {Code, ConnectError} from "@connectrpc/connect"
 import {
-    CountryTiles as CountryTilesPb,
+    GetPlayerResponse,
+    Language as LanguagePb,
+    PastName as PastNamePb,
     Player as PlayerPb,
     PlayerEvent as PlayerEventPb,
     PlayerLeft as PlayerLeftPb,
     Profile as ProfilePb,
+    RenameRefusal as RenameRefusalPb,
     Roster as RosterPb,
     RosterEntry as RosterEntryPb,
-    Stats as StatsPb,
-    Step as StepPb,
-    TitleEarned as TitleEarnedPb,
-    Track as TrackPb,
 } from "../gen/grpc/player/v1/player_pb.ts"
-import {Rank as RankPb, Title as TitlePb} from "../gen/grpc/player/v1/title_pb.ts"
-import {isValidUsername, NameColor, PlayerError, PlayerTitle, RosterEvent, usernameOf} from "./player.ts"
-import {ConnectPlayerBackend} from "./playerBackend.ts"
+import {isValidUsername, NameColor, PlayerError, RenameTooSoonError, RosterEvent, usernameOf} from "./player.ts"
+import {ConnectPlayerBackend, nameHolder} from "./playerBackend.ts"
 import {SESSION_HEADER, SessionProvider, SessionUnavailableError} from "./session.ts"
-
-const settlerPb = new TitlePb({id: "settler", name: "Settler", rank: new RankPb({trackId: "conquest", trackName: "Conquest", number: 1, count: 5})})
-const settler: PlayerTitle = {id: "settler", name: "Settler", rank: {trackId: "conquest", trackName: "Conquest", number: 1, count: 5}}
 
 const refusing = (code: Code) => vi.fn(async () => {
     throw new ConnectError("no", code)
@@ -116,64 +111,24 @@ describe("ConnectPlayerBackend", () => {
         expect(await backend.profile()).toEqual({accountId: "", name: ""})
     })
 
-    it("reads the titles with the click token: the one worn, the ones to wear and each track", async () => {
-        const getTitles = vi.fn(async () => ({
-            worn: settlerPb,
-            wearable: [new TitlePb({id: "og", name: "OG"}), settlerPb],
-            tracks: [new TrackPb({
-                id: "conquest", name: "Conquest", progress: 140n, steps: [
-                    new StepPb({title: settlerPb, threshold: 100n, earned: true}),
-                    new StepPb({title: new TitlePb({id: "raider", name: "Raider", rank: new RankPb({trackId: "conquest", trackName: "Conquest", number: 2, count: 5})}), threshold: 1000n}),
-                ],
-            })],
+    it("reads the language the account keeps, and none when it keeps none", async () => {
+        const getProfile = vi.fn(async () => ({
+            profile: new ProfilePb({accountId: "account-1"}), language: new LanguagePb({tag: "pt-BR", picked: true}),
         }))
-        const backend = backendWith({getTitles})
 
-        expect(await backend.titles()).toEqual({
-            worn: settler,
-            wearable: [{id: "og", name: "OG"}, settler],
-            tracks: [{
-                id: "conquest", name: "Conquest", progress: 140, steps: [
-                    {title: settler, threshold: 100, earned: true},
-                    {title: {id: "raider", name: "Raider", rank: {trackId: "conquest", trackName: "Conquest", number: 2, count: 5}}, threshold: 1000, earned: false},
-                ],
-            }],
-        })
-        expect(headersOf(getTitles).headers.get(SESSION_HEADER)).toBe("token-1")
+        expect((await backendWith({getProfile}).profile()).language).toEqual({language: "pt-BR", picked: true})
+        expect((await backendWith({getProfile: answering("ana")}).profile()).language).toBeUndefined()
     })
 
-    it("reads no worn title as none", async () => {
-        const backend = backendWith({getTitles: vi.fn(async () => ({wearable: [], tracks: []}))})
+    it("tells the language with the identity token, which needs no Turnstile check", async () => {
+        const setLanguage = vi.fn(async () => ({}))
+        const session = {...sessionOf("token-1"), identity: vi.fn(async () => "identity-1")}
 
-        expect((await backend.titles()).worn).toBeUndefined()
-    })
+        await backendWith({setLanguage}, session).setLanguage({language: "fr", picked: true})
 
-    it("reads every country the player plays for and against with the click token", async () => {
-        const getFronts = vi.fn(async () => ({
-            playsFor: [new CountryTilesPb({countryId: "fr", tiles: 1200n})],
-            playsAgainst: [new CountryTilesPb({countryId: "de", tiles: 900n}), new CountryTilesPb({countryId: "es", tiles: 4n})],
-        }))
-        const backend = backendWith({getFronts})
-
-        expect(await backend.fronts()).toEqual({
-            playsFor: [{countryCode: "fr", tiles: 1200}],
-            playsAgainst: [{countryCode: "de", tiles: 900}, {countryCode: "es", tiles: 4}],
-        })
-        expect(headersOf(getFronts).headers.get(SESSION_HEADER)).toBe("token-1")
-    })
-
-    it("wears a title with the click token, and answers the one the server says is worn", async () => {
-        const wearTitle = vi.fn(async () => ({worn: settlerPb}))
-        const backend = backendWith({wearTitle})
-
-        expect(await backend.wearTitle("settler")).toEqual(settler)
-        expect(wearTitle).toHaveBeenCalledWith({titleId: "settler"}, expect.anything())
-        expect(headersOf(wearTitle).headers.get(SESSION_HEADER)).toBe("token-1")
-    })
-
-    it("reports a title that cannot be worn as invalid", async () => {
-        await expect(backendWith({wearTitle: refusing(Code.InvalidArgument)}).wearTitle("warmaster"))
-            .rejects.toMatchObject({failure: "invalid"})
+        expect(setLanguage).toHaveBeenCalledWith({language: {tag: "fr", picked: true}}, expect.anything())
+        expect(headersOf(setLanguage).headers.get(SESSION_HEADER)).toBe("identity-1")
+        expect(session.token).not.toHaveBeenCalled()
     })
 
     it("sends the name with the click token, and answers what the server stored", async () => {
@@ -185,6 +140,25 @@ describe("ConnectPlayerBackend", () => {
         expect(headersOf(setName).headers.get(SESSION_HEADER)).toBe("token-1")
     })
 
+    it("answers when the name may change again", async () => {
+        const setName = vi.fn(async () => ({
+            profile: new ProfilePb({accountId: "account-1", name: "Ana", renamableAtUnixMs: BigInt(1_700_000_000_000)}),
+        }))
+
+        expect(await backendWith({setName}).setName("Ana"))
+            .toEqual({accountId: "account-1", name: "Ana", renamableAt: 1_700_000_000_000})
+    })
+
+    it("reads a change refused as too soon with when one is allowed", async () => {
+        const setName = vi.fn().mockRejectedValue(new ConnectError("too soon", Code.ResourceExhausted, undefined,
+            [new RenameRefusalPb({renamableAtUnixMs: BigInt(1_700_000_000_000)})]))
+
+        const error = await backendWith({setName}).setName("Ana").catch((e) => e)
+
+        expect(error).toBeInstanceOf(RenameTooSoonError)
+        expect(error).toMatchObject({failure: "tooSoon", renamableAt: 1_700_000_000_000})
+    })
+
     it("sends a refused call once more with a fresh session", async () => {
         const session = sessionOf("stale", "fresh")
         const setName = vi.fn()
@@ -194,6 +168,7 @@ describe("ConnectPlayerBackend", () => {
 
         expect(await backend.setName("ana")).toMatchObject({name: "ana"})
         expect(session.invalidate).toHaveBeenCalledTimes(1)
+        expect(session.invalidate).toHaveBeenCalledWith("stale")
         expect(headersOf(setName, 0).headers.get(SESSION_HEADER)).toBe("stale")
         expect(headersOf(setName, 1).headers.get(SESSION_HEADER)).toBe("fresh")
     })
@@ -304,6 +279,7 @@ describe("ConnectPlayerBackend presence", () => {
 
         expect(announce).toHaveBeenCalledTimes(1)
         expect(session.invalidate).toHaveBeenCalledTimes(1)
+        expect(session.invalidate).toHaveBeenCalledWith("stale")
         expect(session.token).not.toHaveBeenCalled()
         expect(backend.heldSession()).toBeUndefined()
     })
@@ -343,15 +319,15 @@ const failingWith = (error: ConnectError) => (): AsyncIterable<PlayerEventPb> =>
 
 describe("ConnectPlayerBackend live roster", () => {
     const entryPb = new RosterEntryPb({
-        key: "k1", name: "ana", countryId: "fr", guest: false, admin: true, color: NameColor.PINK, streak: 12, wornTitle: settlerPb,
+        key: "k1", accountId: "account-ana", name: "ana", countryId: "fr", guest: false, admin: true, color: NameColor.PINK,
     })
     const ana = {
-        key: "k1", name: "ana", countryCode: "fr", guest: false, admin: true, color: NameColor.PINK, streak: 12, wornTitle: settler,
+        key: "k1", accountId: "account-ana", name: "ana", countryCode: "fr", guest: false, admin: true, color: NameColor.PINK,
     }
 
     afterEach(() => vi.useRealTimers())
 
-    it("follows the stream without a token, maps each event and skips the heartbeats", async () => {
+    it("follows the stream without a token, even one held, maps each event and skips the heartbeats", async () => {
         const listenForEvents = vi.fn(async function* () {
             yield new PlayerEventPb({event: {case: "roster", value: new RosterPb({entries: [entryPb]})}})
             yield new PlayerEventPb({event: {case: "heartbeat", value: {}}})
@@ -362,7 +338,9 @@ describe("ConnectPlayerBackend live roster", () => {
         const events: RosterEvent[] = []
         const onUnavailable = vi.fn()
 
-        const stop = backendWith({listenForEvents}).listenForRoster((event) => events.push(event), onUnavailable, vi.fn())
+        const session = {...sessionOf("token-1"), held: vi.fn(() => "token-1"), heldIdentity: vi.fn(() => "token-1")}
+
+        const stop = backendWith({listenForEvents}, session).listenForRoster((event) => events.push(event), onUnavailable)
         await vi.waitFor(() => expect(events).toHaveLength(3))
         stop()
 
@@ -372,27 +350,9 @@ describe("ConnectPlayerBackend live roster", () => {
             {kind: "left", key: "k1"},
         ])
         expect(onUnavailable).not.toHaveBeenCalled()
-        const options = (listenForEvents.mock.calls[0] as unknown[])[1] as {headers: Headers, timeoutMs: number}
-        expect(options.headers.get(SESSION_HEADER)).toBeNull()
+        const options = (listenForEvents.mock.calls[0] as unknown[])[1] as {headers?: Headers, timeoutMs: number}
+        expect(options.headers).toBeUndefined()
         expect(options.timeoutMs).toBe(0)
-    })
-
-    it("opens the stream with the token it holds, and hands a title earned to its own callback", async () => {
-        const session = {token: vi.fn(async () => "minted"), held: vi.fn(() => "token-1"), identity: vi.fn(async () => "token-1"), heldIdentity: vi.fn(() => "token-1"), invalidate: vi.fn()}
-        const listenForEvents = vi.fn(async function* () {
-            yield new PlayerEventPb({event: {case: "titleEarned", value: new TitleEarnedPb({title: settlerPb})}})
-            await new Promise(() => {})
-        })
-        const onEvent = vi.fn()
-        const titles: PlayerTitle[] = []
-
-        const stop = backendWith({listenForEvents}, session).listenForRoster(onEvent, vi.fn(), (title) => titles.push(title))
-        await vi.waitFor(() => expect(titles).toEqual([settler]))
-        stop()
-
-        expect(onEvent).not.toHaveBeenCalled()
-        const options = (listenForEvents.mock.calls[0] as unknown[])[1] as {headers: Headers}
-        expect(options.headers.get(SESSION_HEADER)).toBe("token-1")
         expect(session.token).not.toHaveBeenCalled()
     })
 
@@ -402,7 +362,7 @@ describe("ConnectPlayerBackend live roster", () => {
             const listenForEvents = vi.fn(failingWith(new ConnectError("no", code)))
             const onUnavailable = vi.fn()
 
-            backendWith({listenForEvents}).listenForRoster(() => {}, onUnavailable, vi.fn())
+            backendWith({listenForEvents}).listenForRoster(() => {}, onUnavailable)
             await vi.advanceTimersByTimeAsync(60_000)
 
             expect(onUnavailable).toHaveBeenCalledTimes(1)
@@ -416,7 +376,7 @@ describe("ConnectPlayerBackend live roster", () => {
         const listenForEvents = vi.fn(failingWith(new ConnectError("down", Code.Unavailable)))
         const onUnavailable = vi.fn()
 
-        const stop = backendWith({listenForEvents}).listenForRoster(() => {}, onUnavailable, vi.fn())
+        const stop = backendWith({listenForEvents}).listenForRoster(() => {}, onUnavailable)
         await vi.advanceTimersByTimeAsync(1_000)
         stop()
 
@@ -425,47 +385,68 @@ describe("ConnectPlayerBackend live roster", () => {
     })
 })
 
-describe("ConnectPlayerBackend player info", () => {
-    it("reads a player by name without a token, and maps it", async () => {
+describe("ConnectPlayerBackend public card", () => {
+    it("reads who a player is by its account id without a token, and maps it", async () => {
         const session = sessionOf("token-1")
-        const getPlayer = vi.fn(async () => ({
-            player: new PlayerPb({
-                name: "Ana",
-                stats: new StatsPb({tilesTaken: 1234n, streakCurrent: 3, streakBest: 7, streakLastDay: "2026-09-17"}),
-                createdAtUnixMs: 1_788_000_000_000n,
-                admin: true,
-                color: NameColor.VIOLET,
-                titles: [new TitlePb({id: "og", name: "OG"}), settlerPb],
-                wornTitle: settlerPb,
-                playsFor: [new CountryTilesPb({countryId: "fr", tiles: 1200n}), new CountryTilesPb({countryId: "be", tiles: 34n})],
-                playsAgainst: [new CountryTilesPb({countryId: "de", tiles: 900n})],
-            }),
+        const getPlayer = vi.fn(async () => new GetPlayerResponse({
+            player: new PlayerPb({name: "Ana", createdAtUnixMs: 1_788_000_000_000n, admin: true, color: NameColor.VIOLET}),
+            pastNames: [
+                new PastNamePb({name: "BraveFox42", leftAtUnixMs: 1_790_000_000_000n}),
+                new PastNamePb({name: "Ana_L", leftAtUnixMs: 1_789_000_000_000n}),
+            ],
         }))
 
-        expect(await backendWith({getPlayer}, session).playerInfo("ana")).toEqual({
-            name: "Ana", tilesTaken: 1234, streakCurrent: 3, streakBest: 7, createdAt: 1_788_000_000_000, admin: true,
-            color: NameColor.VIOLET,
-            titles: [{id: "og", name: "OG"}, settler],
-            wornTitle: settler,
-            playsFor: [{countryCode: "fr", tiles: 1200}, {countryCode: "be", tiles: 34}],
-            playsAgainst: [{countryCode: "de", tiles: 900}],
+        expect(await backendWith({getPlayer}, session).player("account-1")).toEqual({
+            name: "Ana", guest: false, createdAt: 1_788_000_000_000, admin: true, color: NameColor.VIOLET,
+            pastNames: [{name: "BraveFox42", leftAt: 1_790_000_000_000}, {name: "Ana_L", leftAt: 1_789_000_000_000}],
         })
-        expect(getPlayer).toHaveBeenCalledWith({name: "ana"})
+        expect(getPlayer).toHaveBeenCalledWith({accountId: "account-1"})
         expect(session.token).not.toHaveBeenCalled()
     })
 
-    it("leaves out a creation date the server does not know", async () => {
-        const getPlayer = vi.fn(async () => ({player: new PlayerPb({name: "Ana", stats: new StatsPb()})}))
+    it("reads a guest as its name alone", async () => {
+        const getPlayer = vi.fn(async () => new GetPlayerResponse({player: new PlayerPb({name: "guest_91aa3d", guest: true})}))
 
-        expect((await backendWith({getPlayer}).playerInfo("Ana"))?.createdAt).toBeUndefined()
+        expect(await backendWith({getPlayer}).player("account-2")).toEqual({
+            name: "guest_91aa3d", guest: true, createdAt: undefined, admin: false, color: NameColor.UNSPECIFIED, pastNames: [],
+        })
     })
 
-    it("answers undefined for a name no player holds", async () => {
-        expect(await backendWith({getPlayer: refusing(Code.NotFound)}).playerInfo("Bob")).toBeUndefined()
+    it("answers undefined for an account with no card", async () => {
+        expect(await backendWith({getPlayer: refusing(Code.NotFound)}).player("account-2")).toBeUndefined()
+    })
+
+    it("retries the read while the server cannot be reached", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {})
+        const getPlayer = vi.fn()
+            .mockRejectedValueOnce(new ConnectError("down", Code.Unavailable))
+            .mockResolvedValue(new GetPlayerResponse({player: new PlayerPb({name: "Ana"})}))
+
+        expect(await backendWith({getPlayer}).player("account-1")).toMatchObject({name: "Ana"})
+        expect(getPlayer).toHaveBeenCalledTimes(2)
     })
 
     it("reports any other failure as it is", async () => {
-        const error = await backendWith({getPlayer: refusing(Code.Internal)}).playerInfo("Ana").catch((e) => e)
+        const error = await backendWith({getPlayer: refusing(Code.Internal)}).player("account-1").catch((e) => e)
+
+        expect(error).toBeInstanceOf(ConnectError)
+    })
+})
+
+describe("nameHolder", () => {
+    it("reads the account that holds a name", async () => {
+        const getPlayerByName = vi.fn(async () => ({player: new PlayerPb({accountId: "account-1", name: "Ada Lovelace"})}))
+
+        expect(await nameHolder({getPlayerByName} as never)("ada lovelace")).toBe("account-1")
+        expect(getPlayerByName).toHaveBeenCalledWith({name: "ada lovelace"})
+    })
+
+    it("answers undefined for a name nobody holds", async () => {
+        expect(await nameHolder({getPlayerByName: refusing(Code.NotFound)} as never)("ghost")).toBeUndefined()
+    })
+
+    it("reports any other failure as it is", async () => {
+        const error = await nameHolder({getPlayerByName: refusing(Code.Internal)} as never)("kutza").catch((e) => e)
 
         expect(error).toBeInstanceOf(ConnectError)
     })

@@ -11,25 +11,32 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
 
-func TestSweepForgetsIdleCallers(t *testing.T) {
+func TestSweepForgetsPayersThatStoppedTrying(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC))
 
-	w := New(Config{TrackWindow: time.Minute}, clock, func(float64) {}, func(float64) {}, func(time.Duration) {})
+	w := newWatchdog(Config{TrackWindow: time.Minute}, bounds(asIs), clock)
+	empty, err := newWatchdog(Config{TrackWindow: time.Minute}, bounds(asIs), clock).Save()
+	require.NoError(t, err)
 
 	w.Attempted(detect.Click{Scope: "caller", Tile: 1, Country: "FR", At: clock.Now()})
-	require.Len(t, w.callers, 1)
+	watched, err := w.Save()
+	require.NoError(t, err)
+	require.NotEqual(t, empty, watched)
 
 	clock.Advance(2 * time.Hour)
 	w.sweep()
 
-	assert.Empty(t, w.callers)
+	swept, err := w.Save()
+	require.NoError(t, err)
+	assert.Equal(t, empty, swept)
 }
 
 func TestSweepReportsTheSkewOfAFullWindowOnly(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 16, 12, 0, 0, 0, time.UTC))
 
 	var skews []float64
-	w := New(Config{TrackWindow: time.Hour, Shape: ShapeConfig{Clicks: 10}}, clock, func(skew float64) { skews = append(skews, skew) }, func(float64) {}, func(time.Duration) {})
+	ten := func() Rules { return bounds(func(r *Rules) { r.Shape.Clicks = 10 }) }
+	w := New(Config{TrackWindow: time.Hour}, ten, clock, func(skew float64) { skews = append(skews, skew) }, func(float64) {}, func(time.Duration) {})
 
 	gaps := []time.Duration{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
 	for i, gap := range gaps {
@@ -50,8 +57,9 @@ func TestSweepReportsTheBusyTimeOfPayersStillClicking(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC))
 
 	var busy []time.Duration
-	config := Config{TrackWindow: time.Hour, Stamina: StaminaConfig{Slice: 10 * time.Minute, Clicks: 2, Window: time.Hour}}
-	w := New(config, clock, func(float64) {}, func(float64) {}, func(b time.Duration) { busy = append(busy, b) })
+	config := Config{TrackWindow: time.Hour, Stamina: StaminaConfig{Slice: 10 * time.Minute}}
+	hour := func() Rules { return bounds(func(r *Rules) { r.Stamina.Clicks, r.Stamina.Window = 2, time.Hour }) }
+	w := New(config, hour, clock, func(float64) {}, func(float64) {}, func(b time.Duration) { busy = append(busy, b) })
 
 	for range 30 {
 		w.Watch(detect.Click{Scope: "still", Account: "a", At: clock.Now()})
@@ -67,41 +75,51 @@ func TestSweepReportsTheBusyTimeOfPayersStillClicking(t *testing.T) {
 func TestSweepForgetsPayersPastTheWindow(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC))
 
-	w := New(Config{TrackWindow: time.Minute, Stamina: StaminaConfig{Window: time.Hour}}, clock, func(float64) {}, func(float64) {}, func(time.Duration) {})
+	w := newWatchdog(Config{TrackWindow: time.Minute}, bounds(func(r *Rules) { r.Stamina.Window = time.Hour }), clock)
 
 	w.Watch(detect.Click{Scope: "caller", Account: "a", At: clock.Now()})
 	clock.Advance(59 * time.Minute)
+	kept, err := w.Save()
+	require.NoError(t, err)
 	w.sweep()
-	require.Len(t, w.spenders, 1, "a slice inside the window is kept past trackWindow")
+	swept, err := w.Save()
+	require.NoError(t, err)
+	require.Equal(t, kept, swept, "a slice inside the window is kept past trackWindow")
 
 	clock.Advance(time.Hour)
 	w.sweep()
-	assert.Empty(t, w.spenders)
+	swept, err = w.Save()
+	require.NoError(t, err)
+	empty, err := newWatchdog(Config{TrackWindow: time.Minute}, bounds(asIs), clock).Save()
+	require.NoError(t, err)
+	assert.Equal(t, empty, swept)
 }
 
 func TestTheShapeRingIsBounded(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 16, 12, 0, 0, 0, time.UTC))
 
-	w := New(Config{TrackWindow: time.Hour, Shape: ShapeConfig{Clicks: 8, CertainClicks: 16}}, clock, func(float64) {}, func(float64) {}, func(time.Duration) {})
+	w := newWatchdog(Config{TrackWindow: time.Hour}, bounds(func(r *Rules) { r.Shape.Clicks, r.Shape.CertainClicks = 8, 16 }), clock)
 
 	for i := range uint32(500) {
 		clock.Advance(time.Second)
 		w.Attempted(detect.Click{Scope: "caller", Tile: i, Country: "FR", At: clock.Now()})
 	}
 
-	assert.Len(t, w.callers["caller"].shape, 16)
+	assert.Len(t, w.payers[detect.Click{Scope: "caller"}.Payer()].shape, 16)
 }
 
 func TestTheGapRingIsBounded(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 11, 12, 0, 0, 0, time.UTC))
 
-	w := New(Config{MaxGap: 3 * time.Second, MinClicks: 8, TrackWindow: time.Hour}, clock, func(float64) {}, func(float64) {}, func(time.Duration) {})
+	w := newWatchdog(Config{TrackWindow: time.Hour}, bounds(func(r *Rules) { r.MinClicks = 8 }), clock)
 
 	for i := range uint32(500) {
 		clock.Advance(time.Second)
 		w.Attempted(detect.Click{Scope: "caller", Tile: i, Country: "FR", At: clock.Now()})
 	}
 
-	assert.LessOrEqual(t, len(w.callers["caller"].gaps), 8,
+	gaps := w.payers[detect.Click{Scope: "caller"}.Payer()].gaps
+	require.NotEmpty(t, gaps)
+	assert.LessOrEqual(t, len(gaps), 8,
 		"only the gaps a spread needs are kept; how long the run has lasted is two timestamps")
 }

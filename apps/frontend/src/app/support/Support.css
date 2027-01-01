@@ -1,0 +1,174 @@
+.support-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    /* The field's focus ring is drawn outside it, and the modal's body clips. */
+    padding: 3px;
+    text-align: start;
+}
+
+.support-text {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 132px;
+    padding: var(--space-2) var(--space-3);
+    line-height: 1.35;
+    resize: vertical;
+}
+
+.support-text--short {
+    min-height: 76px;
+}
+
+.support-counter {
+    align-self: flex-end;
+}
+
+.support-counter-over {
+    color: var(--danger);
+}
+
+.support-notice {
+    margin: 0;
+    font-size: var(--text-s);
+    color: var(--danger);
+}
+
+.support-sent {
+    margin: var(--space-2) 0;
+    font-weight: var(--weight-text);
+    font-size: var(--text-l);
+    color: var(--text);
+    text-align: start;
+}
+
+.support-wide {
+    width: 100%;
+}
+
+.support-files {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.support-file-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    align-self: stretch;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.support-file {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding: var(--space-1) var(--space-2);
+    overflow: hidden;
+    text-align: start;
+}
+
+.support-file-thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    color: var(--text-soft);
+    background: var(--panel-sunk);
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-s);
+    overflow: hidden;
+}
+
+.support-file-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.support-file-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--text-s);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.support-file-remove {
+    width: 36px;
+    height: 36px;
+}
+
+.support-file-remove:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.support-file-mark {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.support-file-done {
+    display: flex;
+    color: var(--gold);
+}
+
+.support-file-track {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 6px;
+    background: var(--panel-sunk);
+    border-top: var(--outline-thin) solid var(--ink);
+}
+
+.support-file-track span {
+    display: block;
+    height: 100%;
+    background: repeating-linear-gradient(-55deg, var(--gold) 0 8px, var(--gold-shade) 8px 13px);
+    transition: width 0.2s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .support-file-track span {
+        transition: none;
+    }
+}
+
+.support-quoted {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: var(--space-2) var(--space-3) calc(var(--space-2) + var(--lip-s));
+    border: var(--outline) solid var(--ink);
+    border-radius: var(--radius-m);
+    background: var(--panel-raised);
+    box-shadow: var(--depth-box);
+    font-family: var(--font-text);
+    line-height: 1.35;
+}
+
+.support-quoted-author {
+    font-size: var(--text-s);
+    font-weight: var(--weight-text);
+    color: var(--text-soft);
+}
+
+.support-quoted-text {
+    font-size: var(--text-m);
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}

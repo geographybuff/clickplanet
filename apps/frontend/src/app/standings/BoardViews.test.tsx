@@ -1,30 +1,42 @@
 // @vitest-environment jsdom
 import {useState} from "react"
-import {afterEach, describe, expect, it, vi} from "vitest"
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest"
 import {act, cleanup, render, screen, within} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import {AccountBackend, Provider} from "../../backends/account.ts"
-import {NameColor, PlayerBackend, PlayerLine, PlayerTitle} from "../../backends/player.ts"
-import {MySeason, Standing, StandingsBackend} from "../../backends/standings.ts"
+import {NameColor} from "../../backends/player.ts"
+import {PlayerTitle} from "../../backends/progression.ts"
+import {MySeason, Standing, Boards} from "../../backends/standings.ts"
 import {Countries, Country} from "../../domain/countries.ts"
 import {hueOf} from "../../domain/authorColor.ts"
-import {AccountStore} from "../account/accountStore.ts"
-import SignInPitchModal from "../account/SignInPitchModal.tsx"
-import {AcceptedClicks, acceptedClicks} from "../viewer/acceptedClicks.ts"
+import {usePlayerCard} from "../players/playerCardStore.ts"
+import {useBadges} from "../badges/badgesStore.ts"
+import {AcceptedClicks, acceptedClicks} from "../clicks/acceptedClicks.ts"
 import BoardViews, {BoardView} from "./BoardViews.tsx"
 import {Caller} from "./useMySeason.ts"
+import {AccountNameplate} from "../../backends/nameplates.ts"
+import {useNameplates} from "../nameplates/nameplatesStore.ts"
 
 const france = Countries.get("fr")!
 const germany = Countries.get("de")!
 
+// What the nameplates say of each player a board shows: a test learns them all again.
+const NAMEPLATES: AccountNameplate[] = []
+
+function named(name: string, color = NameColor.UNSPECIFIED, accountId = `account-${name}`): string {
+    const nameplate = {accountId, name, color, admin: false, guest: false}
+    NAMEPLATES.push(nameplate)
+    useNameplates.getState().learn([nameplate])
+    return accountId
+}
+
 const standing = (rank: number, name: string, countryCode: string, tiles: number, color = NameColor.UNSPECIFIED): Standing =>
-    ({rank, name, color, countryCode, tiles})
+    ({rank, accountId: named(name, color), countryCode, tiles})
 
 const WARLORD: PlayerTitle = {id: "warlord", name: "Warlord", rank: {trackId: "conquest", trackName: "Conquest", number: 3, count: 5}}
 const DEVOTED: PlayerTitle = {id: "devoted", name: "Devoted", rank: {trackId: "devotion", trackName: "Devotion", number: 2, count: 3}}
 
 const WORLD = [
-    {...standing(1, "Ana", "fr", 1840, NameColor.PINK), wornTitle: WARLORD},
+    standing(1, "Ana", "fr", 1840, NameColor.PINK),
     standing(2, "kiran_07", "in", 1512),
     standing(2, "Mateus", "br", 1512, NameColor.TEAL),
 ]
@@ -42,7 +54,8 @@ const FULL = [
 const FULL_FRENCH = Array.from({length: 10}, (_, i) => standing(i + 1, `fr_${i + 1}`, "fr", 500 - i * 40))
 
 const GUEST: Caller = {linked: false}
-const ZED: Caller = {linked: true, username: "Zed", color: NameColor.GREEN}
+const MATEUS: Caller = {linked: true, accountId: named("Mateus", NameColor.TEAL), username: "Mateus"}
+const ZED: Caller = {linked: true, accountId: named("Zed", NameColor.GREEN), username: "Zed"}
 
 type Mine = (countryCode: string) => MySeason
 
@@ -55,29 +68,27 @@ function backendOf(mine?: Mine, world = WORLD, french = FRENCH) {
             void Promise.resolve().then(() => onStandings(countryCode === "" ? world : countryCode === "fr" ? french : []))
             return () => {}
         }),
-        listenForRace: vi.fn(() => () => {}),
+
         mySeason: vi.fn(async (countryCode: string) => mine?.(countryCode)),
-    } satisfies StandingsBackend
+    } satisfies Boards
 }
 
 type HarnessProps = {
-    backend: StandingsBackend
+    backend: Boards
     caller: Caller
     country?: Country
     view?: BoardView
     clicks?: AcceptedClicks
     onSignIn?: () => void
-    onOpenPlayer?: (player: PlayerLine) => void
 }
 
-function Harness({backend, caller, country = france, view: first = "countries", clicks, onSignIn, onOpenPlayer}: HarnessProps) {
+function Harness({backend, caller, country = france, view: first = "countries", clicks, onSignIn}: HarnessProps) {
     const [view, setView] = useState<BoardView>(first)
     const [own] = useState(acceptedClicks)
     return <BoardViews backend={backend}
                        caller={caller}
                        listenForClicks={(clicks ?? own).listenForClicks}
                        onSignIn={onSignIn}
-                       onOpenPlayer={onOpenPlayer}
                        view={view}
                        onView={setView}
                        country={country}
@@ -104,9 +115,14 @@ const yours = () => screen.queryByRole("region", {name: "Your season"})
 const stats = () => [...yours()!.querySelectorAll(".stat-tile")].map((tile) =>
     [tile.querySelector("dt")!.textContent, tile.querySelector("dd")!.textContent])
 
+beforeEach(() => useNameplates.getState().learn(NAMEPLATES))
+
 afterEach(() => {
     cleanup()
+    useNameplates.getState().serve(undefined)
     vi.restoreAllMocks()
+    usePlayerCard.setState({player: undefined})
+    useBadges.getState().serve(undefined)
 })
 
 describe("BoardViews", () => {
@@ -130,12 +146,12 @@ describe("BoardViews", () => {
         expect(screen.queryByText("the countries")).toBeNull()
         expect(backend.listenForStandings).toHaveBeenLastCalledWith("", expect.any(Function))
         expect(screen.getByRole("table", {name: "Players"})).toBeDefined()
-        expect(cells()).toEqual([["1", "Ana", "1840"], ["2", "kiran_07", "1512"], ["2", "Mateus", "1512"]])
+        expect(cells()).toEqual([["1", "Ana", "1,840"], ["2", "kiran_07", "1,512"], ["2", "Mateus", "1,512"]])
 
         await pick(user, "Players", "France")
         expect(backend.listenForStandings).toHaveBeenLastCalledWith("fr", expect.any(Function))
         expect(screen.getByRole("table", {name: "Players, France"})).toBeDefined()
-        expect(cells()).toEqual([["1", "Ana", "1840"], ["2", "Bastien", "402"]])
+        expect(cells()).toEqual([["1", "Ana", "1,840"], ["2", "Bastien", "402"]])
     })
 
     it("moves another player's row as soon as the stream sends a new board", async () => {
@@ -146,9 +162,9 @@ describe("BoardViews", () => {
                 onStandings(WORLD)
                 return () => {}
             }),
-            listenForRace: vi.fn(() => () => {}),
+
             mySeason: vi.fn(async () => undefined),
-        } satisfies StandingsBackend
+        } satisfies Boards
         await shown({backend, caller: GUEST, view: "players"})
 
         act(() => send([
@@ -157,7 +173,7 @@ describe("BoardViews", () => {
             standing(3, "kiran_07", "in", 1512),
         ]))
 
-        expect(cells()).toEqual([["1", "Mateus", "1900"], ["2", "Ana", "1840"], ["3", "kiran_07", "1512"]])
+        expect(cells()).toEqual([["1", "Mateus", "1,900"], ["2", "Ana", "1,840"], ["3", "kiran_07", "1,512"]])
     })
 
     it("follows the country played for", async () => {
@@ -183,11 +199,12 @@ describe("BoardViews", () => {
     })
 
     it("draws the title each player wears after its name, and none for a player who wears none", async () => {
+        useBadges.setState({badges: {"account-Ana": {streak: 0, wornTitle: WARLORD}}})
         await shown({backend: backendOf(), caller: GUEST, view: "players"})
 
         const [ana, kiran] = rows()
         const medal = within(ana).getByRole("img", {name: "Warlord"})
-        expect(medal.querySelector("svg")!.getAttribute("width")).toBe("18")
+        expect(medal.querySelector(".title-emblem-picture")).not.toBeNull()
         expect(within(ana).getByText("Ana").nextElementSibling).toBe(medal)
         expect(kiran.querySelector(".title-badge")).toBeNull()
     })
@@ -200,13 +217,34 @@ describe("BoardViews", () => {
 
     it("marks the caller's own row when it is in the top 10, and adds no line under it", async () => {
         const mine = season({countryCode: "br", tiles: 1512, rank: 2})
-        await shown({backend: backendOf(mine), caller: {linked: true, username: "Mateus", color: NameColor.TEAL}, view: "players"})
+        await shown({backend: backendOf(mine), caller: MATEUS, view: "players"})
 
         const marked = rows().filter((row) => row.getAttribute("aria-current") === "true")
         expect(marked).toHaveLength(1)
         expect(within(marked[0]).getByText("Mateus")).toBeDefined()
         expect(marked[0].querySelector(".coin-you")!.textContent).toBe("2")
         expect(rows()).toHaveLength(3)
+    })
+
+    it("marks the row of the caller's account, under the name the page just picked", async () => {
+        const mine = season({countryCode: "br", tiles: 1512, rank: 2})
+        useNameplates.getState().own("account-Mateus", "Mateus_new", NameColor.TEAL)
+        await shown({backend: backendOf(mine), caller: {...MATEUS, username: "Mateus_new"}, view: "players"})
+
+        const marked = rows().filter((row) => row.getAttribute("aria-current") === "true")
+        expect(marked).toHaveLength(1)
+        expect(within(marked[0]).getByText("Mateus_new")).toBeDefined()
+        expect(rows()).toHaveLength(3)
+    })
+
+    it("does not take another account for the caller because it holds the caller's name", async () => {
+        const mine = season({countryCode: "br", tiles: 20, rank: 4})
+        await shown({backend: backendOf(mine), caller: {...MATEUS, accountId: named("Mateus", NameColor.TEAL, "account-caller")}, view: "players"})
+
+        const marked = rows().filter((row) => row.getAttribute("aria-current") === "true")
+        expect(marked).toHaveLength(1)
+        expect(marked[0].querySelector(".coin-you")!.textContent).toBe("4")
+        expect(cells()).toEqual([["1", "Ana", "1,840"], ["2", "kiran_07", "1,512"], ["2", "Mateus", "1,512"], ["4", "Mateus", "20"]])
     })
 
     it("marks nothing for a guest", async () => {
@@ -227,7 +265,8 @@ describe("BoardViews", () => {
     })
 
     it("puts the title the caller wears on its own line", async () => {
-        const mine = season({countryCode: "fr", tiles: 12, rank: 42, wornTitle: DEVOTED})
+        useBadges.setState({badges: {"account-Zed": {streak: 0, wornTitle: DEVOTED}}})
+        const mine = season({countryCode: "fr", tiles: 12, rank: 42})
         await shown({backend: backendOf(mine), caller: ZED, view: "players"})
 
         expect(within(rows()[3]).getByRole("img", {name: "Devoted"})).toBeDefined()
@@ -245,37 +284,27 @@ describe("BoardViews", () => {
         const mine = season({countryCode: "fr", tiles: 12, rank: 42}, {fr: {countryCode: "fr", tiles: 12, rank: 3}})
         await shown({backend: backendOf(mine), caller: ZED, view: "country"})
 
-        expect(cells()).toEqual([["1", "Ana", "1840"], ["2", "Bastien", "402"], ["3", "Zed", "12"]])
+        expect(cells()).toEqual([["1", "Ana", "1,840"], ["2", "Bastien", "402"], ["3", "Zed", "12"]])
     })
 
     it("lists the caller on the board of a country it took tiles for, though another flag is its main one", async () => {
         const mine = season({countryCode: "bg", tiles: 74, rank: 1}, {fr: {countryCode: "fr", tiles: 3, rank: 3}})
         await shown({backend: backendOf(mine), caller: ZED, view: "country"})
 
-        expect(cells()).toEqual([["1", "Ana", "1840"], ["2", "Bastien", "402"], ["3", "Zed", "3"]])
+        expect(cells()).toEqual([["1", "Ana", "1,840"], ["2", "Bastien", "402"], ["3", "Zed", "3"]])
         expect(within(rows()[2]).getByRole("img", {name: "France"})).toBeDefined()
         expect(screen.queryByRole("img", {name: "Bulgaria"})).toBeNull()
-    })
-
-    it("asks for the caller's line on the board shown, and again when another is picked", async () => {
-        const backend = backendOf(season({countryCode: "fr", tiles: 12, rank: 42}))
-        const {user} = await shown({backend, caller: ZED, view: "players"})
-        expect(backend.mySeason).toHaveBeenLastCalledWith("")
-
-        await pick(user, "Players", "France")
-
-        expect(backend.mySeason).toHaveBeenLastCalledWith("fr")
     })
 
     it("counts each tile the caller takes into its row and its season at once", async () => {
         const clicks = acceptedClicks()
         const mine = season({countryCode: "br", tiles: 1512, rank: 2})
-        await shown({backend: backendOf(mine), caller: {linked: true, username: "Mateus", color: NameColor.TEAL}, view: "players", clicks})
+        await shown({backend: backendOf(mine), caller: MATEUS, view: "players", clicks})
 
         await act(() => clicks.record({country: "br", took: true}))
 
-        expect(cells()).toEqual([["1", "Ana", "1840"], ["2", "Mateus", "1513"], ["3", "kiran_07", "1512"]])
-        expect(stats()).toEqual([["Tiles", "1513"], ["Players", "#2"]])
+        expect(cells()).toEqual([["1", "Ana", "1,840"], ["2", "Mateus", "1,513"], ["3", "kiran_07", "1,512"]])
+        expect(stats()).toEqual([["Tiles", "1,513"], ["Players", "#2"]])
     })
 
     it("counts each tile the caller takes for the country shown into its row there, and no other", async () => {
@@ -288,7 +317,7 @@ describe("BoardViews", () => {
         await act(() => clicks.record({country: "fr", took: true}))
         await act(() => clicks.record({country: "bg", took: true}))
 
-        expect(cells()).toEqual([["1", "Ana", "1840"], ["2", "Zed", "403"], ["3", "Bastien", "402"]])
+        expect(cells()).toEqual([["1", "Ana", "1,840"], ["2", "Zed", "403"], ["3", "Bastien", "402"]])
         expect(stats()).toEqual([["Tiles", "403"], ["France", "#2"]])
     })
 
@@ -305,20 +334,14 @@ describe("BoardViews", () => {
         expect(stats()).toEqual([["Tiles", "14"], ["Players", "#10"]])
     })
 
-    it("opens a player's card from its name, with the title it wears", async () => {
-        const onOpenPlayer = vi.fn()
-        const {user} = await shown({backend: backendOf(), caller: GUEST, view: "players", onOpenPlayer})
+    it("opens a player's card from its name", async () => {
+        const {user} = await shown({backend: backendOf(), caller: GUEST, view: "players"})
 
         await user.click(within(rows()[0]).getByRole("button", {name: "Ana"}))
 
-        expect(onOpenPlayer).toHaveBeenCalledWith({
-            name: "Ana", countryCode: "fr", guest: false, admin: false, color: NameColor.PINK, streak: 0, wornTitle: WARLORD,
+        expect(usePlayerCard.getState().player).toEqual({
+            accountId: "account-Ana", name: "Ana", countryCode: "fr", guest: false, admin: false, color: NameColor.PINK,
         })
-    })
-
-    it("draws the names as plain text with no card to open", async () => {
-        await shown({backend: backendOf(), caller: GUEST, view: "players"})
-        expect(within(rows()[0]).queryByRole("button")).toBeNull()
     })
 
     it("leaves the caller's line out of a country it took nothing for", async () => {
@@ -382,53 +405,13 @@ describe("Your season", () => {
         expect(within(yours()!).getByRole("button", {name: "Sign in"})).toBeDefined()
     })
 
+    it("says nothing when the tiles would be its only fact: no rank, no sign-in", async () => {
+        await shown({backend: backendOf(season({countryCode: "fr", tiles: 9})), caller: GUEST, view: "players"})
+        expect(yours()).toBeNull()
+    })
+
     it("offers no sign-in where none is offered, and says nothing while the season is unknown", async () => {
         await shown({backend: backendOf(undefined), caller: {linked: true}, view: "players"})
         expect(yours()).toBeNull()
     })
-
-    it("opens the sign-in pitch from a guest's Sign in button", async () => {
-        const store = await guestStore()
-        const state = store.state()
-        if (state.kind !== "ready") throw new Error(`the store is ${state.kind}`)
-
-        function WithPitch() {
-            const [open, setOpen] = useState(false)
-            return <>
-                <Harness backend={backendOf(season({countryCode: "fr", tiles: 9}))} caller={GUEST} view="players" onSignIn={() => setOpen(true)}/>
-                {open && state.kind === "ready" && <SignInPitchModal state={state} store={store} multiplier={2} onClose={() => setOpen(false)}/>}
-            </>
-        }
-
-        render(<WithPitch/>)
-        await act(async () => {})
-        await userEvent.setup().click(within(yours()!).getByRole("button", {name: "Sign in"}))
-
-        expect(screen.getByRole("dialog", {name: "Sign in and stand out"})).toBeDefined()
-    })
 })
-
-async function guestStore() {
-    const backend = {
-        signInOptions: vi.fn(async (): Promise<Provider[]> => ["google"]),
-        me: vi.fn(async () => ({linked: []})),
-        startSignIn: vi.fn(async () => "https://google.example/authorize"),
-        completeSignIn: vi.fn(async () => undefined),
-        startEmailSignIn: vi.fn(async () => undefined),
-        completeEmailSignIn: vi.fn(async () => undefined),
-        signOut: vi.fn(async () => undefined),
-        signOutEverywhere: vi.fn(async () => undefined),
-        deleteAccount: vi.fn(async () => undefined),
-    } satisfies AccountBackend
-    const player = {
-        profile: vi.fn(async () => ({accountId: "account-1", name: "", color: NameColor.UNSPECIFIED})),
-        setName: vi.fn(async (name: string) => ({accountId: "account-1", name})),
-        setColor: vi.fn(async (color: NameColor) => color),
-        titles: vi.fn(async () => ({wearable: [], tracks: []})),
-        fronts: vi.fn(async () => ({playsFor: [], playsAgainst: []})),
-        wearTitle: vi.fn(async () => undefined),
-    } satisfies PlayerBackend
-    const store = new AccountStore(backend, player, {token: vi.fn(), held: vi.fn(), identity: vi.fn(), heldIdentity: vi.fn(), invalidate: vi.fn()}, {navigate: vi.fn(), remember: vi.fn()})
-    await store.load()
-    return store
-}

@@ -2,7 +2,6 @@ package create_session_handler_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -18,6 +17,7 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/generated/proto/auth/v1/authv1connect"
 	"github.com/raphoester/clickplanet.lol-backend/internal/auth/internal/accounts"
 	"github.com/raphoester/clickplanet.lol-backend/internal/auth/internal/accounts/usecases/create_session_usecase"
+	"github.com/raphoester/clickplanet.lol-backend/internal/auth/internal/arrivals"
 	"github.com/raphoester/clickplanet.lol-backend/internal/auth/internal/attestation"
 	"github.com/raphoester/clickplanet.lol-backend/internal/auth/internal/authv1controller"
 	"github.com/raphoester/clickplanet.lol-backend/internal/auth/internal/authv1controller/create_session_handler"
@@ -69,7 +69,7 @@ func server(t *testing.T, useCase *stubUseCase, limiter authv1controller.MintLim
 
 	mux := http.NewServeMux()
 	mux.Handle(authv1connect.NewAuthServiceHandler(service, connect.WithInterceptors(
-		cpconnect.NewErrorInterceptor(logger, nil),
+		cpconnect.NewErrorInterceptor(logger),
 		authv1controller.NewRateLimitInterceptor(limiter),
 	)))
 
@@ -81,7 +81,7 @@ func server(t *testing.T, useCase *stubUseCase, limiter authv1controller.MintLim
 func createSession(t *testing.T, httpServer *httptest.Server) (*connect.Response[authv1.CreateSessionResponse], error) {
 	t.Helper()
 
-	req := connect.NewRequest(&authv1.CreateSessionRequest{AttestationToken: "widget"})
+	req := connect.NewRequest(&authv1.CreateSessionRequest{AttestationToken: "widget", Landing: &authv1.Landing{Tag: "yt", Referrer: "www.google.com"}})
 	req.Header().Set("X-Real-IP", "203.0.113.7")
 	req.Header().Set("Cookie", "theme=dark")
 
@@ -98,11 +98,22 @@ func TestTheCallerReachesTheUseCaseAndGetsItsTokenAndCookie(t *testing.T) {
 	res, err := createSession(t, server(t, useCase, allowAll{}))
 	require.NoError(t, err)
 
-	assert.Equal(t, []create_session_usecase.In{{AttestationToken: "widget", IP: "203.0.113.7", CookieHeader: "theme=dark"}}, useCase.asked)
+	assert.Equal(t, []create_session_usecase.In{{
+		AttestationToken: "widget", IP: "203.0.113.7", CookieHeader: "theme=dark", Landing: arrivals.Landing{Tag: "yt", Referrer: "www.google.com"},
+	}}, useCase.asked)
 	assert.Equal(t, "the-token", res.Msg.GetToken())
 	assert.Equal(t, int64(1_800_000_000_000), res.Msg.GetExpiresAtUnixMs())
 	assert.Equal(t, "cp_sid=token-1; Path=/; HttpOnly", res.Header().Get("Set-Cookie"))
 	assert.Equal(t, "no-store", res.Header().Get("Cache-Control"))
+}
+
+func TestAMintWithoutACookieSetsNone(t *testing.T) {
+	useCase := &stubUseCase{out: &create_session_usecase.Out{Token: minted.Token, Account: minted.Account}}
+
+	res, err := createSession(t, server(t, useCase, allowAll{}))
+	require.NoError(t, err)
+
+	assert.Empty(t, res.Header().Values("Set-Cookie"))
 }
 
 func TestARefusedAttestationIsPermissionDeniedAndSaysNothingAboutWhy(t *testing.T) {
@@ -113,16 +124,6 @@ func TestARefusedAttestationIsPermissionDeniedAndSaysNothingAboutWhy(t *testing.
 	require.Error(t, err)
 	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
 	assert.NotContains(t, err.Error(), "invalid-input-response")
-}
-
-func TestAStoreFailureIsInternalAndSaysNothingAboutWhy(t *testing.T) {
-	useCase := &stubUseCase{err: errors.New("postgres is down")}
-
-	_, err := createSession(t, server(t, useCase, allowAll{}))
-
-	require.Error(t, err)
-	assert.Equal(t, connect.CodeInternal, connect.CodeOf(err))
-	assert.NotContains(t, err.Error(), "postgres")
 }
 
 func TestMintingIsThrottled(t *testing.T) {

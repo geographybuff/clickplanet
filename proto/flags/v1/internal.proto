@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package flags.v1;
+
+import "flags/v1/credits.proto";
+import "flags/v1/time.proto";
+import "google/protobuf/timestamp.proto";
+
+service InternalService {
+  // Whether an account may buy time for this submission or flag now. A submission: its founder alone, while it waits
+  // with no time paid (the time is held, and starts when it is approved), once approved (the payment opens its flag)
+  // or opened (the time goes to its flag, as for the flag). A flag: its holder, or any account once its time ended (a
+  // claim: the payment makes the payer its holder). NotFound for no such submission or flag; PermissionDenied for
+  // another account's submission, or an open flag another account holds; FailedPrecondition for a submission that waits
+  // with time paid already or was rejected, and for a removed flag.
+  rpc GetPayable(GetPayableRequest) returns (GetPayableResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Every submission approved at approved_after or later and not opened, with no time paid, whose name no other flag
+  // holds now: each one its founder could pay for today. The newest approval first. A submission that waits on a
+  // person, or was rejected, is never one.
+  rpc ListUnpaidSubmissions(ListUnpaidSubmissionsRequest) returns (ListUnpaidSubmissionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Gives an account a credit of flag time it holds until it uses it on a flag. credit_id
+  // names it, chosen by the caller: told twice, it is given once. AlreadyExists for an id given another account, period
+  // or source; InvalidArgument for an id, an account, a period or a source that does not read.
+  rpc GrantCredit(GrantCreditRequest) returns (GrantCreditResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Spends one credit belonging to this linked account, atomically with the time granted. A second use is refused.
+  rpc UseCredit(UseCreditRequest) returns (UseCreditResponse);
+
+  // Grants the time a payment bought: an approved submission's flag opens for the period, the holder's open flag ends a
+  // period later, a flag whose time ended opens again and its payer holds it when the order came after that end.
+  // grant_id names the payment: called again, it answers what the first call did, a refusal too, and a payment taken
+  // back first grants nothing. FailedPrecondition for a payment the rules refuse for good: it bought no time;
+  // InvalidArgument for a bad id, target, period or time.
+  rpc GrantTime(GrantTimeRequest) returns (GrantTimeResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+
+  // Takes back the time a payment granted: it was refunded in full, or lost in a dispute. The flag ends that much
+  // sooner, and closes at once when that end is past. Called again, it takes back nothing more; called before the
+  // grant, the grant comes to nothing. InvalidArgument for a bad id.
+  rpc TakeBackTime(TakeBackTimeRequest) returns (TakeBackTimeResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+}
+
+message GrantTimeRequest {
+  string grant_id = 1;
+  TimeTarget target = 2;
+  TimePeriod period = 3;
+  google.protobuf.Timestamp paid_at = 4;
+  // The account that paid.
+  string account_id = 5;
+  // When the order was placed: each renewal of a plan names its first order.
+  google.protobuf.Timestamp ordered_at = 6;
+}
+
+message GrantTimeResponse {}
+
+message TakeBackTimeRequest {
+  string grant_id = 1;
+}
+
+message TakeBackTimeResponse {}
+
+message GrantCreditRequest {
+  // 1 to 255 characters, no space, such as coins:<purchase id>.
+  string credit_id = 1;
+  string account_id = 2;
+  TimePeriod period = 3;
+  CreditSource source = 4;
+}
+
+message GrantCreditResponse {}
+
+message ListUnpaidSubmissionsRequest {
+  google.protobuf.Timestamp approved_after = 1;
+}
+
+message ListUnpaidSubmissionsResponse {
+  repeated UnpaidSubmission submissions = 1;
+}
+
+message UnpaidSubmission {
+  string id = 1;
+  // Its founder, the one account that may pay for it.
+  string account_id = 2;
+  // As the judge or the operator approved it.
+  string name = 3;
+  // Its picture, public since its approval: a PNG on the media domain.
+  string picture_url = 4;
+  google.protobuf.Timestamp approved_at = 5;
+}
+
+message GetPayableRequest {
+  string account_id = 1;
+  TimeTarget target = 2;
+}
+
+// The account may pay.
+message GetPayableResponse {
+  // Every target whose time goes to the same flag: the target asked, and the flag or the submission that opened it. A
+  // renewal of any of them, whoever bought it, still pays for the flag: no second plan is sold while one runs.
+  repeated TimeTarget same_flag = 1;
+}
+
+message UseCreditRequest {
+  string credit_id = 1;
+  TimeTarget target = 2;
+  string account_id = 3;
+}
+
+message UseCreditResponse {}

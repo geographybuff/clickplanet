@@ -6,39 +6,46 @@ import (
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	antibotv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/antibot/v1"
+	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/bans"
 	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/detect"
-	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/shadowban"
+	"github.com/raphoester/clickplanet.lol-backend/internal/antibot/internal/warnings"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpcolls"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 )
 
-type Config struct {
+type Rules struct {
 	MinSuspects int
 
 	SuspicionWindow time.Duration
+}
 
+func (r Rules) Validate() error {
+	return errors.Join(
+		detect.Positive("minSuspects", r.MinSuspects),
+		detect.Positive("suspicionWindow", r.SuspicionWindow),
+	)
+}
+
+type Config struct {
 	TrackWindow time.Duration
 
 	SweepInterval time.Duration
 }
 
 const (
-	defaultMinSuspects     = 2
-	defaultSuspicionWindow = 10 * time.Minute
-	defaultTrackWindow     = 15 * time.Minute
-	defaultSweepInterval   = time.Minute
+	defaultTrackWindow   = 15 * time.Minute
+	defaultSweepInterval = time.Minute
 
 	// Bounds memory: a client could cycle through every country code.
 	maxTrackedCountries = 16
 	keptTiles           = 8
 )
 
-func (c Config) WithDefaults() Config {
-	if c.MinSuspects <= 0 {
-		c.MinSuspects = defaultMinSuspects
-	}
-	if c.SuspicionWindow <= 0 {
-		c.SuspicionWindow = defaultSuspicionWindow
-	}
+func (c Config) withDefaults() Config {
 	if c.TrackWindow <= 0 {
 		c.TrackWindow = defaultTrackWindow
 	}
@@ -49,13 +56,23 @@ func (c Config) WithDefaults() Config {
 }
 
 type Banner interface {
-	Flag(ctx context.Context, caller shadowban.Caller) (shadowban.Sentence, bool, error)
-	Banned(ctx context.Context, caller shadowban.Caller) (bool, error)
-	Flagged(ctx context.Context) (int, error)
+	Flag(ctx context.Context, caller bans.Caller, cause *antibotv1.BanCause) (bans.Sentence, bool, error)
+	Pardoned(ctx context.Context, caller bans.Caller) (bool, error)
+}
+
+type Warner interface {
+	Warned(ctx context.Context, accounts []string) (bool, error)
+	Warn(ctx context.Context, accounts []string) ([]warnings.Warning, error)
+}
+
+type Turns interface {
+	ForgetTurns(account string, until time.Time)
 }
 
 type Hooks struct {
 	OnFlag func(detect.Report)
+
+	OnWarn func(detect.Report)
 
 	OnRise func(watchdog string, level detect.Verdict)
 
@@ -64,7 +81,10 @@ type Hooks struct {
 
 func New(
 	config Config,
+	rules func() Rules,
 	banner Banner,
+	warner Warner,
+	turns Turns,
 	clock cptime.Clock,
 	hooks Hooks,
 	watchdogs ...detect.Watchdog,
@@ -74,25 +94,39 @@ func New(
 	}
 
 	return &Jury{
-		config:    config.WithDefaults(),
+		config:    config.withDefaults(),
+		rules:     rules,
 		banner:    banner,
+		warner:    warner,
+		turns:     turns,
 		clock:     clock,
 		hooks:     hooks,
 		watchdogs: watchdogs,
 		callers:   make(map[string]*caller),
+		accounts:  make(map[string]sighting),
 	}
 }
 
 type Jury struct {
 	config    Config
+	rules     func() Rules
 	banner    Banner
+	warner    Warner
+	turns     Turns
 	clock     cptime.Clock
 	hooks     Hooks
 	watchdogs []detect.Watchdog
 
-	mu      sync.Mutex
-	callers map[string]*caller
-	outage  detect.Outage
+	mu       sync.Mutex
+	callers  map[string]*caller
+	accounts map[string]sighting
+	outage   detect.Outage
+}
+
+// Where an account clicked last: the watchdogs judge scopes, so an account is examined on one.
+type sighting struct {
+	scope string
+	at    time.Time
 }
 
 type caller struct {
@@ -109,17 +143,19 @@ type caller struct {
 	reached map[string]*[detect.Certain + 1]time.Time
 }
 
-// A ban that cannot be read is no ban: the click goes through, and the error says why.
-func (j *Jury) Inspect(ctx context.Context, click detect.Click) (bool, error) {
+func (j *Jury) Inspect(ctx context.Context, click detect.Click) error {
 	if click.Scope == "" {
-		return false, nil
+		return nil
 	}
 
 	j.record(click)
 
-	// No short-circuit on a ban: a starved watchdog lets the ban lapse on fake silence.
 	for _, watchdog := range j.watchdogs {
+		// An off watchdog still watches, so its windows are full when it is turned on again.
 		verdict, evidence := watchdog.Watch(click)
+		if !watchdog.Enabled() {
+			verdict, evidence = detect.Clear, detect.Evidence{}
+		}
 		for _, level := range j.opine(click, watchdog.Name(), verdict, evidence) {
 			if j.hooks.OnRise != nil {
 				j.hooks.OnRise(watchdog.Name(), level)
@@ -127,26 +163,172 @@ func (j *Jury) Inspect(ctx context.Context, click detect.Click) (bool, error) {
 		}
 	}
 
-	var flagErr error
-	if report, guilty := j.deliberate(click); guilty {
-		sentence, accepted, err := j.banner.Flag(ctx, callerOf(click))
-		flagErr = err
-		if accepted {
-			report.Flags = sentence.Flags
-			report.Offence = sentence.Offence
-			report.BannedUntil = sentence.Until
-			if j.hooks.OnFlag != nil {
-				j.hooks.OnFlag(report)
+	report, convicts, weighed := j.deliberate(click)
+	if weighed.guilty {
+		return j.flag(ctx, click, report, convicts, false)
+	}
+	if weighed.turns > detect.Clear {
+		return j.judgeTurns(ctx, click, report, convicts, weighed.turns)
+	}
+
+	return nil
+}
+
+func (j *Jury) judgeTurns(
+	ctx context.Context,
+	click detect.Click,
+	report detect.Report,
+	convicts []bans.Caller,
+	level detect.Verdict,
+) error {
+	accounts := accountsOf(convicts)
+
+	warned, err := j.warner.Warned(ctx, accounts)
+	if err != nil {
+		return err //nolint:wrapcheck // the warner already named what failed.
+	}
+	if warned {
+		return j.flag(ctx, click, report, convicts, true)
+	}
+	if level < detect.Certain {
+		return nil
+	}
+
+	pardoned, err := j.banner.Pardoned(ctx, callerOf(click))
+	if err != nil || pardoned {
+		return err //nolint:wrapcheck // the banner already named what failed.
+	}
+
+	return j.warn(ctx, click, report, accounts)
+}
+
+func (j *Jury) warn(ctx context.Context, click detect.Click, report detect.Report, accounts []string) error {
+	warned, err := j.Warn(ctx, accounts)
+
+	for _, warning := range warned {
+		if j.hooks.OnWarn == nil {
+			continue
+		}
+		passed := report
+		passed.Account = warning.Account
+		if warning.Account != click.Account {
+			passed.Alongside = click.Account
+		}
+		j.hooks.OnWarn(passed)
+	}
+
+	return err //nolint:wrapcheck // the warner already named what failed.
+}
+
+func (j *Jury) Warn(ctx context.Context, accounts []string) ([]warnings.Warning, error) {
+	warned, err := j.warner.Warn(ctx, accounts)
+	for _, warning := range warned {
+		j.turns.ForgetTurns(warning.Account, warning.At)
+	}
+	return warned, err //nolint:wrapcheck // the warner already named what failed.
+}
+
+func accountsOf(convicts []bans.Caller) []string {
+	accounts := make([]string, 0, len(convicts))
+	for _, convict := range convicts {
+		if convict.Account != "" {
+			accounts = append(accounts, convict.Account)
+		}
+	}
+	return accounts
+}
+
+func (j *Jury) flag(
+	ctx context.Context,
+	click detect.Click,
+	report detect.Report,
+	convicts []bans.Caller,
+	warned bool,
+) error {
+	pardoned, err := j.banner.Pardoned(ctx, callerOf(click))
+	if err != nil || pardoned {
+		return err //nolint:wrapcheck // the banner already named what failed.
+	}
+
+	cause := verdictOf(report, convicts, warned)
+
+	var errs []error
+
+	for _, convict := range convicts {
+		sentence, accepted, err := j.banner.Flag(ctx, convict, cause)
+		errs = append(errs, err)
+		if !accepted || j.hooks.OnFlag == nil {
+			continue
+		}
+
+		passed := report
+		passed.Account = convict.Account
+		if convict.Account != click.Account {
+			passed.Alongside = click.Account
+		}
+		passed.Flags = sentence.Flags
+		passed.Offence = sentence.Offence
+		passed.BannedUntil = sentence.Until
+		j.hooks.OnFlag(passed)
+	}
+
+	return errors.Join(errs...)
+}
+
+func verdictOf(report detect.Report, convicts []bans.Caller, warned bool) *antibotv1.BanCause {
+	readings := make([]*antibotv1.WatchdogReading, 0, len(report.Opinions))
+	for _, opinion := range report.Opinions {
+		opinion.Evidence = opinion.Evidence.WithoutAddresses()
+		reading := opinion.Reading()
+		read := &antibotv1.WatchdogReading{Watchdog: reading.Watchdog, Level: reading.Level, Evidence: reading.Evidence}
+		if !reading.At.IsZero() {
+			read.At = timestamppb.New(reading.At)
+		}
+		readings = append(readings, read)
+	}
+
+	return &antibotv1.BanCause{By: &antibotv1.BanCause_Jury{Jury: &antibotv1.JuryVerdict{
+		ClickedBy:        report.Account,
+		Ring:             accountsOf(convicts),
+		Readings:         readings,
+		WarnedBefore:     warned,
+		Clicks:           uint32(report.Clicks), //nolint:gosec // a click count, never negative.
+		ActiveFor:        durationpb.New(report.ActiveFor),
+		LongestGap:       durationpb.New(report.LongestGap),
+		TopCountry:       report.TopCountry,
+		TopCountryClicks: uint32(report.TopCountryClicks), //nolint:gosec // a click count, never negative.
+	}}}
+}
+
+func callerOf(click detect.Click) bans.Caller {
+	return bans.Caller{Scope: click.Scope, Account: click.Account, SignedIn: click.SignedIn}
+}
+
+func convictsOf(click detect.Click, weighed weight) []bans.Caller {
+	convicts := []bans.Caller{callerOf(click)}
+	named := cpcolls.NewSet(click.Account)
+
+	for _, opinion := range weighed.opinions {
+		if !opinion.Fired() {
+			continue
+		}
+		for _, accomplice := range opinion.Evidence.Accomplices {
+			if named.Contains(accomplice.Account) {
+				continue
 			}
+			named.Add(accomplice.Account)
+			convicts = append(convicts, bans.Caller{Scope: accomplice.Scope, Account: accomplice.Account, SignedIn: accomplice.SignedIn})
 		}
 	}
 
-	banned, err := j.banner.Banned(ctx, callerOf(click))
-	return banned, errors.Join(flagErr, err)
-}
+	// Turns name accounts: the networks they clicked from can be a school or a VPN's exit.
+	if !weighed.guilty {
+		for i := range convicts {
+			convicts[i].Scope = ""
+		}
+	}
 
-func callerOf(click detect.Click) shadowban.Caller {
-	return shadowban.Caller{Scope: click.Scope, Account: click.Account, SignedIn: click.SignedIn}
+	return convicts
 }
 
 func (j *Jury) Attempted(click detect.Click) {
@@ -165,15 +347,15 @@ func (j *Jury) Committed(click detect.Click) {
 	}
 }
 
-func (j *Jury) Flagged(ctx context.Context) (int, error) {
-	return j.banner.Flagged(ctx) //nolint:wrapcheck // the banner already named what failed.
-}
-
 func (j *Jury) record(click detect.Click) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 
 	c := j.callerLocked(click)
+
+	if click.Account != "" {
+		j.accounts[click.Account] = sighting{scope: click.Scope, at: click.At}
+	}
 
 	if j.outage.Across(c.lastSeen, click.At) {
 		c.firstSeen = c.firstSeen.Add(j.outage.Length())
@@ -210,7 +392,7 @@ func (j *Jury) opine(click detect.Click, watchdog string, verdict detect.Verdict
 		c.reached[watchdog] = reached
 	}
 
-	cutoff := click.At.Add(-j.config.SuspicionWindow)
+	cutoff := click.At.Add(-j.rules().SuspicionWindow)
 
 	var rises []detect.Verdict
 	for level := detect.Suspect; level <= verdict; level++ {
@@ -223,15 +405,15 @@ func (j *Jury) opine(click detect.Click, watchdog string, verdict detect.Verdict
 	return rises
 }
 
-func (j *Jury) deliberate(click detect.Click) (detect.Report, bool) {
+func (j *Jury) deliberate(click detect.Click) (detect.Report, []bans.Caller, weight) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 
 	c := j.callerLocked(click)
 
-	opinions, _, guilty := j.weighLocked(c, click.At)
-	if !guilty {
-		return detect.Report{}, false
+	weighed := j.weighLocked(c, click.At, j.rules())
+	if !weighed.guilty && weighed.turns == detect.Clear {
+		return detect.Report{}, nil, weighed
 	}
 
 	country, countryClicks := c.topCountry()
@@ -239,21 +421,32 @@ func (j *Jury) deliberate(click detect.Click) (detect.Report, bool) {
 	return detect.Report{
 		Scope:            click.Scope,
 		Account:          click.Account,
-		Opinions:         opinions,
+		Opinions:         weighed.opinions,
 		Clicks:           c.clicks,
 		ActiveFor:        click.At.Sub(c.firstSeen),
 		LongestGap:       c.longestGap,
 		TopCountry:       country,
 		TopCountryClicks: countryClicks,
 		Tiles:            append([]uint32(nil), c.tiles...),
-	}, true
+	}, convictsOf(click, weighed), weighed
 }
 
-func (j *Jury) weighLocked(c *caller, at time.Time) ([]detect.Opinion, int, bool) {
-	cutoff := at.Add(-j.config.SuspicionWindow)
+type weight struct {
+	opinions []detect.Opinion
+	suspects int
+	guilty   bool
+
+	turns detect.Verdict
+}
+
+// Turns are never a suspect: they are judged alone, on whether the ring was warned.
+func (j *Jury) weighLocked(c *caller, at time.Time, rules Rules) weight {
+	cutoff := at.Add(-rules.SuspicionWindow)
 
 	var (
 		certain  bool
+		turns    detect.Verdict
+		zeal     bool
 		suspects int
 		opinions = make([]detect.Opinion, 0, len(j.watchdogs))
 	)
@@ -264,41 +457,55 @@ func (j *Jury) weighLocked(c *caller, at time.Time) ([]detect.Opinion, int, bool
 			opinion = detect.Opinion{Watchdog: watchdog.Name()}
 		}
 
-		if opinion.At.Before(cutoff) {
+		if opinion.At.Before(cutoff) || !watchdog.Enabled() {
 			opinion.Verdict = detect.Clear
 		}
 
-		switch opinion.Verdict {
-		case detect.Certain:
+		switch {
+		case opinion.Evidence.Turns:
+			turns = max(turns, opinion.Verdict)
+		case opinion.Verdict == detect.Certain:
 			certain = true
 			suspects++
-		case detect.Suspect:
+		case opinion.Verdict == detect.Suspect && opinion.Evidence.Zeal:
+			zeal = true
+		case opinion.Verdict == detect.Suspect:
 			suspects++
 		}
 
 		opinions = append(opinions, opinion)
 	}
 
-	return opinions, suspects, certain || suspects >= j.config.MinSuspects
+	if zeal {
+		suspects++
+	}
+
+	return weight{opinions: opinions, suspects: suspects, guilty: certain || suspects >= rules.MinSuspects, turns: turns}
 }
 
-func (j *Jury) Examine(scope string) detect.Examination {
+// A ring is read as warned when the account examined was.
+func (j *Jury) Examine(scope, account string, warned bool) detect.Examination {
 	now := j.clock.Now()
+	rules := j.rules()
 
 	j.mu.Lock()
 	defer j.mu.Unlock()
 
-	examination := detect.Examination{Scope: scope, MinSuspects: j.config.MinSuspects}
+	if scope == "" {
+		scope = j.accounts[account].scope
+	}
+
+	examination := detect.Examination{Scope: scope, Account: account, MinSuspects: rules.MinSuspects}
 
 	c, tracked := j.callers[scope]
 	if !tracked {
 		c = &caller{}
 	}
 
-	opinions, suspects, guilty := j.weighLocked(c, now)
+	weighed := j.weighLocked(c, now, rules)
 
-	examination.Readings = make([]detect.Reading, 0, len(opinions))
-	for _, opinion := range opinions {
+	examination.Readings = make([]detect.Reading, 0, len(weighed.opinions))
+	for _, opinion := range weighed.opinions {
 		examination.Readings = append(examination.Readings, opinion.Reading())
 	}
 
@@ -309,8 +516,8 @@ func (j *Jury) Examine(scope string) detect.Examination {
 	country, countryClicks := c.topCountry()
 
 	examination.Tracked = true
-	examination.Suspects = suspects
-	examination.Guilty = guilty
+	examination.Suspects = weighed.suspects
+	examination.Guilty = weighed.guilty || (warned && weighed.turns > detect.Clear)
 	examination.Clicks = c.clicks
 	examination.ActiveFor = c.lastSeen.Sub(c.firstSeen)
 	examination.LongestGap = c.longestGap
@@ -395,7 +602,7 @@ func (j *Jury) forget(now time.Time) [][detect.Certain + 1]int {
 	defer j.mu.Unlock()
 
 	trackCutoff := now.Add(-j.config.TrackWindow)
-	suspicionCutoff := now.Add(-j.config.SuspicionWindow)
+	suspicionCutoff := now.Add(-j.rules().SuspicionWindow)
 
 	standing := make([][detect.Certain + 1]int, len(j.watchdogs))
 
@@ -407,7 +614,7 @@ func (j *Jury) forget(now time.Time) [][detect.Certain + 1]int {
 
 		for i, watchdog := range j.watchdogs {
 			opinion, ok := c.opinions[watchdog.Name()]
-			if !ok || opinion.At.Before(suspicionCutoff) {
+			if !ok || opinion.At.Before(suspicionCutoff) || !watchdog.Enabled() {
 				continue
 			}
 			for level := detect.Suspect; level <= opinion.Verdict; level++ {

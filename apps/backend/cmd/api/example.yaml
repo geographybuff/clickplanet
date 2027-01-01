@@ -3,11 +3,11 @@ httpServer:
   # Must stay well under Cloudflare's ~125s idle cut, which answers 524.
   streamHeartbeat: 30s
   startupTimeout: 1m
-  adminBindAddress: 127.0.0.1:8081
+  consoleBindAddress: 127.0.0.1:8081
   internalBindAddress: 127.0.0.1:8082
+  # Behind the admin gate: set, it needs auth.admin.origin.
+  adminBindAddress: ""
   allowedOrigin: http://localhost:5173
-gameMap:
-  maxIndex: 262119
 
 database:
   host: localhost
@@ -20,6 +20,10 @@ database:
   pool:
     maxOpenConns: 4
 
+redis:
+  address: localhost:6379
+  password: ""
+
 tilesStorage:
   flushInterval: 1s
   subscriberBuffer: 1024
@@ -28,90 +32,22 @@ ledger:
   retention: 72h
   sweepInterval: 5m
 
-chargeStorage:
-  flushInterval: 1s
-
 ledgerStorage:
   flushInterval: 1s
   maxTakes: 4000000
 
+# The game's rules are the rule set postgres keeps (planet.rule_sets), edited on the backoffice.
 rateLimiter:
-  perSecond: 0.2
-  burst: 60
-  scopeMultiplier: 10
-  guestScopeMultiplier: 1
-  linkedMultiplier: 2
-  newAccountClicks: 10
   sweepInterval: 1m
 
-toll:
-  steps:
-    - {share: 0.10, slowdown: 1.5}
-    - {share: 0.20, slowdown: 2.5}
-    - {share: 0.30, slowdown: 4}
+heldTilesLimiter:
+  perSecond: 1
+  burst: 2
 
 vpnBlocklist:
   enabled: true
   includeDatacenters: false
   allow: []
-
-bonus:
-  minInterval: 4m
-  maxInterval: 8m
-
-  missRetry: 2m
-
-  kinds:
-    refill: 5
-    spread_clicks: 3
-    enclose_clicks: 2
-    bomb: 1
-    shields: 3
-
-  # Must outlast the box's flight on the client, or a late catch is refused.
-  offerTTL: 15s
-
-  spread:
-    clicks: 8
-    maxPerBox: 4
-
-  bomb:
-    rings: 4
-
-  enclose:
-    maxTiles: 25
-    held: 3
-    maxPerBox: 3
-
-  shield:
-    held: 30
-    minPerBox: 5
-    maxPerBox: 20
-    perTile: 10
-
-  activeWithin: 2m
-
-  forgetAfter: 5m
-
-  maxChargesPerHour: 12
-
-  sweepInterval: 1s
-
-  quiz:
-    enabled: true
-
-    minInterval: 4m
-    maxInterval: 8m
-
-    missRetry: 2m
-
-    offerTTL: 25s
-
-    answerWindow: 8s
-
-    leaderBias: 1
-
-    maxChargesPerHour: 12
 
 antiBot:
   enabled: true
@@ -127,14 +63,11 @@ antiBot:
     pool:
       maxOpenConns: 2
 
-  shadowBan:
-    enforce: false
-    banDurations: [24h, 168h, 26280h]
-    reflagInterval: 5m
+  redis:
+    address: localhost:6379
+    password: ""
 
   jury:
-    minSuspects: 2
-    suspicionWindow: 10m
     trackWindow: 15m
     sweepInterval: 1m
 
@@ -143,114 +76,51 @@ antiBot:
     retention: 72h
 
   retaker:
-    enabled: true
-    detector:
-      reactionWindow: 5s
-      minReactions: 12
-      maxSpread: 120ms
-      maxMedian: 250ms
-      minTiles: 15
-      roamMedian: 600ms
-      certainTiles: 30
-      trackWindow: 5m
-      sweepInterval: 1m
+    trackWindow: 5m
+    sweepInterval: 1m
 
   sequencer:
-    enabled: true
-    detector:
-      minSteps: 40
-      minShare: 0.75
-      certainSteps: 200
-      certainShare: 0.95
-      trackWindow: 15m
-      sweepInterval: 1m
+    trackWindow: 15m
+    sweepInterval: 1m
 
   metronome:
-    enabled: true
-    detector:
-      maxGap: 3s
-      maxSpread: 120ms
-      minClicks: 120
-      certainFor: 30m
-      certainClicks: 900
-      shape:
-        maxGap: 10s
-        clicks: 500
-        certainClicks: 1000
-      stamina:
-        slice: 10m
-        clicks: 40
-        window: 6h
-        minBusy: 5h30m
-      trackWindow: 15m
-      sweepInterval: 1m
+    stamina:
+      slice: 10m
+    trackWindow: 15m
+    sweepInterval: 1m
 
   defender:
-    enabled: true
-    detector:
-      retakeWindow: 2m
-      minClicks: 60
-      certainClicks: 200
-      trackWindow: 5m
-      sweepInterval: 1m
+    trackWindow: 5m
+    sweepInterval: 1m
 
   catcher:
-    enabled: true
-    detector:
-      minCatches: 5
-      maxMedian: 3s
-      certainMedian: 1500ms
-      trackWindow: 1h
-      sweepInterval: 1m
+    trackWindow: 1h
+    sweepInterval: 1m
 
   cohort:
-    enabled: true
-    detector:
-      startWindow: 5s
-      minClicks: 20
-      minFlagShare: 0.9
-      rateRatio: 1.5
-      lengthRatio: 1.2
-      quietAfter: 1m
-      minMembers: 2
-      v4Bits: 24
-      v6Bits: 44
-      certainCohorts: 3
-      certainMembers: 6
-      chainWindow: 30m
-      trackWindow: 30m
-      sweepInterval: 1m
+    v4Bits: 24
+    v6Bits: 44
+    trackWindow: 30m
+    sweepInterval: 1m
 
   scraper:
-    enabled: true
-    detector:
-      minMaps: 5
-      certainMaps: 15
-      certainOffMap: 2
-      trackWindow: 15m
-      sweepInterval: 1m
+    trackWindow: 15m
+    sweepInterval: 1m
 
   churner:
-    enabled: true
-    detector:
-      window: 1h
-      v6:
-        minAccounts: 4
-        certainAccounts: 6
-      v4:
-        minAccounts: 10
-        certainAccounts: 20
-      relay:
-        handoff: 90s
-        maxLife: 5m
-        minClicks: 20
-        minFlagShare: 0.9
-        v4Bits: 24
-        v6Bits: 32
-        minLinks: 3
-        certainLinks: 6
-      trackWindow: 1h2m
-      sweepInterval: 1m
+    relay:
+      v4Bits: 24
+      v6Bits: 32
+    trackWindow: 1h2m
+    sweepInterval: 1m
+
+  hopper:
+    trackWindow: 15m
+    sweepInterval: 1m
+
+  rotator:
+    slot: 5m
+    sweepInterval: 1m
 
 chat:
   database:
@@ -263,13 +133,19 @@ chat:
     schema: chat
     pool:
       maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
   storage:
     historySize: 200
+    # How long a message is shown and keeps its sender's address. The message itself is never deleted.
     retention: 720h
     pruneInterval: 1h
     subscriberBuffer: 256
   service:
     maxTextLength: 280
+    # Refused at send, on top of the phrases built in (messages.DefaultBannedPhrases); folded as they are.
+    bannedPhrases: []
   rateLimiter:
     perSecond: 0.33
     burst: 5
@@ -282,9 +158,25 @@ chat:
     burst: 10
   blockedIPs: []
 
+# The game's lines in the chat: it hears the bombs, the podiums, the flags' missions and the rest, and asks the chat
+# to show each (chat.v1.InternalService/PostAnnouncement). See apps/backend/docs/announcements.md.
+announcements:
+  redis:
+    address: localhost:6379
+    password: ""
+
 auth:
   enabled: false
-  enforce: false
+  # The admin page, with auth on: its origin (e.g. http://localhost:5174), its own Google client and callback.
+  admin:
+    origin: ""
+    redirectUrl: http://localhost:5174/auth/callback
+    sessionTTL: 12h
+  # Claude as a custom connector, with an admin page: the issuer is where the admin listener is reached
+  # (http://localhost:8083). redirectUris defaults to Claude's callbacks.
+  connector:
+    enabled: false
+    issuer: ""
   secret: ""
   ttl: 1h
   rateLimiter:
@@ -309,6 +201,9 @@ auth:
     schema: auth
     pool:
       maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
   sessions:
     guestTTL: 2160h
     linkedTTL: 720h
@@ -322,6 +217,8 @@ auth:
   discord:
     clientId: ""
     clientSecret: ""
+    # Every Discord sign-in also joins the game's Discord server: needs the alerts module on.
+    joinServer: false
   email:
     enabled: false
     delivery: log
@@ -336,6 +233,9 @@ auth:
   prune:
     idleFor: 2160h
     interval: 1h
+  deletion:
+    grace: 720h
+    interval: 1h
 
 player:
   database:
@@ -348,13 +248,14 @@ player:
     schema: player
     pool:
       maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
   tagSalt: ""
+  # The renames an operator made (ListRenames).
+  renameRetention: 2160h
 
-seasons:
-  list:
-    - number: 0
-      endsAt: 2026-10-31T23:00:00Z
-      finale: 2h
+progression:
   database:
     host: localhost
     port: "5432"
@@ -362,6 +263,510 @@ seasons:
     password: postgres
     dbName: postgres
     sslMode: disable
-    schema: seasons
+    schema: progression
     pool:
       maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+
+# What each account was shown of the guides and notices, on every browser it played on.
+guides:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: guides
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+
+scoring:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: scoring
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+
+gamemaster:
+  dailyCutoff: 21h
+  arenaFinishGrace: 30s
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: gamemaster
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+
+# The boxes each caller is offered. Their rules are the rule sets postgres keeps (boxes.rule_sets), edited on the
+# backoffice.
+boxes:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: boxes
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+  offers:
+    # A caller with no stream open is forgotten after this long.
+    forgetAfter: 5m
+    # How often the boxes look for whom a box is due.
+    sweepInterval: 1s
+
+# What a box, a right answer and a sign-in grant. Their rules are the rule sets postgres keeps (bonuses.rule_sets),
+# edited on the backoffice.
+bonuses:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: bonuses
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+
+# The quizzes. Their rules are the rule sets postgres keeps (quizzes.rule_sets), edited on the backoffice.
+quizzes:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: quizzes
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+  offers:
+    # A caller with no stream open is forgotten after this long.
+    forgetAfter: 5m
+    # How often the quizzes look for whom a quiz is due.
+    sweepInterval: 1s
+
+# The coins each account earns by playing. What the game pays in them is the rule sets postgres keeps
+# (coins.rule_sets), edited on the backoffice.
+# The calls to the model that judges for the flags and the chat, and the record of each call. With no key it sends
+# nothing: every flag and every report waits for the operator.
+arbitration:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: arbitration
+    pool:
+      maxOpenConns: 2
+  provider: openai
+  openai:
+    apiKey: ""
+  redis: {address: localhost:6379}
+  defaults: {model: gpt-6-luna, effort: medium, maxTokens: 4000, timeout: 1m, retries: 1, callsPerHour: 6}
+  tasks:
+    antibot.cheating_report: {model: gpt-6-luna, effort: medium, maxTokens: 1500, timeout: 1m, retries: 0, callsPerHour: 2}
+    flags.submission:
+      model: gpt-6-luna
+      effort: medium
+      maxTokens: 4000
+      timeout: 45s
+      retries: 1
+      callsPerHour: 0
+    chat.report:
+      model: gpt-6-luna
+      effort: medium
+      maxTokens: 4000
+      timeout: 1m
+      retries: 1
+      # A report flood cannot spend more: the rest is left open for the operator.
+      callsPerHour: 6
+
+coins:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: coins
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+
+missions:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: missions
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+
+# Each flag's mission of the day, worth season points.
+flagMissions:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: flagmissions
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: localhost:6379
+    password: ""
+
+# The catalog of flags: the ones the game ships with are in the code, the ones opened since in this schema.
+flags:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: flags
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: localhost:6379
+    password: ""
+  # Off, no flag can be opened: every picture call is FailedPrecondition.
+  pictures:
+    enabled: false
+
+# Time for a regional flag, paid on Stripe's own page (Managed Payments, Stripe the seller). Off with no secretKey or
+# no webhookSecret: no plan is on sale, and Stripe's webhook endpoint is not served.
+shop:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: shop
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: localhost:6379
+    password: ""
+  stripe:
+    secretKey: ""
+    webhookSecret: ""
+  # Off keeps direct sales. Use an isolated database and test credentials for sandbox purchases.
+  wallet:
+    enabled: false
+    liveMode: false
+    # Live funding requires an approved product classification. No default tax code.
+    taxCode: ""
+    # Pause new funding while retaining the catalog, spending, delivery and reversals.
+    pauseTopUps: false
+    # Enable eligible local payment methods on newly reserved Stripe Checkout orders.
+    localPayments: false
+    # One percent off every pack's euro price, from one moment until another. Runbook in docs/wallet.md.
+    # sale: {name: christmas, percentOff: 30, from: 2026-12-20T09:00:00Z, until: 2026-12-27T23:00:00Z}
+    # The worst case a charge must survive. Zero takes Stripe's Bulgarian list: €0.26, 5.65%, 27% VAT, €0.50.
+    fees: {fixedCents: 0, percentBasisPoints: 0, vatPercent: 0, minimumCents: 0}
+    # Card-free top-ups sold by Xsolla, the merchant of record. Off: no method choice and no new Xsolla order.
+    # With credentials and enabled false, notices and recovery of earlier orders still work.
+    # Its mode follows liveMode. The runbook is in docs/wallet.md.
+    xsolla:
+      enabled: false
+      projectID: 0
+      apiKey: ""
+      webhookSecret: ""
+      # One Pay Station catalog item per card-free pack, priced in euros as the pack.
+      items:
+        - {shekels: 50, sku: cp_shekel_50}
+        - {shekels: 125, sku: cp_shekel_125}
+        - {shekels: 350, sku: cp_shekel_350}
+        - {shekels: 1000, sku: cp_shekel_1000}
+      # Xsolla's payment method id, the buyer countries that see it, the packs it sells. Remove a line to hide it.
+      methods:
+        - {method: paysafecard, paymentMethodID: 57, packs: [50, 125, 350, 1000], countries: [PL, DE, AT, BE, BG, CA,
+            CH, CY, CZ, DK, EE, ES, FI, FR, GB, GE, GI, GR, HR, HU, IE, IS, IT, KW, LI, LT, LU, LV, MD, ME, MT, MX, NL,
+            NO, NZ, AU, PE, PT, PY, RO, SA, SE, SI, SK, AE, US, UY]}
+        - {method: phone_credit, paymentMethodID: 1738, packs: [50, 125], countries: [DE]}
+        - {method: epin, paymentMethodID: 3058, packs: [50, 125, 350, 1000], countries: [TR]}
+
+support:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: support
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+  retention: 2160h
+  pruneInterval: 1h
+  rateLimiter:
+    perSecond: 0.0167
+    burst: 3
+    sweepInterval: 1m
+  attachments:
+    # Off: a note takes no file and the bucket below is not read. On, any S3-compatible bucket does.
+    enabled: false
+    maxPerNote: 10
+    maxBytes: 52428800
+    uploadTTL: 10m
+    linkTTL: 1h
+    bucket:
+      endpoint: https://ACCOUNT_ID.r2.cloudflarestorage.com
+      region: auto
+      name: clickplanet-media
+      accessKeyId: ""
+      secretAccessKey: ""
+  # Where the operator answers notes from. log writes each answer to the server log instead of sending it.
+  email:
+    delivery: log
+    from: support@clickplanet.lol
+    fromName: ClickPlanet
+    cloudflare:
+      accountId: ""
+      apiToken: ""
+  # The secret the mailroom Worker sends the players' replies with. Empty: no reply is taken.
+  mailroom:
+    secret: ""
+    maxBytes: 26214400
+
+# The game's Discord server: a player's link, its flag's role, and the pings. Off, nothing is served or pinged, and a
+# Discord sign-in joins no server. A player joins by signing in with Discord: see auth.discord.joinServer.
+alerts:
+  enabled: false
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: alerts
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+  gameUrl: https://clickplanet.lol/play
+  # Where a warning to the staff links to the flag.
+  backofficeUrl: https://backoffice.clickplanet.lol
+  # The bot of auth.discord's application.
+  discord:
+    botToken: ""
+    guildId: ""
+    alertsChannelId: ""
+    battlesChannelId: ""
+    # The staff's private channel, told of each flag that waits on a person. Empty, nobody is told.
+    staffChannelId: ""
+  # The attack alerts sent to the browsers that subscribed, beside the Discord pings. Off, GetPushOffer offers none and
+  # nothing is sent. On, vapidPrivateKey is required (base64url, 32 bytes on P-256: npx web-push generate-vapid-keys
+  # prints one), and the public key is derived from it. subject is who the push services may write to: an https page
+  # or a mailto address, https://clickplanet.lol by default.
+  push:
+    enabled: false
+    vapidPrivateKey: ""
+    subject: ""
+
+# The squad that flags the swastikas and the banned words players paint on the map: every minute it reads in planet's
+# ledger what each flag's players painted in the last hour, names each new graffiti after the player whose takes of
+# the last lookBack painted it first, keeps what it flagged in postgres, and lists it
+# (vandalsquad.v1.AdminService/ListGraffiti). It reverts and bans nobody. bannedWords adds to writings.DefaultWords.
+vandalSquad:
+  enabled: false
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: vandalsquad
+    pool:
+      maxOpenConns: 1
+  redis:
+    address: localhost:6379
+    password: ""
+  gameUrl: https://clickplanet.lol/play
+  window: 1h
+  lookBack: 6h
+  interval: 1m
+  bannedWords: []
+
+# Short matches a few players play over a province, in memory, and their results in postgres. The practice is the
+# testers' entry: off unless enabled; two countries seated start a match startDelay later over this province.
+minigames:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: minigames
+    pool:
+      maxOpenConns: 2
+  practice:
+    enabled: true
+    board: earth-2
+    province: 173
+    startDelay: 5s
+
+clashes:
+  enabled: true
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: clashes
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+
+# Who each clip names: `clips fetch` makes a run's cast, `clips schedule` keeps who each post names.
+clips:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: clips
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+    password: ""
+  # The videos the operator posts by hand, uploaded and downloaded on the backoffice. Off: every video call is refused
+  # and the bucket below is not read. It is the support module's bucket: the videos are under clips/videos/.
+  videos:
+    enabled: false
+    maxBytes: 524288000
+    uploadTTL: 30m
+    linkTTL: 6h
+    bucket:
+      endpoint: https://ACCOUNT_ID.r2.cloudflarestorage.com
+      region: auto
+      name: clickplanet-media
+      accessKeyId: ""
+      secretAccessKey: ""
+  # The judge of which names the game's posts may show. With no key it sends nothing, and no cast names anyone.
+  judge:
+    provider: openai
+    openai:
+      apiKey: ""
+    model: gpt-6-luna
+
+# A battle's teaser: each rule set's cards, over backgrounds the operator uploads on the backoffice's Promo page. Off:
+# every background call is refused and the bucket below is not read, so no card is saved and no battle is teased. It
+# is the support module's bucket: the backgrounds are under promo/backgrounds/, and Cloudflare serves that prefix alone
+# on publicBaseURL.
+promo:
+  database:
+    host: localhost
+    port: "5432"
+    user: postgres
+    password: postgres
+    dbName: postgres
+    sslMode: disable
+    schema: promo
+    pool:
+      maxOpenConns: 2
+  redis:
+    address: localhost:6379
+  backgrounds:
+    enabled: false
+    maxBytes: 2097152
+    uploadTTL: 10m
+    publicBaseURL: https://media.clickplanet.lol
+    bucket:
+      endpoint: https://ACCOUNT_ID.r2.cloudflarestorage.com
+      region: auto
+      name: clickplanet-media
+      accessKeyId: ""
+      secretAccessKey: ""
+  # The marketing mails: a round every interval sends the scenarios' due steps. delivery log writes each mail to the
+  # log; cloudflare sends it, as support.email does.
+  emails:
+    delivery: log
+    from: news@clickplanet.lol
+    fromName: ClickPlanet
+    replyTo: support@clickplanet.lol
+    oneClickURL: https://api.clickplanet.lol/promo/unsubscribe
+    interval: 10m
+    cloudflare:
+      accountId: ""
+      apiToken: ""
+
+# The game's posts on its own TikTok and YouTube, through Zernio: how many each platform takes in a day, when each post
+# goes out, and the posts already there, and a snapshot a day of their numbers. The clips job asks it on the console
+# listener, promo on the internal one. No key: every call is refused, and the rest of the server runs. No database
+# host: no snapshot, and posting still works.
+publishing:
+  zernio:
+    apiKey: ""
+  database:
+    host: ""
+
+# The connector's MCP endpoint, on the admin listener: every admin method is a tool. The url's origin is the
+# authorization server's, so auth.connector.issuer must be that origin (http://localhost:8083/mcp).
+mcp:
+  enabled: false
+  url: ""

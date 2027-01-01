@@ -15,39 +15,48 @@ type Tiles interface {
 	Click(ctx context.Context, tile uint32, flag string) (clicks.Impact, error)
 }
 
-type CountryChecker interface {
-	CheckCountry(country string) bool
-}
-
 type In struct {
 	TileID    uint32
 	CountryID string
 
-	Spread  bool
-	Enclose bool
+	Spread      bool
+	Enclose     bool
+	Occupation  *clicks.OccupationTarget
+	Advance     *clicks.MapVersion
+	AdvanceCost int // looked up on the server
+	// Set only by the throttle for a strike or advance. Called under the map lock
+	// after validating the instance, generation and exposure.
+	Debit func() bool
 }
 
 type Out struct {
+	// The flag the click played for, which the allegiance names and not the page.
+	Country string
+
 	Budget clicks.Budget
 
 	Limited bool
 
-	// Never on the wire: a dropped click answers the zero Out, so it would expose a ban.
 	Outcome clicks.Outcome
+	Advance *clicks.Advance
+	// The flag the tile wore before the click.
+	Owner string
+	// The traps the click's takes sprang: its tile's, and its spread's and enclosure's.
+	Sprung []clicks.TrapSnapshot
 }
 
 type IUseCase interface {
 	Execute(ctx context.Context, in In) (Out, error)
 }
 
-func New(tilesChecker TilesChecker, tiles Tiles, countryChecker CountryChecker) *UseCase {
-	return &UseCase{tilesChecker: tilesChecker, tiles: tiles, countryChecker: countryChecker}
+func New(tilesChecker TilesChecker, tiles Tiles, flags clicks.Flags) *UseCase {
+	return &UseCase{tilesChecker: tilesChecker, tiles: tiles, flags: flags}
 }
 
 type UseCase struct {
-	tilesChecker   TilesChecker
-	tiles          Tiles
-	countryChecker CountryChecker
+	tilesChecker TilesChecker
+	tiles        Tiles
+	flags        clicks.Flags
 }
 
 func (u *UseCase) Execute(ctx context.Context, in In) (Out, error) {
@@ -55,8 +64,8 @@ func (u *UseCase) Execute(ctx context.Context, in In) (Out, error) {
 		return Out{}, clicks.ErrBonusesTogether
 	}
 
-	if !u.countryChecker.CheckCountry(in.CountryID) {
-		return Out{}, fmt.Errorf("%w: %q", clicks.ErrUnknownCountry, in.CountryID)
+	if err := clicks.CheckFlag(ctx, u.flags, in.CountryID); err != nil {
+		return Out{}, err //nolint:wrapcheck // the check names it.
 	}
 
 	if !u.tilesChecker.CheckTile(in.TileID) {
@@ -68,5 +77,5 @@ func (u *UseCase) Execute(ctx context.Context, in In) (Out, error) {
 		return Out{}, fmt.Errorf("failed to set tile: %w", err)
 	}
 
-	return Out{Outcome: impact.Outcome}, nil
+	return Out{Outcome: impact.Outcome, Owner: impact.Owner, Sprung: clicks.Sprung([]clicks.Impact{impact})}, nil
 }

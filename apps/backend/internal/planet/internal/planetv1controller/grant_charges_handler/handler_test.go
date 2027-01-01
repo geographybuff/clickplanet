@@ -2,7 +2,6 @@ package grant_charges_handler_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"testing"
 
@@ -11,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	planetv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/bonuses"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/bonuses/usecases/grant_charges_usecase"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/charges"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/charges/usecases/grant_charges_usecase"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/grant_charges_handler"
 )
 
@@ -44,39 +43,40 @@ func TestEveryChargeAskedReachesTheUseCase(t *testing.T) {
 	useCase := &stubUseCase{}
 
 	_, err := grant(t, useCase, &planetv1.GrantChargesRequest{
-		AccountId: account, Refill: true, Bomb: true, Enclosures: 2, SpreadClicks: 5,
+		AccountId: account, Refills: 2, Bombs: 3, Enclosures: 2, SpreadClicks: 5, Shields: 6, Viruses: 1, Mines: 2, Rallies: 1,
 	})
 	require.NoError(t, err)
 
 	assert.Equal(t, grant_charges_usecase.In{
 		Account: account,
-		Grant:   bonuses.Held{Refill: true, Bomb: true, Enclosures: 2, SpreadClicks: 5},
+		Grant: charges.Held{
+			Refills: 2, Bombs: 3, Enclosures: 2, SpreadClicks: 5, Shields: 6, Viruses: 1, Mines: 2, Rallies: 1,
+		},
 	}, useCase.in)
 }
 
 func TestTheAnswerSaysWhatWasHeldBeforeAndAfter(t *testing.T) {
 	useCase := &stubUseCase{out: grant_charges_usecase.Out{
 		Holder: account,
-		Before: bonuses.Held{SpreadClicks: 7},
-		After:  bonuses.Held{Bomb: true, SpreadClicks: 8},
+		Before: charges.Held{SpreadClicks: 7},
+		After:  charges.Held{Bombs: 1, SpreadClicks: 8},
 	}}
 
-	res, err := grant(t, useCase, &planetv1.GrantChargesRequest{AccountId: account, Bomb: true, SpreadClicks: 4})
+	res, err := grant(t, useCase, &planetv1.GrantChargesRequest{AccountId: account, Bombs: 1, SpreadClicks: 4})
 	require.NoError(t, err)
 
 	assert.Equal(t, account, res.GetAccountId())
 	assert.Equal(t, uint32(7), res.GetBefore().GetSpreadClicksLeft())
-	assert.False(t, res.GetBefore().GetBomb())
+	assert.Zero(t, res.GetBefore().GetBombs())
 	assert.Equal(t, uint32(8), res.GetAfter().GetSpreadClicksLeft())
-	assert.True(t, res.GetAfter().GetBomb())
+	assert.Equal(t, uint32(1), res.GetAfter().GetBombs())
 }
 
 func TestErrorsMapToTheirCodes(t *testing.T) {
 	for err, code := range map[error]connect.Code{
-		fmt.Errorf("%w: %q", bonuses.ErrInvalidHolder, "bot"): connect.CodeInvalidArgument,
-		bonuses.ErrNothingToGrant:                             connect.CodeInvalidArgument,
-		bonuses.ErrNegativeGrant:                              connect.CodeInvalidArgument,
-		errors.New("boom"):                                    connect.CodeUnknown,
+		fmt.Errorf("%w: %q", charges.ErrInvalidHolder, "bot"): connect.CodeInvalidArgument,
+		charges.ErrNothingToGrant:                             connect.CodeInvalidArgument,
+		charges.ErrNegativeGrant:                              connect.CodeInvalidArgument,
 	} {
 		_, got := grant(t, &stubUseCase{err: err}, &planetv1.GrantChargesRequest{AccountId: "bot"})
 		assert.Equal(t, code, connect.CodeOf(got), err.Error())

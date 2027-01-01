@@ -3,7 +3,7 @@
 /* eslint-disable */
 // @ts-nocheck
 
-import { GetAccountRequest, GetAccountResponse, GetAccountsRequest, GetAccountsResponse, GetVerifyingKeyRequest, GetVerifyingKeyResponse } from "./internal_pb.js";
+import { GetAccountRequest, GetAccountResponse, GetAccountsRequest, GetAccountsResponse, GetDiscordGrantRequest, GetDiscordGrantResponse, GetDiscordUsersRequest, GetDiscordUsersResponse, GetEmailRequest, GetEmailResponse, GetOperatorRequest, GetOperatorResponse, GetTokenOperatorRequest, GetTokenOperatorResponse, GetVerifyingKeyRequest, GetVerifyingKeyResponse, SearchEmailsRequest, SearchEmailsResponse } from "./internal_pb.js";
 import { MethodIdempotency, MethodKind } from "@bufbuild/protobuf";
 
 /**
@@ -37,6 +37,83 @@ export const InternalService = {
       name: "GetAccounts",
       I: GetAccountsRequest,
       O: GetAccountsResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Unauthenticated with no live session in the cookie, PermissionDenied for an account that does not operate.
+     *
+     * @generated from rpc auth.v1.InternalService.GetOperator
+     */
+    getOperator: {
+      name: "GetOperator",
+      I: GetOperatorRequest,
+      O: GetOperatorResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * Whose an access token is, for the admin gate and the connector. Unauthenticated for a token nobody holds or past
+     * its lifetime, PermissionDenied for an account that does not operate.
+     *
+     * @generated from rpc auth.v1.InternalService.GetTokenOperator
+     */
+    getTokenOperator: {
+      name: "GetTokenOperator",
+      I: GetTokenOperatorRequest,
+      O: GetTokenOperatorResponse,
+      kind: MethodKind.Unary,
+    },
+    /**
+     * The leave a Discord sign-in gave, which DiscordJoinGranted names, while auth keeps it: ten minutes. NotFound for a
+     * grant it does not keep, or keeps no more. Reading it changes nothing, so a join tried again reads it again.
+     *
+     * @generated from rpc auth.v1.InternalService.GetDiscordGrant
+     */
+    getDiscordGrant: {
+      name: "GetDiscordGrant",
+      I: GetDiscordGrantRequest,
+      O: GetDiscordGrantResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Every account signed in with Discord and its Discord user, a page at a time, in the order of the account ids. An
+     * account its player asked to delete is left out. A page shorter than the limit is the last one.
+     *
+     * @generated from rpc auth.v1.InternalService.GetDiscordUsers
+     */
+    getDiscordUsers: {
+      name: "GetDiscordUsers",
+      I: GetDiscordUsersRequest,
+      O: GetDiscordUsersResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * Every identity holding a verified email address that contains the text, in any case: the address of an emailed
+     * code, or the one Google or Discord verified. Ordered by the address, then the oldest link first, a page at a time;
+     * a page shorter than the limit is the last one. An account its player asked to delete is in it: it still holds the
+     * address. For player.v1.AdminService/SearchPlayersByEmail. InvalidArgument for an empty text.
+     *
+     * @generated from rpc auth.v1.InternalService.SearchEmails
+     */
+    searchEmails: {
+      name: "SearchEmails",
+      I: SearchEmailsRequest,
+      O: SearchEmailsResponse,
+      kind: MethodKind.Unary,
+      idempotency: MethodIdempotency.NoSideEffects,
+    },
+    /**
+     * The address to write to an account at: the oldest verified one it holds. For player.v1.InternalService/GetEmail.
+     * InvalidArgument for an id that is not an account's.
+     *
+     * @generated from rpc auth.v1.InternalService.GetEmail
+     */
+    getEmail: {
+      name: "GetEmail",
+      I: GetEmailRequest,
+      O: GetEmailResponse,
       kind: MethodKind.Unary,
       idempotency: MethodIdempotency.NoSideEffects,
     },

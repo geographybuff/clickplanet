@@ -1,60 +1,67 @@
 import "./Leaderboard.css"
-import {PointerEvent, ReactNode, useEffect, useId, useRef, useState} from "react";
-import {Race} from "../backends/standings.ts";
+import {PointerEvent, ReactNode, RefObject, useEffect, useId, useRef, useState} from "react";
 import {Country} from "../domain/countries.ts";
-import {factor} from "../domain/clickPrice.ts";
 import {LeaderboardEntry} from "../domain/leaderboard.ts";
-import {CountryLine, countryLines, CountryOrder} from "../domain/race.ts";
+import {CountryLine, countryLines, CountryOrder, Ranks, scoringNow, shownOrder} from "../domain/race.ts";
+import {sharePercent} from "../domain/territory.ts";
 import {Figure, FIGURES, GUIDE_MS, TAP_HINT_MS} from "./boardFigures.ts";
-import {DELTA_HOLD_MS, NO_TILE_DELTAS, signed, TileDelta, TileDeltas} from "../domain/tileDeltas.ts";
-import {slowdownAt, TollStep} from "../domain/toll.ts";
-import {truncate} from "./truncate.ts";
-import Bubble from "./components/Bubble.tsx";
+import {DELTA_HOLD_MS, NO_TILE_DELTAS, TileDelta, TileDeltas} from "../domain/tileDeltas.ts";
+import Bubble from "@clickplanet/ui/Bubble.tsx";
+import ScrollArea from "@clickplanet/ui/ScrollArea.tsx";
 import CountryFlag from "./components/CountryFlag.tsx";
-import {HourglassIcon} from "./components/icons.tsx";
-import RankCoin from "./components/RankCoin.tsx";
+import {ChevronIcon, TrendIcon} from "@clickplanet/ui/icons.tsx"
+import Art from "./art/Art.tsx"
+import RankCoin from "@clickplanet/ui/RankCoin.tsx";
+import {useBoardGuide} from "./boardGuideStore.ts";
+import {useCompact} from "./compact.ts";
+import {useStanding} from "./knockout/standingStore.ts";
+import {useRace} from "./standings/raceStore.ts";
+import {useFitSteps} from "@clickplanet/ui/useFitSteps.ts";
+import {NAME_FIT, NAME_STEPS} from "./standings/nameSteps.ts";
+import {Key} from "../i18n/translator.ts";
+import {t, translator} from "../i18n/page.ts";
+import {rich} from "../i18n/rich.tsx";
 
 type LeaderboardProps = {
     tilesCount: number,
     data: LeaderboardEntry[],
     deltas?: TileDeltas,
     highlight?: Country,
-    toll?: readonly TollStep[],
     anthem?: ReactNode,
-    race?: Race,
     order?: CountryOrder,
     onOrder?: (order: CountryOrder) => void,
-    guided?: boolean,
-    onGuided?: () => void,
 }
 
-const NAME_MAX_LENGTH = 18
-
-const ORDERS: {order: CountryOrder, label: string}[] = [
-    {order: "season", label: "Season"},
-    {order: "territory", label: "Territory"},
-]
-
-type Shown = {figure: Figure, at: "head" | "leader", ms?: number}
+type Shown = {figure: Figure, at: "head" | "leader", ms?: number, guide?: boolean}
 
 export default function Leaderboard(props: LeaderboardProps) {
     const titleId = useId()
     const deltas = props.deltas ?? NO_TILE_DELTAS
-    const race = props.race
-    const order = race ? props.order ?? "season" : "territory"
+    // A phone has no room for earth-2's six-digit counts beside the names: the table writes them short.
+    const short = useCompact()
+    const race = useRace((standings) => standings.race)
+    const battle = race?.battle
+    const gaining = scoringNow(race) !== undefined
+    // The battle's set plays the knock-out: scoring places the flags still in first.
+    const knockOut = useStanding((store) => store.standing !== undefined) && battle !== undefined
+    const order = shownOrder(race, props.order)
+    // A day and a battle place the sum of each country's two ranks: ordered by it, the board shows them. A knock-out
+    // places the flags still in first, so the sums of all of them would not add up to its order.
+    const explained = order === "today" && !knockOut
     const [leader, ...rest] = countryLines(props.data, race, order)
     const [shown, setShown] = useState<Shown>()
     const [guiding, setGuiding] = useState(false)
+    const {guided, markGuided} = useBoardGuide()
 
-    if (race && rest.length > 0 && props.guided === false && !guiding) {
+    if (race && rest.length > 0 && !guided && !guiding) {
         setGuiding(true)
-        setShown({figure: "points", at: "head", ms: GUIDE_MS})
+        // On the leader's points, above the whole card: it hides neither the leader nor the heads.
+        setShown({figure: "points", at: "leader", ms: GUIDE_MS, guide: true})
     }
 
-    const onGuided = props.onGuided
     useEffect(() => {
-        if (guiding) onGuided?.()
-    }, [guiding, onGuided])
+        if (guiding) markGuided()
+    }, [guiding, markGuided])
 
     useEffect(() => {
         if (shown?.ms === undefined) return
@@ -62,54 +69,78 @@ export default function Leaderboard(props: LeaderboardProps) {
         return () => clearTimeout(timer)
     }, [shown])
 
+    // A bubble open, a touch anywhere puts it away, its own head included. A mouse's bubble follows the mouse.
+    const open = shown !== undefined
+    useEffect(() => {
+        if (!open) return
+        const away = (event: globalThis.PointerEvent) => {
+            if (event.pointerType !== "mouse") setShown(undefined)
+        }
+        document.addEventListener("pointerdown", away, true)
+        return () => document.removeEventListener("pointerdown", away, true)
+    }, [open])
+
     const hint = (figure: Figure, at: Shown["at"]) => ({
         figure,
         open: shown?.figure === figure && shown.at === at,
+        guide: shown?.figure === figure && shown.at === at && shown.guide === true,
         onShow: (timed: boolean) => setShown({figure, at, ms: timed ? TAP_HINT_MS : undefined}),
         onHide: () => setShown((now) => now?.figure === figure && now.at === at && now.ms === undefined ? undefined : now),
         onLost: () => setShown((now) => now?.figure === figure && now.at === at ? undefined : now),
     })
 
-    return <section className="leaderboard" aria-labelledby={titleId}>
-        <h2 className="sr-only" id={titleId}>Leaderboard</h2>
+    const onOrder = race ? props.onOrder : undefined
+    const sort = (by: CountryOrder): Sort | undefined => onOrder && {on: order === by, pick: () => onOrder(by)}
+    const sorted = (by: CountryOrder) => onOrder && order === by ? "descending" : undefined
+    const sortToday = gaining ? sort("today") : undefined
 
-        {race && props.onOrder && <div className="leaderboard-order" role="group" aria-label="Order">
-            {ORDERS.map(({order: each, label}) => <button key={each}
-                                                          type="button"
-                                                          className={`button button-mini leaderboard-order-choice${order === each ? " button-secondary" : ""}`}
-                                                          aria-pressed={order === each}
-                                                          onClick={() => props.onOrder?.(each)}>
-                {label}
-            </button>)}
-        </div>}
+    return <section className="leaderboard" aria-labelledby={titleId}>
+        <h2 className="sr-only" id={titleId}>{t("board.leaderboard")}</h2>
 
         {leader && <LeaderFrame line={leader}
+                                ranks={explained ? leader.ranks : undefined}
                                 scored={race !== undefined}
+                                battle={battle !== undefined}
                                 tilesCount={props.tilesCount}
                                 delta={deltas.get(leader.country.code)}
                                 isPlayer={leader.country.code === props.highlight?.code}
-                                toll={props.toll ?? []}
                                 anthem={props.anthem}
                                 hint={(figure) => hint(figure, "leader")}/>}
 
-        {rest.length > 0 && <div className="leaderboard-table-container">
+        {rest.length > 0 && <ScrollArea className="leaderboard-table-container">
             <table className="leaderboard-table">
                 <thead>
                 <tr>
-                    <th className="leaderboard-table-head leaderboard-table-rank" scope="col">#</th>
-                    <th className="leaderboard-table-head" scope="col">Country</th>
-                    <th className="leaderboard-table-head leaderboard-table-number" scope="col">
-                        <Hint {...hint("tiles", "head")}>Tiles</Hint>
+                    <th className="leaderboard-table-head leaderboard-table-rank" scope="col">{t("board.headRank")}</th>
+                    <th className="leaderboard-table-head" scope="col">{t("board.headCountry")}</th>
+                    <th className="leaderboard-table-head leaderboard-table-number leaderboard-table-tiles" scope="col"
+                        aria-sort={sorted("tiles")}>
+                        <Hint {...hint("tiles", "head")} sort={sort("tiles")}>{t("board.headTiles")}</Hint>
                     </th>
-                    <th className="leaderboard-table-head leaderboard-table-number leaderboard-table-share" scope="col">
-                        <Hint {...hint("share", "head")}>% of map</Hint>
-                    </th>
+                    {gaining && <th className="leaderboard-table-head leaderboard-table-number leaderboard-table-gain" scope="col"
+                                    aria-sort={sorted(battle ? "taken" : "gain")}>
+                        {battle
+                            ? <Hint {...hint("taken", "head")} sort={sort("taken")}>{t("board.headTaken")}</Hint>
+                            : <Hint {...hint("gained", "head")} sort={sort("gain")}>{t("board.headGained")}</Hint>}
+                    </th>}
                     {race && <>
-                        <th className="leaderboard-table-head leaderboard-table-number leaderboard-table-points" scope="col">
-                            <Hint {...hint("points", "head")}>Points</Hint>
+                        <th className="leaderboard-table-head leaderboard-table-number leaderboard-table-points" scope="col"
+                            aria-sort={sorted("points")}>
+                            <Hint {...hint("points", "head")} sort={sort("points")}>{t("board.headPoints")}</Hint>
                         </th>
-                        <th className="leaderboard-table-head leaderboard-table-today" scope="col">
-                            <Hint {...hint("today", "head")}>Today</Hint>
+                        <th className="leaderboard-table-head leaderboard-table-today" scope="col"
+                            aria-sort={sorted("today")}>
+                            {battle
+                                ? <Hint {...hint(knockOut ? "battleKnockOut" : "battle", "head")} sort={sortToday} className="leaderboard-battle">
+                                    <span className="leaderboard-battle-sign">
+                                        {rich("board.headBattle", {
+                                            icon: <Art name="swords" size={15}/>,
+                                            hidden: (children) => <span className="sr-only">{children}</span>,
+                                            times: battle.times,
+                                        })}
+                                    </span>
+                                </Hint>
+                                : <Hint {...hint("today", "head")} sort={sortToday}>{t("board.headToday")}</Hint>}
                         </th>
                     </>}
                 </tr>
@@ -124,127 +155,246 @@ export default function Leaderboard(props: LeaderboardProps) {
                                aria-current={isPlayer ? "true" : undefined}>
                         <td className="leaderboard-entry-index"><RankCoin rank={index + 2} you={isPlayer}/></td>
                         <td className="leaderboard-entry-country">
-                            <CountryFlag code={line.country.code}/>
-                            {truncate(line.country.name, NAME_MAX_LENGTH)}
+                            <span className="leaderboard-who">
+                                <CountryFlag code={line.country.code}/>
+                                <FitName className="leaderboard-name">{translator().country(line.country.code)}</FitName>
+                            </span>
                         </td>
                         <td className={tilesClass(delta?.net)}>
-                            {line.tiles}
-                            <DeltaBadge delta={delta}/>
+                            <TileCount tiles={line.tiles} delta={delta} short={short}/>{" "}
+                            {explained && line.ranks
+                                ? <RankNote rank={line.ranks.tiles} on="tiles"/>
+                                : <MapShare tiles={line.tiles} tilesCount={props.tilesCount}/>}
                         </td>
-                        <td className="leaderboard-table-number leaderboard-table-share">
-                            {share(line.tiles, props.tilesCount)}
-                        </td>
+                        {line.gain !== undefined && <td className="leaderboard-table-number leaderboard-table-gain">
+                            <span className={gainClass(line.gain)}>{gainOf(line.gain, short)}</span>
+                            {explained && line.ranks && "gain" in line.ranks && <RankNote rank={line.ranks.gain} on="gain"/>}
+                        </td>}
+                        {line.taken !== undefined && <td className="leaderboard-table-number leaderboard-table-gain">
+                            <span>{takenOf(line.taken, short)}</span>
+                            {explained && line.ranks && "taken" in line.ranks && <RankNote rank={line.ranks.taken} on="taken"/>}
+                        </td>}
                         {race && <>
-                            <td className="leaderboard-table-number leaderboard-table-points">{line.points}</td>
-                            <td className="leaderboard-table-today"><Today points={line.today}/></td>
+                            <td className="leaderboard-table-number leaderboard-table-points">{translator().number(line.points)}</td>
+                            <td className="leaderboard-table-today"><Today points={line.today} battle={battle !== undefined}/></td>
                         </>}
                     </tr>
                 })}
                 </tbody>
             </table>
-        </div>}
+        </ScrollArea>}
     </section>
 }
 
 type LeaderFrameProps = {
     line: CountryLine
+    ranks?: Ranks
     scored: boolean
+    battle: boolean
     tilesCount: number
     delta?: TileDelta
     isPlayer: boolean
-    toll: readonly TollStep[]
     anthem?: ReactNode
     hint: (figure: Figure) => HintProps
 }
 
-function LeaderFrame({line, scored, tilesCount, delta, isPlayer, toll, anthem, hint}: LeaderFrameProps) {
-    const slowdown = slowdownAt(toll, line.tiles / tilesCount)
-    const className = isPlayer ? "leader-frame panel-box leader-frame--you" : "leader-frame panel-box"
+function LeaderFrame({line, ranks, scored, battle, tilesCount, delta, isPlayer, anthem, hint}: LeaderFrameProps) {
+    const className = isPlayer ? "leader-frame prism-in leader-frame--you" : "leader-frame prism-in"
+    const card = useRef<HTMLDivElement>(null)
 
-    return <section className={className}
-                    aria-label={`First: ${line.country.name}`}
+    // The leader is the board's loudest line: the one hero card, in the prism frame.
+    return <div ref={card} className="prism leader-frame-prism"><section className={className}
+                    aria-label={t("board.first", {country: translator().country(line.country.code)})}
                     aria-current={isPlayer ? "true" : undefined}>
         <div className="leader-frame-row">
             <span className={isPlayer ? "coin coin-you leader-frame-coin" : "coin coin-1 leader-frame-coin"}>1</span>
             <span className="leader-frame-flag"><CountryFlag code={line.country.code}/></span>
             <span className="leader-frame-who">
-                <span className="leader-frame-name">{truncate(line.country.name, NAME_MAX_LENGTH)}</span>
-                <span className={tilesClass(delta?.net, "leader-frame-tiles")}>
-                    {line.tiles} tiles
-                    <DeltaBadge delta={delta}/>
+                <FitName className="leader-frame-name">{translator().country(line.country.code)}</FitName>
+                <span className="leader-frame-line">
+                    {line.gain !== undefined && <span className="leader-frame-map">
+                        <Hint {...hint("gained")}>
+                            {rich("board.gainedToday", {gain: <span className={gainClass(line.gain)}>{gainOf(line.gain)}</span>})}
+                        </Hint>
+                    </span>}
+                    {line.taken !== undefined && <span className="leader-frame-map">
+                        <Hint {...hint("taken")}>
+                            {rich("board.takenThisBattle", {tiles: line.taken, count: <span>{takenOf(line.taken)}</span>})}
+                        </Hint>
+                    </span>}
+                    <span className={tilesClass(delta?.net, "leader-frame-tiles")}>
+                        {scored
+                            ? rich("board.leaderTilesShare", {
+                                tiles: line.tiles,
+                                count: <TileCount tiles={line.tiles} delta={delta}/>,
+                                share: <MapShare tiles={line.tiles} tilesCount={tilesCount}/>,
+                            })
+                            : rich("board.leaderTiles", {tiles: line.tiles, count: <TileCount tiles={line.tiles} delta={delta}/>})}
+                    </span>
                 </span>
-                {scored && <span className="leader-frame-map">
-                    <Hint {...hint("share")}>{share(line.tiles, tilesCount)}% of map</Hint>
+                {ranks && <span className="leader-frame-ranks">
+                    {"taken" in ranks
+                        ? t("board.ranksSumTaken", {tilesRank: translator().ordinal(ranks.tiles), takenRank: translator().ordinal(ranks.taken)})
+                        : t("board.ranksSum", {tilesRank: translator().ordinal(ranks.tiles), gainRank: translator().ordinal(ranks.gain)})}
                 </span>}
             </span>
             {scored
-                ? <Hint {...hint("points")} className="leader-frame-share">
-                    <span>{line.points}<Today points={line.today}/></span>
-                    <span className="leader-frame-share-unit">points</span>
+                ? <Hint {...hint("points")} clear={card} className="leader-frame-share">
+                    {rich("board.leaderPoints", {
+                        points: line.points,
+                        amount: (children) => <span>{children}<Today points={line.today} battle={battle}/></span>,
+                        unit: (children) => <span className="leader-frame-share-unit">{children}</span>,
+                    })}
                 </Hint>
                 : <Hint {...hint("share")} className="leader-frame-share">
-                    {share(line.tiles, tilesCount)}
-                    <span className="leader-frame-share-unit">% of map</span>
+                    {rich("board.leaderShare", {
+                        share: share(line.tiles, tilesCount),
+                        unit: (children) => <span className="leader-frame-share-unit">{children}</span>,
+                    })}
                 </Hint>}
         </div>
-        {slowdown > 1 && <span className="leader-frame-toll">
-            <HourglassIcon/>
-            Refills {factor(slowdown)}× slower
-        </span>}
         {anthem}
-    </section>
+    </section></div>
+}
+
+function FitName({className, children}: {className: string, children: string}) {
+    const name = useRef<HTMLSpanElement>(null)
+    useFitSteps(name, NAME_STEPS, NAME_FIT)
+    return <span ref={name} className={className}>{children}</span>
 }
 
 type HintProps = {
     figure: Figure
     open: boolean
+    guide: boolean
     onShow: (timed: boolean) => void
     onHide: () => void
     onLost: () => void
 }
 
-function Hint({figure, open, onShow, onHide, onLost, className, children}: HintProps & {className?: string, children: ReactNode}) {
+type Sort = {on: boolean, pick: () => void}
+
+// The guide's bubble is wide, so it is short, and stands clear of the box it must not hide. On a phone it takes the
+// screen's whole width: narrower, it would lean on the edge by its anchor and leave a wider margin on the other side.
+const GUIDE_WIDTH_PX = 440
+
+type HintOwnProps = {sort?: Sort, clear?: RefObject<HTMLElement | null>, className?: string, children: ReactNode}
+
+function Hint({figure, open, guide, onShow, onHide, onLost, sort, clear, className, children}: HintProps & HintOwnProps) {
     const anchor = useRef<HTMLButtonElement>(null)
+    const clearing = open && guide && clear !== undefined
+
+    // A bubble opened as its sheet slides in is placed again where the sheet stops.
+    const [moves, setMoves] = useState(0)
+    useEffect(() => {
+        if (!open) return
+        const moved = (event: Event) => {
+            if (event.target instanceof Node && event.target.contains(anchor.current)) setMoves((n) => n + 1)
+        }
+        document.addEventListener("animationend", moved, true)
+        document.addEventListener("transitionend", moved, true)
+        return () => {
+            document.removeEventListener("animationend", moved, true)
+            document.removeEventListener("transitionend", moved, true)
+        }
+    }, [open])
+
     const pointer = useRef("")
+    // Open as the press began: the press put it away, so its click must not bring it back.
+    const wasOpen = useRef(false)
     const described = useId()
     const mouse = (event: PointerEvent) => event.pointerType === "mouse"
 
     return <>
         <button type="button"
                 ref={anchor}
-                className={className ? `leaderboard-hint ${className}` : "leaderboard-hint"}
+                className={["leaderboard-hint", sort && "leaderboard-sortable", className].filter(Boolean).join(" ")}
                 aria-describedby={described}
                 onPointerEnter={(event) => mouse(event) && onShow(false)}
                 onPointerLeave={(event) => mouse(event) && onHide()}
-                onPointerDown={(event) => pointer.current = event.pointerType}
+                onPointerDown={(event) => {
+                    pointer.current = event.pointerType
+                    wasOpen.current = open && event.pointerType !== "mouse"
+                }}
                 onClick={() => {
-                    if (pointer.current !== "mouse") onShow(true)
+                    sort?.pick()
+                    if (pointer.current !== "mouse" && !wasOpen.current) onShow(true)
                     pointer.current = ""
+                    wasOpen.current = false
                 }}>
+            {sort && <span className={sort.on ? "leaderboard-sort leaderboard-sort-on" : "leaderboard-sort"} aria-hidden="true">
+                <ChevronIcon size={9}/>
+            </span>}
             {children}
-            <span id={described} hidden>{FIGURES[figure]}</span>
+            <span id={described} hidden>{t(FIGURES[figure])}</span>
         </button>
-        {open && <Bubble anchor={anchor} onLost={onLost}>{FIGURES[figure]}</Bubble>}
+        {open && <Bubble key={moves} anchor={anchor} clear={clearing ? clear : undefined} width={clearing ? GUIDE_WIDTH_PX : undefined} onLost={onLost}>
+            {t(FIGURES[figure])}
+        </Bubble>}
     </>
 }
 
-function Today({points}: {points: number}) {
+function Today({points, battle}: {points: number, battle: boolean}) {
     if (points <= 0) return null
-    return <span className="leaderboard-today">+{points}<span className="sr-only"> today</span></span>
+    return <span className="leaderboard-today">
+        {rich(battle ? "board.battlePoints" : "board.todayPoints", {points, hidden: (children) => <span className="sr-only">{children}</span>})}
+    </span>
 }
 
-function DeltaBadge({delta}: {delta?: TileDelta}) {
-    if (!delta) return null
-    return <span key={delta.beat}
-                 className="leaderboard-delta"
-                 style={{animationDuration: `${DELTA_HOLD_MS}ms`}}
-                 aria-hidden="true">{signed(delta.net)}</span>
+type RankedOn = "tiles" | "gain" | "taken"
+
+const RANK_NOTES: Record<RankedOn, Key> = {
+    tiles: "board.rankOnTiles",
+    gain: "board.rankOnGained",
+    taken: "board.rankOnTaken",
 }
+
+function RankNote({rank, on}: {rank: number, on: RankedOn}) {
+    return <span className="leaderboard-rank-note">
+        {rich(RANK_NOTES[on], {rank: translator().ordinal(rank), hidden: (children) => <span className="sr-only">{children}</span>})}
+    </span>
+}
+
+// From these, a phone's table writes a count short: "129K", "+94K".
+const SHORT_TILES = 100_000
+const SHORT_GAIN = 10_000
+const SHORT: Intl.NumberFormatOptions = {notation: "compact", maximumFractionDigits: 0}
+
+function TileCount({tiles, delta, short = false}: {tiles: number, delta?: TileDelta, short?: boolean}) {
+    return <span className="leaderboard-count">
+        {delta && <span key={delta.beat}
+                        className="leaderboard-delta"
+                        style={{animationDuration: `${DELTA_HOLD_MS}ms`}}
+                        aria-hidden="true"><TrendIcon down={delta.net < 0}/></span>}
+        {short && tiles >= SHORT_TILES ? translator().number(tiles, SHORT) : translator().number(tiles)}
+    </span>
+}
+
+function MapShare({tiles, tilesCount}: {tiles: number, tilesCount: number}) {
+    return <span className="leaderboard-map-share">{t("board.mapShare", {share: sharePercent(tiles, tilesCount)})}</span>
+}
+
+const SHARE_DIGITS: Intl.NumberFormatOptions = {minimumFractionDigits: 2, maximumFractionDigits: 2}
 
 function share(tiles: number, tilesCount: number): string {
     const percent = tiles / tilesCount * 100
-    const rounded = percent.toFixed(2)
-    return percent > 0 && rounded === "0.00" ? "<0.01" : rounded
+    if (percent > 0 && Math.round(percent * 100) === 0) return `<${translator().number(0.01, SHARE_DIGITS)}`
+    return translator().number(percent, SHARE_DIGITS)
+}
+
+function gainOf(gain: number, short = false): string {
+    if (short && Math.abs(gain) >= SHORT_GAIN) return translator().number(gain, {...SHORT, signDisplay: "exceptZero"})
+    return translator().number(gain, {signDisplay: "exceptZero"})
+}
+
+function takenOf(taken: number, short = false): string {
+    if (short && taken >= SHORT_GAIN) return translator().number(taken, SHORT)
+    return translator().number(taken)
+}
+
+function gainClass(gain: number): string | undefined {
+    if (gain === 0) return undefined
+    return gain > 0 ? "leaderboard-gain-up" : "leaderboard-gain-down"
 }
 
 function tilesClass(net: number | undefined, base = "leaderboard-table-number leaderboard-table-tiles"): string {

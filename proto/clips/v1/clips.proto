@@ -1,0 +1,537 @@
+syntax = "proto3";
+
+package clips.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// What the generator found in a replay, for the job's editor to make the run's stories from: every front it
+// measured, every flag taking land across the world, what the map is at the end, and the stories data alone tells.
+message Findings {
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+  // From 1, by their place in each list: what a Pick names.
+  repeated Front fronts = 3;
+  repeated Tour tours = 4;
+  repeated Place places = 5;
+  // A day of the season won, a country called up to its Final Battle: told first, with their own headlines.
+  repeated Seasonal seasonal = 6;
+  // How a clip says each country code of the findings: "pw": "Palau", "gb": "the UK".
+  map<string, string> names = 7;
+  repeated Continent continents = 8;
+  // The codes a clip has an anthem for, a continent's own flag among them: what a Pick's anthem names.
+  repeated string anthems = 9;
+  // Each place over the whole season, from the map every hour: who held a tenth of it or more, and who held over half,
+  // from when to when. Empty when the run fetched no history.
+  repeated Saga sagas = 10;
+  // Each flag that held over half of a place in the season, and its land on each continent over it: the story of one
+  // flag across places, which the sagas tell place by place. Empty when the run fetched no history.
+  repeated Path paths = 11;
+  // The carousel's lists (docs/video-lab.md, "Photos, not a video"), each ranked by the generator, its first the top.
+  Lists lists = 12;
+  // The day of the season in progress, from 1, as the gamemaster's turn says it: what a war report's voice says.
+  // 0 between two seasons, after the season's last cutoff, or when the run fetched no turn.
+  uint32 day = 13;
+}
+
+// Three lists, 5 entries each at most: what a carousel's Pick names by list and tells from the 1st to the 5th.
+message Lists {
+  reserved 1, 2;
+  reserved "own_land", "most_attacked";
+  // The flags whose land outside their country is the farthest from it, weighed by its size, the farthest first.
+  repeated FarLand far_from_home = 3;
+  // The flags holding the most of the world, the most first.
+  repeated Empire biggest_empires = 4;
+  // When the stretch fight_the_most counts starts: 3 days before the replay ends, or the replay's start when it is shorter.
+  google.protobuf.Timestamp fought_since = 5;
+  // The flags that took the most tiles from other flags since fought_since, the most first: a tile lost is no fight.
+  repeated FightingFlag fight_the_most = 6;
+}
+
+message FightingFlag {
+  reserved 2;
+  reserved "fought";
+  string flag = 1;
+  uint32 took = 3;
+  uint32 lost = 4;
+  // The flag it fought the most tiles with, both ways, and how many.
+  string rival = 5;
+  uint32 rival_tiles = 6;
+  // The country whose ground it fought the most tiles on.
+  string country = 7;
+}
+
+message FarLand {
+  string flag = 1;
+  // The country whose ground its farthest land is on, and its tiles there.
+  string country = 2;
+  uint32 tiles = 3;
+  // From there to the nearest ground of its own country, to the nearest 100 km.
+  uint32 km = 4;
+}
+
+message Empire {
+  string flag = 1;
+  uint32 tiles = 2;
+  // Of all the tiles of the world.
+  double share = 3;
+  // The country whose ground it holds the most of.
+  string country = 4;
+}
+
+// A place over the season: the world, a continent or a country of 1,000 tiles or more that a flag held a tenth of at
+// some hour, each flag that held over half of it, oldest first, and each flag that held a tenth of it. A dip under half
+// shorter than 3 hours does not end a reign.
+message Saga {
+  // "world", "continent" or "country".
+  string kind = 1;
+  // The country's code; empty for the world and a continent.
+  string code = 2;
+  // The continent, or a country's; empty for the world.
+  string continent = 3;
+  uint32 tiles = 4;
+  repeated Reign reigns = 5;
+  // The flag holding the most of it at the end, and its share.
+  string holder = 6;
+  double share = 7;
+  // When the history it is measured on starts and ends.
+  google.protobuf.Timestamp since = 8;
+  google.protobuf.Timestamp until = 9;
+  // By the first hour each held a tenth, oldest first.
+  repeated Contender contenders = 10;
+}
+
+// A flag holding a tenth of a place or more, from the first hour it did.
+message Contender {
+  string flag = 1;
+  google.protobuf.Timestamp since = 2;
+  // When it fell under a tenth for the last time; unset while it still holds a tenth.
+  google.protobuf.Timestamp until = 3;
+  // The most of the place it held, and its share at the end.
+  double peak = 4;
+  double share = 5;
+}
+
+// A flag's land on each continent, every 12 hours of the history and at its end.
+message Path {
+  string flag = 1;
+  repeated PathMark marks = 2;
+}
+
+message PathMark {
+  google.protobuf.Timestamp at = 1;
+  // A continent it holds none of is left out.
+  map<string, uint32> tiles_by_continent = 2;
+}
+
+// A flag holding over half of a place, from since to until.
+message Reign {
+  string flag = 1;
+  // When its conquest began: the last hour it held under a tenth of the place before it held over half. Unset when it
+  // held a tenth or more from the history's start.
+  google.protobuf.Timestamp pushed_at = 2;
+  google.protobuf.Timestamp since = 3;
+  // When it fell under half; unset while it still holds.
+  google.protobuf.Timestamp until = 4;
+  // The most of the place it held, and its share at its until or at the end.
+  double peak = 5;
+  double share = 6;
+  // The flag holding the most of the place, after it, when its conquest began; empty for none.
+  string took_from = 7;
+  double took_from_share = 8;
+  // The flag holding the most of the place, after it, when it fell; empty while it holds.
+  string lost_to = 9;
+}
+
+message Continent {
+  string name = 1;
+  // Its own flag, when it has one: "eu".
+  string flag = 2;
+  uint32 tiles = 3;
+}
+
+// Where tiles changed hands the most in one stretch of time: everything within about 2,900 km of it.
+message Front {
+  // The country whose ground alone it is measured on, a country fought over the most; empty for the whole map.
+  string scope = 1;
+  google.protobuf.Timestamp since = 2;
+  google.protobuf.Timestamp until = 3;
+  uint32 tiles_changed = 4;
+  // Of them, taken from another flag rather than off empty ground.
+  uint32 captured = 5;
+  // Where, by tiles changed, most first.
+  repeated FrontCountry countries = 6;
+  // Who, by tiles taken and lost, most first.
+  repeated FrontFlag flags = 7;
+  uint32 bombs = 8;
+  uint32 spreads = 9;
+  uint32 enclosures = 10;
+  double score = 11;
+  // Its stretches in time where one flag did most of the taking in one country, 4 at most, in time: what a war report in
+  // phases tells, a phase at a time (docs/video-lab.md).
+  repeated FrontPhase phases = 12;
+}
+
+message FrontPhase {
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+  // The flag that took the most in it, what it took from another flag, from whom, and on whose ground.
+  string leader = 3;
+  uint32 took = 4;
+  map<string, uint32> took_from = 5;
+  map<string, uint32> countries = 6;
+  // What the leader lost in it, and the other flags that took there.
+  uint32 lost = 7;
+  map<string, uint32> others_took = 8;
+}
+
+message FrontCountry {
+  string code = 1;
+  string continent = 2;
+  uint32 tiles = 3;
+  uint32 changed = 4;
+  // The flags holding the most of it when the front opens and when it ends: code to tiles.
+  map<string, uint32> holders_start = 5;
+  map<string, uint32> holders_end = 6;
+  // The flags that took the most from another flag there.
+  map<string, uint32> takers = 7;
+}
+
+message FrontFlag {
+  string code = 1;
+  string continent = 2;
+  // Tiles taken from another flag, taken off empty ground, and lost to another flag.
+  uint32 took = 3;
+  uint32 filled = 4;
+  uint32 lost = 5;
+  map<string, uint32> took_from = 6;
+  // Of what it took and holds at the end, from 0 (lines drawn on someone's land) to 1 (land taken whole).
+  double solidity = 7;
+  // The tiles of the landmasses whose painted flag switched to it on the front, big enough to read from far, by
+  // continent.
+  map<string, uint32> flipped_by_continent = 8;
+  // The players of the cast who took the most for it here, most first.
+  repeated TopFighter fighters = 9;
+  // How many players of the cast took for it here: a guest is in no cast, so there may be more.
+  uint32 players = 10;
+}
+
+// A player of the cast, and the tiles it took from another flag.
+message TopFighter {
+  uint32 number = 1;
+  string name = 2;
+  uint32 took = 3;
+}
+
+// A flag taking land across the whole map in one stretch of time.
+message Tour {
+  string flag = 1;
+  google.protobuf.Timestamp since = 2;
+  google.protobuf.Timestamp until = 3;
+  uint32 took = 4;
+  map<string, uint32> by_continent = 5;
+  map<string, uint32> took_from = 6;
+  // What the flag taking the second most across the world took in the same stretch.
+  uint32 next_took = 7;
+  double solidity = 8;
+  uint32 bombs = 9;
+  // The tiles of the landmasses whose painted flag switched to it, big enough to read from far, by continent: all a
+  // tour shows.
+  map<string, uint32> flipped_by_continent = 10;
+  // The players of the cast who took the most for the flag in the stretch, most first.
+  repeated TopFighter fighters = 11;
+  // How many players of the cast took for the flag in the stretch.
+  uint32 players = 12;
+}
+
+// What the map is at the end: the flag holding the most of a place.
+message Place {
+  // "world", "continent" or "country".
+  string kind = 1;
+  // The country's code; empty for the world and a continent.
+  string code = 2;
+  // The continent, or a country's; empty for the world.
+  string continent = 3;
+  uint32 tiles = 4;
+  string holder = 5;
+  uint32 held = 6;
+  double share = 7;
+  // The flags holding the most after it.
+  map<string, uint32> rivals = 8;
+  // Tiles of the place that changed hands to the holder or from it in the window: what its clip plays.
+  uint32 changed = 9;
+  // The tiles of the landmasses whose painted flag switched to the holder in the window, by continent.
+  map<string, uint32> flipped_by_continent = 10;
+  // The players of the cast who took the most of the place for the holder in the window, most first.
+  repeated TopFighter fighters = 11;
+  // How many players of the cast took of the place for the holder in the window.
+  uint32 players = 12;
+}
+
+message Seasonal {
+  string title = 1;
+  StoryKey key = 2;
+  repeated string countries = 3;
+  StoryFacts facts = 4;
+  repeated string teasers = 5;
+}
+
+message StoryFacts {
+  string kind = 1;
+  string place = 2;
+  string camera = 3;
+  string attacker = 4;
+  string rival = 5;
+  repeated string taken_from = 6;
+  map<string, string> names = 7;
+  string line = 8;
+  string language = 9;
+  double span_minutes = 10;
+  google.protobuf.Timestamp story_ended_at = 11;
+  uint32 tiles_changed = 12;
+  uint32 story_tiles_changed = 13;
+  uint32 place_tiles = 14;
+  uint32 flag_tiles_start = 15;
+  uint32 flag_tiles_end = 16;
+  uint32 bombs = 17;
+  uint32 spreads = 18;
+  uint32 enclosures = 19;
+  double solidity = 20;
+  double share = 21;
+  double score = 22;
+}
+
+// A story to tell, as the generator's --story takes it: one front, one tour, one place, one saga or one seasonal story
+// of the findings, by its number from 1, for a front what the editor made of it, and the editor's words. A seasonal
+// story has words of its own, and none of the editor's.
+message Pick {
+  uint32 front = 1;
+  uint32 tour = 2;
+  uint32 place = 3;
+  uint32 seasonal = 4;
+  // attack, invasion, comeback, kickout, rout or battle.
+  string kind = 5;
+  string attacker = 6;
+  string rival = 7;
+  // The flags it took from, the main one first.
+  repeated string taken_from = 8;
+  // Where it is told: countries of the front, else a continent.
+  repeated string countries = 9;
+  string continent = 10;
+  // The continent whose flags strike back together, for a comeback of them.
+  string team = 11;
+  string headline = 12;
+  // The headline said in other words, for the caption.
+  repeated string teasers = 13;
+  // Under the headline; empty for none.
+  string line = 14;
+  // The call to act at the end, and the flags it asks the viewer to fight for.
+  string call = 15;
+  repeated string call_flags = 16;
+  // The code whose anthem plays under the clip, one of the findings' anthems; empty for none.
+  string anthem = 17;
+  // When the camera comes back out of the tiles, for a front or a place: "flags" halfway, "dive" at the end.
+  string look = 18;
+  // The players the clip names, by their number in the cast.
+  repeated uint32 fighters = 19;
+  reserved 21;
+  reserved "reign";
+
+  // A saga of the findings, by its number from 1, and when its clip starts: the clip plays the place from then to the
+  // end of the history, its counters the attacker's share and the rival's.
+  uint32 saga = 20;
+  google.protobuf.Timestamp since = 22;
+
+  // The experiment of the lab the story was written for, by its brief; empty for the control, the clips as they are
+  // (docs/video-lab.md).
+  string experiment = 23;
+  // Big words over the opening, before the headline shows; empty for none. Only an experiment's story has them.
+  string hook = 24;
+  // The language its words are written in, as BCP 47's primary subtag ("pl"); empty is English. Only an experiment's
+  // story speaks another.
+  string language = 25;
+
+  // A carousel's: the list of the findings it tells (fight-the-most, far-from-home or biggest-empires), its
+  // cover's words in hook, and its ranks from the 1st to the 5th, the list's first 5 in its order.
+  string list = 26;
+  repeated Rank ranks = 27;
+
+  // A war report's (docs/video-lab.md): what its voice says, which the render job voices before the clip is made.
+  // Unset for a clip with no voice.
+  Script script = 28;
+}
+
+// What a war report's voice says, a sentence a line in the order said, and the post's title.
+message Script {
+  string title = 1;
+  repeated string lines = 2;
+  // A war report in phases': the phase of its front each line tells, from 1, one a line, in order. Empty for one told
+  // whole.
+  repeated uint32 phases = 3;
+}
+
+// An entry of a carousel's list, and the words under its name; the number beside them is the generator's.
+message Rank {
+  // The flag of the entry.
+  string code = 1;
+  string line = 2;
+}
+
+message Clip {
+  reserved 3, 4;
+  reserved "caption", "tags";
+
+  uint32 pick = 1;
+  string title = 2;
+  StoryKey key = 5;
+  repeated string teasers = 6;
+  repeated TaggedCountry countries = 7;
+  string continent_tag = 8;
+  string credit = 9;
+  ClipRecord record = 10;
+  repeated string teaser_names = 11;
+  // The cast the fighters are numbered in; empty for a clip that names nobody.
+  string cast = 12;
+  repeated ClipFighter fighters = 13;
+  // The pick's experiment, as it came: empty for the control.
+  string experiment = 14;
+  // A carousel's photos, beside this file, in the order they are swiped: TikTok's media in place of the video, which is
+  // their slideshow. Empty for a video.
+  repeated string photos = 15;
+  // A carousel's list: fight-the-most, far-from-home or biggest-empires.
+  string list = 16;
+}
+
+// A player the clip names, with the flag it fought for.
+message ClipFighter {
+  uint32 number = 1;
+  string name = 2;
+  string flag = 3;
+}
+
+message ClipRecord {
+  string format = 1;
+  string generator = 2;
+  ClipCommon common = 3;
+  GlobeReplay globe = 4;
+  reserved 5;
+  reserved "variants";
+  // A carousel's, for the format carousel.
+  Carousel carousel = 6;
+  // A war report's voice over the globe; unset for a clip with no voice.
+  Narration narration = 7;
+}
+
+// What a war report's voice said, a sentence a line, as it was voiced: the next episodes carry on from it
+// (docs/video-lab.md).
+message Narration {
+  repeated string lines = 1;
+  // Kokoro's voice, "am_adam", and its pace, 1.15 times Kokoro's own.
+  string voice = 2;
+  double speed = 3;
+  // How long it speaks, from its first word to its last.
+  double seconds = 4;
+}
+
+// Photos on TikTok, and their slideshow as the post's video, on YouTube too until 2026-12-01 (docs/video-lab.md).
+message Carousel {
+  // fight-the-most, far-from-home or biggest-empires.
+  string list = 1;
+  // The code of each rank, from the 1st to the 5th.
+  repeated string codes = 2;
+  uint32 photos = 3;
+  // How long the slideshow shows each photo.
+  double seconds_per_photo = 4;
+}
+
+message ClipCommon {
+  double duration_seconds = 1;
+  string music = 2;
+  double music_start_seconds = 3;
+  string language = 4;
+  // The players it names.
+  uint32 fighters = 5;
+  // The small line under the headline; empty for none.
+  string line = 6;
+}
+
+message GlobeReplay {
+  string camera = 1;
+  string look = 2;
+  string story_kind = 3;
+  double span_minutes = 4;
+  uint32 tiles_changed = 5;
+  uint32 story_tiles_changed = 6;
+  uint32 place_tiles = 7;
+  uint32 flag_tiles_start = 8;
+  uint32 flag_tiles_end = 9;
+  uint32 landmasses_flipped = 10;
+  uint32 bombs = 11;
+  uint32 spreads = 12;
+  uint32 enclosures = 13;
+  double screens_crossed = 14;
+  uint32 tour_stops = 15;
+  double solidity = 16;
+  google.protobuf.Timestamp story_ended_at = 17;
+  // The flags the story is between: its attacker, and its rival, empty for none.
+  string attacker = 18;
+  string rival = 19;
+  // Where it is told: the countries' codes, else a continent or "the world".
+  repeated string place_countries = 20;
+  string place_region = 21;
+}
+
+message PostRecord {
+  string schema = 1;
+  ClipRecord clip = 2;
+  PostFacts post = 3;
+}
+
+message PostFacts {
+  string teaser = 1;
+  string call_to_action = 2;
+  google.protobuf.Timestamp scheduled_at = 3;
+  uint32 run_position = 4;
+  uint32 run_size = 5;
+  reserved 6, 7;
+  reserved "variants", "sound";
+  // The lab's experiment the post belongs to, "control" for the clips as they are (docs/video-lab.md); empty on the
+  // posts made before the lab.
+  string experiment = 8;
+}
+
+message TaggedCountry {
+  string code = 1;
+  string tag = 2;
+}
+
+message StoryKey {
+  string flag = 1;
+  string continent = 2;
+  string angle = 3;
+  string round = 4;
+}
+
+// Who took which tiles in a window, under numbers of this cast alone: an account id never leaves the server, so a cast
+// can go in a run's public files. Only a player with a username who lets the clips show it is in it, and only its
+// takes from another flag.
+message Cast {
+  string id = 1;
+  google.protobuf.Timestamp since = 2;
+  google.protobuf.Timestamp until = 3;
+  // From 1, by tiles taken, most first.
+  repeated Fighter fighters = 4;
+  repeated CastTake takes = 5;
+}
+
+message Fighter {
+  uint32 number = 1;
+  string name = 2;
+}
+
+message CastTake {
+  google.protobuf.Timestamp at = 1;
+  uint32 tile_id = 2;
+  string country_id = 3;
+  string previous_country_id = 4;
+  uint32 fighter = 5;
+}

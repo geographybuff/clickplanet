@@ -1,0 +1,274 @@
+:root {
+    --lobby-side: clamp(240px, 25vw, 360px);
+    --lobby-link: 74px;
+}
+
+.lobby {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+}
+
+.lobby .panel {
+    pointer-events: auto;
+}
+
+.lobby-count {
+    position: fixed;
+    top: var(--space-4);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: var(--space-2) var(--space-4) var(--space-1);
+    font-family: var(--font-display);
+    font-size: var(--display-xl);
+    text-shadow: var(--text-drop);
+    white-space: nowrap;
+}
+
+.lobby-link {
+    position: fixed;
+    top: var(--space-4);
+    left: var(--space-4);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: var(--lobby-side);
+    height: var(--lobby-link);
+    padding: var(--space-3);
+    box-sizing: border-box;
+}
+
+.lobby-link-field {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--text-m);
+    text-overflow: ellipsis;
+}
+
+.lobby-link-copy {
+    flex: none;
+}
+
+.lobby-pick {
+    position: fixed;
+    bottom: var(--space-4);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    width: min(460px, calc(100vw - 2 * var(--lobby-side) - 4 * var(--space-4)));
+    max-height: calc(100vh - 120px);
+    padding: var(--space-4);
+    box-sizing: border-box;
+    overflow-y: auto;
+}
+
+.lobby-right {
+    position: fixed;
+    top: var(--space-4);
+    right: var(--space-4);
+    bottom: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: var(--lobby-side);
+}
+
+/* Each scrolls in ClickPlanet's ScrollArea when the two do not fit the screen's height. */
+.lobby-players,
+.lobby-settings {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 120px;
+    padding: var(--space-3);
+}
+
+.lobby-scroll {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+/* The picker's list takes the height left under its search field. */
+.flag-choice {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 280px;
+    text-align: start;
+}
+
+.lobby-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+}
+
+.players {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.player {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    --player-row: 30px;
+    min-width: 0;
+    height: var(--player-row);
+    padding: 0 var(--space-2);
+    box-sizing: border-box;
+    font-size: var(--text-m);
+    font-weight: var(--weight-text);
+}
+
+.player-empty {
+    color: var(--text-muted);
+    background: var(--panel-sunk);
+    border-radius: var(--radius-m);
+}
+
+.player-icon {
+    display: inline-flex;
+    justify-content: center;
+    flex: none;
+    width: 24px;
+    font-size: 22px;
+    line-height: 0;
+}
+
+.player-icon .country-flag,
+.pick-flag .country-flag {
+    margin: 0;
+}
+
+.pick-flag {
+    font-size: 36px;
+    line-height: 0;
+}
+
+.player-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.player-crown {
+    flex: none;
+    color: var(--gold);
+}
+
+.player-crown svg {
+    stroke: var(--ink);
+}
+
+.player-bot {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex: none;
+    color: var(--text-muted);
+    font-size: var(--text-s);
+}
+
+/* The shared mini button, square, drawn inside its row with its drop (the row is shorter than a mini button): its colour
+   is the piece's, as every button's, and its finger box is still --tap. */
+.player .seat-kick {
+    flex: none;
+    height: calc(var(--player-row) - var(--button-drop) - var(--edge-s));
+    aspect-ratio: 1;
+    margin-block-end: var(--button-drop);
+    padding: 0 0 var(--button-lip);
+}
+
+/* An icon alone has no gloss, as the icon button: on a square this small the streak touched the cross. */
+.player .seat-kick::after {
+    display: none;
+}
+
+.picks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+}
+
+.pick {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 64px;
+    padding: var(--space-2) var(--space-2) var(--space-1);
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: var(--display-s);
+    text-shadow: var(--text-drop);
+    cursor: pointer;
+}
+
+.pick:disabled {
+    cursor: default;
+    background: var(--panel-off);
+    box-shadow: none;
+    opacity: 0.5;
+}
+
+.pick.nation-yours {
+    cursor: default;
+}
+
+.lobby-phone .lobby-count {
+    top: calc(var(--space-3) + env(safe-area-inset-top));
+    font-size: var(--display-l);
+}
+
+/* Above the folded chat's bar, at the bottom left. */
+.lobby-sheet {
+    position: fixed;
+    right: var(--space-2);
+    bottom: calc(var(--space-2) + 52px + env(safe-area-inset-bottom));
+    left: var(--space-2);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+    /* The top keeps the status and, under it, room for the chat's peek, which sits over this sheet. */
+    max-height: calc(100dvh - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    padding: var(--space-3);
+    box-sizing: border-box;
+    overflow-y: auto;
+}
+
+.lobby-phone .players {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.lobby-tab {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+/* The room's actions stay in sight at the sheet's foot while the settings above them scroll, as ClickPlanet's
+   Settings keep their foot: scrolled with the settings, they were cut by the sheet's bottom edge. */
+.lobby-sheet > .room-actions {
+    position: sticky;
+    bottom: calc(-1 * var(--space-3));
+    z-index: 1;
+    margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
+    padding: var(--space-2) var(--space-3) var(--space-3);
+    background: var(--panel);
+}

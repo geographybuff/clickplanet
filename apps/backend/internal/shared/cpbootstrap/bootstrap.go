@@ -18,6 +18,8 @@ import (
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpconnect"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cphttpserver"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpprom"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpsecrets"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpsessionverifier"
 )
 
 type Module struct {
@@ -34,20 +36,30 @@ type Props struct {
 
 	Server ServerConfig
 
-	RPC     RPCRegistrar
+	RPC RPCRegistrar
+	// A plain http.Handler on the public listener, beside the services, for what no page calls: a mail's one-click
+	// unsubscribe. No CORS, no boot header.
+	HTTP    HTTPRegistrar
 	Runners RunnerRegistrar
 	Closers CloserRegistrar
 
-	AdminRPC RPCRegistrar
+	AdminRPC  RPCRegistrar
+	AdminHTTP HTTPRegistrar
+	Admin     Dialer
 
 	InternalRPC RPCRegistrar
-	Internal    InternalDialer
+	Internal    Dialer
 
-	Events EventBus
+	// The click token's check, one for the whole process: it asks auth for the verifying key once, on the first token.
+	Sessions cpconnect.SessionVerifier
 }
 
-type InternalDialer interface {
+type Dialer interface {
 	Dial() (connect.HTTPClient, string, error)
+}
+
+type HTTPRegistrar interface {
+	Handle(pattern string, handler http.Handler) error
 }
 
 type RPCRegistrar interface {
@@ -76,6 +88,8 @@ type ServerConfig struct {
 
 	StartupTimeout time.Duration
 
+	ConsoleBindAddress string
+
 	AdminBindAddress string
 
 	InternalBindAddress string
@@ -92,11 +106,15 @@ func (c ServerConfig) Validate() error {
 		return err
 	}
 
-	if c.AdminBindAddress != "" && !isLoopback(c.AdminBindAddress) {
+	if c.ConsoleBindAddress != "" && !isLoopback(c.ConsoleBindAddress) {
 		return fmt.Errorf(
-			"httpServer.adminBindAddress %q is not a loopback host:port: the admin services have no authentication",
-			c.AdminBindAddress,
+			"httpServer.consoleBindAddress %q is not a loopback host:port: the admin services have no authentication",
+			c.ConsoleBindAddress,
 		)
+	}
+
+	if c.AdminBindAddress != "" && !hostPort(c.AdminBindAddress) {
+		return fmt.Errorf("httpServer.adminBindAddress %q is not a host:port", c.AdminBindAddress)
 	}
 
 	if c.InternalBindAddress != "" && !isLoopback(c.InternalBindAddress) {
@@ -126,6 +144,11 @@ func validateOrigin(origin string) error {
 	return nil
 }
 
+func hostPort(address string) bool {
+	_, port, err := net.SplitHostPort(address)
+	return err == nil && port != ""
+}
+
 func isLoopback(address string) bool {
 	host, _, err := net.SplitHostPort(address)
 	if err != nil {
@@ -147,6 +170,18 @@ type Options struct {
 	Logger *slog.Logger
 
 	Modules []Module
+
+	AdminGate Gate
+}
+
+// What the admin services sit behind on the admin listener: they have no authentication of their own.
+type Gate struct {
+	Middlewares  []func(http.Handler) http.Handler
+	Interceptors []connect.Interceptor
+}
+
+func (g Gate) empty() bool {
+	return len(g.Interceptors) == 0
 }
 
 const (
@@ -168,7 +203,7 @@ func run(ctx context.Context, options Options, listen listenFunc) error {
 	}
 
 	metrics := cpprom.NewRegistry()
-	errorNet := cpconnect.NewErrorInterceptor(options.Logger, nil)
+	errorNet := cpconnect.NewErrorInterceptor(options.Logger)
 
 	draining, drain := context.WithCancel(context.Background())
 	defer drain()
@@ -177,70 +212,93 @@ func run(ctx context.Context, options Options, listen listenFunc) error {
 	routes := newRPCRoutes(errorNet, drainNet)
 	adminRoutes := newRPCRoutes(errorNet, drainNet)
 	internalRoutes := newRPCRoutes(errorNet, drainNet)
+	publicHTTP := newHTTPHandlers("public")
+	adminHTTP := newHTTPHandlers("admin")
 	runners := newRunnerRegistry()
 	closers := newCloserRegistry()
-	events := newEventBus(metrics)
 
-	registrars := registrars{routes: routes, admin: adminRoutes, internal: internalRoutes, events: events}
+	boot, err := cpsecrets.RandomHex()
+	if err != nil {
+		return fmt.Errorf("failed to draw the boot id: %w", err)
+	}
+
+	registrars := registrars{
+		routes: routes, http: publicHTTP, admin: adminRoutes, adminHTTP: adminHTTP, internal: internalRoutes,
+	}
 	if err := buildModules(ctx, options, metrics, registrars, runners, closers); err != nil {
 		return err
 	}
-	// Before any runner starts: a subscriber registered later could miss boot events.
-	events.seal()
 
 	router := http.NewServeMux()
 	routes.mountOn(router, cphttpserver.MiddlewareStack(
+		cphttpserver.StripSessionCookies,
 		cphttpserver.NewLoggingMiddleware(options.Logger),
 		cphttpserver.IPReaderMiddleware,
 		cphttpserver.NewCorsMiddleware(options.Server.AllowedOrigin),
+		cphttpserver.NewBootMiddleware(boot),
 	))
+	if err := publicHTTP.mountOn(router, cphttpserver.MiddlewareStack(
+		cphttpserver.NewLoggingMiddleware(options.Logger),
+		cphttpserver.IPReaderMiddleware,
+	)); err != nil {
+		return err
+	}
 	mountMetrics(router, metrics, options.Logger)
 
-	loopbacks, err := listenLoopbacks(options, listen, adminRoutes, internalRoutes)
+	sides, err := listenSides(options, listen, adminRoutes, adminHTTP, internalRoutes)
 	if err != nil {
 		return err
 	}
 
 	public, err := listen(context.Background(), "tcp", options.Server.BindAddress)
 	if err != nil {
-		for _, loopback := range loopbacks {
-			_ = loopback.listener.Close()
-		}
+		closeSides(sides)
 		return fmt.Errorf("failed to listen on httpServer.bindAddress %q: %w", options.Server.BindAddress, err)
 	}
 
-	return serve(ctx, options, public, router, loopbacks, drain, runners, closers)
+	return serve(ctx, options, public, router, sides, drain, runners, closers)
 }
 
-func listenLoopbacks(options Options, listen listenFunc, adminRoutes, internalRoutes *rpcRoutes) ([]*loopbackServer, error) {
-	admin, err := listenLoopback(options, listen, "admin", "adminBindAddress", options.Server.AdminBindAddress, adminRoutes)
-	if err != nil {
-		return nil, err
+func listenSides(options Options, listen listenFunc, adminRoutes *rpcRoutes, adminHTTP *httpHandlers, internalRoutes *rpcRoutes) ([]*sideServer, error) {
+	opens := []func() (*sideServer, error){
+		func() (*sideServer, error) {
+			return listenLoopback(options, listen, "console", "consoleBindAddress", options.Server.ConsoleBindAddress, adminRoutes)
+		},
+		func() (*sideServer, error) {
+			return listenAdmin(options, listen, adminRoutes, adminHTTP)
+		},
+		func() (*sideServer, error) {
+			return listenLoopback(options, listen, "internal", "internalBindAddress", options.Server.InternalBindAddress, internalRoutes)
+		},
 	}
 
-	internal, err := listenLoopback(options, listen, "internal", "internalBindAddress", options.Server.InternalBindAddress, internalRoutes)
-	if err != nil {
-		if admin != nil {
-			_ = admin.listener.Close()
+	var sides []*sideServer
+	for _, open := range opens {
+		side, err := open()
+		if err != nil {
+			closeSides(sides)
+			return nil, err
 		}
-		return nil, err
-	}
-
-	var loopbacks []*loopbackServer
-	for _, loopback := range []*loopbackServer{admin, internal} {
-		if loopback != nil {
-			loopbacks = append(loopbacks, loopback)
+		if side != nil {
+			sides = append(sides, side)
 		}
 	}
 
-	return loopbacks, nil
+	return sides, nil
+}
+
+func closeSides(sides []*sideServer) {
+	for _, side := range sides {
+		_ = side.listener.Close()
+	}
 }
 
 type registrars struct {
-	routes   *rpcRoutes
-	admin    *rpcRoutes
-	internal *rpcRoutes
-	events   *eventBus
+	routes    *rpcRoutes
+	http      *httpHandlers
+	admin     *rpcRoutes
+	adminHTTP *httpHandlers
+	internal  *rpcRoutes
 }
 
 func buildModules(
@@ -253,6 +311,9 @@ func buildModules(
 ) error {
 	ctx, cancel := context.WithTimeout(ctx, options.Server.StartupTimeout)
 	defer cancel()
+
+	internal := internalDialer{address: options.Server.InternalBindAddress}
+	sessions := cpsessionverifier.New(internal, options.Logger)
 
 	for _, module := range options.Modules {
 		if !module.Enabled {
@@ -267,10 +328,13 @@ func buildModules(
 			Metrics:     metrics,
 			Server:      options.Server,
 			RPC:         registrars.routes.forModule(module.Name),
+			HTTP:        registrars.http.forModule(module.Name),
 			AdminRPC:    registrars.admin.forModule(module.Name),
+			AdminHTTP:   registrars.adminHTTP.forModule(module.Name),
+			Admin:       adminDialer{address: options.Server.AdminBindAddress},
 			InternalRPC: registrars.internal.forModule(module.Name),
-			Internal:    internalDialer{address: options.Server.InternalBindAddress},
-			Events:      registrars.events,
+			Internal:    internal,
+			Sessions:    sessions,
 			Runners:     runners,
 			Closers:     closers,
 		})

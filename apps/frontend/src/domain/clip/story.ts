@@ -1,159 +1,107 @@
-import {ranked, tally, TileChange} from "./changes.ts"
+import {Countries} from "../countries.ts"
+import {flagOfContinent} from "../regions.ts"
 
-export type Place = {country: string} | {countries: [string, string]} | {region: string}
+export type Place = {country: string} | {countries: string[]} | {region: string}
 
-// team: the continent whose flags strike back together, when no one flag of them leads.
+// A round of the season once it closed, a day or a battle's round of its own (own, numbered apart): the countries
+// that scored the most in it, and the season's table after it.
+export type Day = {
+    season: number
+    number: number
+    finale: boolean
+    own: boolean
+    endedAt: number
+    podium: {country: string, rank: number, points: number}[]
+    table: {country: string, rank: number, points: number}[]
+}
+
+export type Kind = "attack" | "invasion" | "comeback" | "kickout" | "rout" | "battle" | "holding" | "saga" | "round" | "callup"
+
+// What a clip tells, as the editor wrote it from the findings, or as the data of the season gives it. team: the continent
+// whose flags strike back together. A holding is what the map is rather than what changed on it: its flag (attacker)
+// holds share of the place, the flags holding the most after it are its victims. A saga is a place over days: the flag
+// (attacker) whose reign it tells, and the flag it took the place from or lost it to (rival). A round is a day of the season its flag
+// won, the next places on its podium its victims. A callup is a country that can still win the season after a day,
+// called to the Final Battle at finaleAt: the leader its victim.
 export type Story = {
-    kind: "attack" | "invasion" | "comeback" | "kickout" | "rout" | "battle"
+    kind: Kind
     attacker: string
     rival: string | undefined
     victims: string[]
     place: Place
-    taken: number
     team?: string
+    share?: number
+    day?: Day
+    finaleAt?: number
 }
+
+export const KINDS: readonly Kind[] = ["attack", "invasion", "comeback", "kickout", "rout", "battle", "holding", "saga", "round", "callup"]
 
 // The continent, as Natural Earth names it.
 export type RegionOf = (country: string) => string | undefined
 
-const EVEN_FORCES = 0.6
-
-// Two flags are at war when this much of what one of them took, it took from the other. Two flags taking as much
-// from a third are allies, not a battle.
-const AT_WAR = 0.25
-
-const ONE_COUNTRY = 0.9
-
-const ONE_REGION = 0.7
-
-const VICTIMS = 3
-
-// The flags a clip is about make at least this much of what is taken around them, or they are not its main
-// characters. A continent's flags striking back together need more between them.
-const MAIN_SHARE = 0.35
-
-const TEAM_SHARE = 0.5
-
-// A continent striking back is told from the side of the flag it throws out, once that flag has lost half of what
-// it held there, and held enough there to be thrown out of it.
-const ROUT_SHARE = 0.5
-
-const ROUT_LEAST = 300
-
 export const THE_WORLD = "the world"
 
-// heldAtStart: the flag that held most of a country's ground when the story starts.
-export function storyOf(
-    changes: readonly TileChange[],
-    groundOf: (tile: number) => string | undefined,
-    regionOf: RegionOf,
-    attacker?: string,
-    heldAtStart?: (country: string) => string | undefined,
-): Story | undefined {
-    const gains = ranked(tally(changes.flatMap(({to}) => to === undefined ? [] : [to])))
-    const lead = attacker ?? gains[0]?.[0]
-    if (lead === undefined) return undefined
-
-    const taken = gains.find(([flag]) => flag === lead)?.[1] ?? 0
-    const challenger = gains.find(([flag]) => flag !== lead)
-    const rival = challenger !== undefined && taken > 0 && challenger[1] >= taken * EVEN_FORCES
-        && atWar(changes, lead, challenger[0]) ? challenger[0] : undefined
-
-    const takes = changes.filter(({to}) => to === lead || (rival !== undefined && to === rival))
-    const victims = ranked(tally(takes.flatMap(({from}) => from === undefined || from === lead ? [] : [from])))
-        .slice(0, VICTIMS)
-        .map(([flag]) => flag)
-
-    const place = placeOf(takes.map(({tile}) => groundOf(tile)), regionOf)
-    const home = "country" in place ? place.country === lead
-        : "countries" in place ? place.countries.includes(lead)
-            : backHome(lead, place.region, victims, regionOf)
-    const kind = rival !== undefined ? "battle"
-        : home ? "comeback"
-            : "region" in place ? "attack"
-                : "country" in place && heldAtStart?.(place.country) === lead && victims.length > 0
-                    && victims[0] !== place.country ? "kickout" : "invasion"
-
-    return {kind, attacker: lead, rival, victims, place, taken}
+// The flag a continent striking back together is counted and shown under.
+export function teamFlagOf(story: Story): string | undefined {
+    return story.team === undefined ? undefined : flagOfContinent(story.team) ?? story.attacker
 }
 
-// around: every change near the story, whoever made it. The story as it is when its flags lead what happens there;
-// as its continent's when the flags of one continent strike back together and none of them leads; else nothing.
-export function castOf(story: Story, around: readonly TileChange[], regionOf: RegionOf): Story | undefined {
-    const takers = tally(around.flatMap(({from, to}) => to === undefined || to === from ? [] : [to]))
-    const total = [...takers.values()].reduce((sum, count) => sum + count, 0)
-    const shareOf = (among: (flag: string) => boolean) =>
-        [...takers].reduce((sum, [flag, count]) => among(flag) ? sum + count : sum, 0) / Math.max(1, total)
-
-    if (total === 0 || shareOf((flag) => flag === story.attacker || flag === story.rival) >= MAIN_SHARE) return story
-    if (story.kind !== "comeback" || !("region" in story.place)) return undefined
-    const team = story.place.region
-    return shareOf((flag) => regionOf(flag) === team) >= TEAM_SHARE ? {...story, team} : undefined
+// The flags a story is between: the attacker, and whoever it fights or kicks out. A continent striking back
+// together is its own flag, or its leading one's when it has none.
+export function sidesOf(story: Story): string[] {
+    const team = teamFlagOf(story)
+    if (story.kind === "rout") return team === undefined ? [story.victims[0]] : [story.victims[0], team]
+    if (team !== undefined) return [team]
+    if ((story.kind === "battle" || story.kind === "saga") && story.rival !== undefined) return [story.attacker, story.rival]
+    if (story.kind === "kickout" && story.victims.length > 0) return [story.attacker, story.victims[0]]
+    return [story.attacker]
 }
 
-function atWar(changes: readonly TileChange[], one: string, other: string): boolean {
-    const between = (from: string, to: string) => changes.filter((change) => change.from === from && change.to === to).length
-    const took = (flag: string) => changes.filter(({to}) => to === flag).length
-    return between(other, one) >= took(one) * AT_WAR || between(one, other) >= took(other) * AT_WAR
+// Whether a flag fights on the story's side of the front: what the camera follows and the counter counts. A rout is
+// the loser's land going, to whoever takes it; a continent striking back together is every flag of it.
+export function fightersOf(story: Story, regionOf: RegionOf): (flag: string | undefined) => boolean {
+    if (story.team !== undefined) return (flag) => flag !== undefined && regionOf(flag) === story.team
+    if (story.kind === "rout") return (flag) => flag === story.victims[0]
+    return (flag) => flag === story.attacker || (story.rival !== undefined && flag === story.rival)
 }
 
-// held: the tiles the flag the story takes most from held in the place, when the story starts and when it ends.
-// Once it lost half of it, the story is it losing it: to a continent together, or to many flags none of which leads
-// (led false), told from its side; to one attacker, "X IS KICKING Y OUT", unless the place is its own (home): nobody
-// is kicked out of their own land. A flag taking its own ground back still strikes back.
-export function routOf(story: Story, held: {before: number, after: number}, led = true, home = false): Story {
-    if (held.before < ROUT_LEAST || held.after > held.before * (1 - ROUT_SHARE)) return story
-    if (story.team !== undefined || !led) return {...story, kind: "rout"}
-    return !home && (story.kind === "attack" || story.kind === "invasion") ? {...story, kind: "kickout"} : story
-}
+// Two stories with one key are one story told twice, whatever their headlines. angle: what the story tells of its flag
+// there, none for what it did; round: the day a round tells or a callup follows, "1.5", or the battle, "1.battle.2".
+export type StoryKey = {flag: string, continent: string, angle?: "holding" | "saga" | "round" | "callup", round?: string}
 
-// Two stories one flag tells about another, at any scale, are one story; so are two about one flag thrown out of one
-// place. Battles are told by both sides in their place.
-export function sameStory(a: Story, b: Story, placeName: (place: Place) => string): boolean {
-    if (sameRout(a, b, placeName)) return true
-    // A flag thrown out is its story, whoever took its land.
-    if (a.kind === "rout" || b.kind === "rout") return false
-    if (a.kind === "comeback" && b.kind === "comeback") return a.attacker === b.attacker
-    if (a.kind === "battle" || b.kind === "battle") {
-        return a.kind === b.kind && a.attacker === b.attacker && a.rival === b.rival && placeName(a.place) === placeName(b.place)
+export function storyKeyOf(story: Story, regionOf: RegionOf): StoryKey {
+    const place = story.place
+    const country = "country" in place ? place.country : "countries" in place ? place.countries[0] : undefined
+    const key = {
+        flag: sidesOf(story)[0],
+        continent: "region" in place ? place.region : country === undefined ? THE_WORLD : regionOf(country) ?? country,
     }
-    return a.attacker === b.attacker && (a.victims[0] === b.victims[0] || placeName(a.place) === placeName(b.place))
+    if (story.kind === "holding") return {...key, angle: "holding"}
+    if (story.kind === "saga") return {...key, angle: "saga"}
+    if (story.kind === "round" && story.day !== undefined) return {...key, angle: "round", round: roundKeyOf(story.day)}
+    if (story.kind === "callup" && story.day !== undefined) return {...key, angle: "callup", round: roundKeyOf(story.day)}
+    return key
 }
 
-// Two stories about one flag thrown out of one place are one story.
-export function sameRout(a: Story, b: Story, placeName: (place: Place) => string): boolean {
-    const thrownOut = (story: Story) => story.kind === "rout" || story.kind === "kickout"
-    return thrownOut(a) && thrownOut(b) && a.victims[0] === b.victims[0] && placeName(a.place) === placeName(b.place)
+function roundKeyOf(day: Day): string {
+    return day.own ? `${day.season}.battle.${day.number}` : `${day.season}.${day.number}`
 }
 
-// Whether a country's ground is part of a place.
+// Every country a story shows: its place's, its flags' and the flags it takes from. A continent's own flag is not one.
+export function storyCountriesOf(story: Story): string[] {
+    const place = story.place
+    const grounds = "country" in place ? [place.country] : "countries" in place ? place.countries : []
+    return [...new Set([...grounds, story.attacker, story.rival, ...story.victims])]
+        .filter((code): code is string => code !== undefined && Countries.has(code))
+}
+
+// Whether a country's ground is part of a place: what a clip's headline names is where its counter counts, so a flag
+// "kicked out of Pakistan" is not shown holding its land next door.
 export function inPlace(place: Place, ground: string | undefined, regionOf: RegionOf): boolean {
+    if ("region" in place && place.region === THE_WORLD) return true
     if (ground === undefined) return false
     if ("country" in place) return ground === place.country
     if ("countries" in place) return place.countries.includes(ground)
     return regionOf(ground) === place.region
-}
-
-// A flag of a continent taking it back from a flag from elsewhere is not attacking it.
-function backHome(lead: string, region: string, victims: readonly string[], regionOf: RegionOf): boolean {
-    return regionOf(lead) === region && victims.length > 0 && regionOf(victims[0]) !== region
-}
-
-// One country when nearly all of it is there, else the continent most of it is in, else the two countries most of
-// it is in.
-export function placeOf(grounds: readonly (string | undefined)[], regionOf: RegionOf): Place {
-    const known = grounds.filter((ground): ground is string => ground !== undefined)
-    if (known.length === 0) return {region: THE_WORLD}
-
-    const countries = ranked(tally(known))
-    const [country, count] = countries[0]
-    if (count >= known.length * ONE_COUNTRY) return {country}
-
-    const [region, inside] = ranked(tally(known.flatMap((ground) => regionOf(ground) ?? [])))[0] ?? []
-    if (region !== undefined && inside !== undefined && inside >= known.length * ONE_REGION) return {region}
-
-    const second = countries[1]
-    if (second !== undefined && count + second[1] >= known.length * ONE_REGION) return {countries: [country, second[0]]}
-
-    return {region: THE_WORLD}
 }

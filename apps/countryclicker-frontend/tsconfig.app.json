@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "preserveSymlinks": true,
+
+    "paths": {
+      "@flag-atlas/atlas.json": ["./static/countries/atlas.json"],
+      "@flag-atlas/flagFit.json": ["./static/countries/flagFit.json"],
+      "@flag-atlas/atlasAsset.ts": ["./src/app/viewer/atlasAsset.ts"]
+    }
+  },
+  "include": ["src", "node_modules/@clickplanet/net/src", "node_modules/@clickplanet/globe/src", "node_modules/@clickplanet/ui/src"],
+  "exclude": []
+}

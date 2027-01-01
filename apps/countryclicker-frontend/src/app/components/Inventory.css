@@ -1,0 +1,107 @@
+/* ClickPlanet's inventory slots (apps/frontend: Inventory.css), the six charges'. The icons are BonusIcon's. */
+.inventory-slot--refill {
+    --bonus-accent: var(--refill-light);
+    --bonus-box: var(--refill);
+}
+
+.inventory-slot--spread {
+    --bonus-accent: var(--spread-light);
+    --bonus-box: var(--spread);
+}
+
+.inventory-slot--enclose {
+    --bonus-accent: var(--enclose-light);
+    --bonus-box: var(--enclose);
+}
+
+.inventory-slot--shield {
+    --bonus-accent: var(--shield-light);
+    --bonus-box: var(--shield);
+}
+
+.inventory-slot--virus {
+    --bonus-accent: var(--virus-light);
+    --bonus-box: var(--virus);
+}
+
+.inventory-slot--bomb {
+    --bonus-accent: var(--bomb-light);
+    --bonus-box: var(--bomb);
+}
+
+.inventory-slot {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    color: var(--text-soft);
+    box-shadow: var(--drop-s);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.12s ease;
+}
+
+.inventory-slot:not(:disabled):hover,
+.inventory-slot:focus-visible {
+    background: color-mix(in srgb, var(--bonus-box) 20%, var(--panel-raised));
+}
+
+.inventory-slot:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: none;
+}
+
+.inventory-slot:disabled {
+    cursor: default;
+}
+
+/* As ClickPlanet's: an empty kind is a sunk slot, its box the off navy and its icon faded, never a grey ghost. */
+.inventory-slot--empty {
+    background: var(--panel-sunk);
+    box-shadow: none;
+}
+
+.inventory-slot--empty .inventory-box {
+    background: var(--panel-off);
+    opacity: 0.45;
+}
+
+.inventory-slot--on {
+    color: var(--text);
+    background: color-mix(in srgb, var(--bonus-box) 35%, var(--panel-raised));
+    box-shadow: var(--drop-s), inset 0 0 0 2px var(--bonus-accent), 0 0 14px color-mix(in srgb, var(--bonus-box) 60%, transparent);
+}
+
+.inventory-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-s);
+    background: var(--bonus-box);
+}
+
+.inventory-box .bonus-icon {
+    width: 100%;
+    height: 100%;
+}
+
+.inventory-count {
+    position: absolute;
+    right: -7px;
+    bottom: -7px;
+    padding: 2px 4px;
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-pill);
+    background: var(--cream);
+    color: var(--ink);
+    font-weight: 700;
+    font-size: var(--text-xs);
+    line-height: 1;
+}

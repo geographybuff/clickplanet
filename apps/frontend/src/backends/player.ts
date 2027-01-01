@@ -1,9 +1,8 @@
 import {NameColor} from "../gen/grpc/player/v1/color_pb.ts"
 import {GUEST_PREFIX} from "./chat.ts"
-import {PlayerTitle} from "./title.ts"
+import {Progress} from "./progression.ts"
 
 export {NameColor}
-export type {PlayerTitle, TitleRank} from "./title.ts"
 
 export const MIN_USERNAME_LENGTH = 3
 export const MAX_USERNAME_LENGTH = 15
@@ -37,10 +36,18 @@ function folded(name: string): string {
 export type Profile = {
     accountId: string
     name: string
+    renamableAt?: number
+}
+
+// The language an account reads the game in, as the server keeps it: picked in the settings, or the browser's.
+export type KeptLanguage = {
+    language: string
+    picked: boolean
 }
 
 export type ColoredProfile = Profile & {
     color: NameColor
+    language?: KeptLanguage
 }
 
 export interface PlayerBackend {
@@ -50,11 +57,7 @@ export interface PlayerBackend {
 
     setColor(color: NameColor): Promise<NameColor>
 
-    titles(): Promise<TitleDashboard>
-
-    wearTitle(id: string): Promise<PlayerTitle | undefined>
-
-    fronts(): Promise<Fronts>
+    setLanguage(told: KeptLanguage): Promise<void>
 }
 
 export type PlayerFailure =
@@ -63,12 +66,20 @@ export type PlayerFailure =
     | "notSignedIn"
     | "guest"
     | "unnamed"
+    | "tooSoon"
     | "failed"
 
 export class PlayerError extends Error {
     constructor(public readonly failure: PlayerFailure, options?: {cause?: unknown}) {
         super(`player request refused: ${failure}`, options)
         this.name = "PlayerError"
+    }
+}
+
+export class RenameTooSoonError extends PlayerError {
+    constructor(public readonly renamableAt: number, options?: {cause?: unknown}) {
+        super("tooSoon", options)
+        this.name = "RenameTooSoonError"
     }
 }
 
@@ -81,13 +92,13 @@ export type Presence = {
 }
 
 export type PlayerLine = {
+    // Empty for the author of a chat message kept before accounts, or whose account is deleted.
+    accountId: string
     name: string
     countryCode: string
     guest: boolean
     admin: boolean
     color: NameColor
-    streak: number
-    wornTitle?: PlayerTitle
 }
 
 export type RosterEntry = PlayerLine & {
@@ -102,60 +113,38 @@ export type RosterEvent =
 export interface PresenceBackend {
     heldSession(): string | undefined
 
-    heldIdentity(): string | undefined
-
     announce(presence: Presence): Promise<boolean>
 
     leave(): void
 
-    listenForRoster(
-        onEvent: (event: RosterEvent) => void,
-        onUnavailable: () => void,
-        onTitleEarned: (title: PlayerTitle) => void,
-    ): () => void
+    listenForRoster(onEvent: (event: RosterEvent) => void, onUnavailable: () => void): () => void
 }
 
-export type TitleStep = {
-    title: PlayerTitle
-    threshold: number
-    earned: boolean
-}
-
-export type TitleTrack = {
-    id: string
+// A username its player left for another, and when.
+export type PastName = {
     name: string
-    progress: number
-    steps: TitleStep[]
+    leftAt: number
 }
 
-export type TitleDashboard = {
-    worn?: PlayerTitle
-    wearable: PlayerTitle[]
-    tracks: TitleTrack[]
-}
-
-export type PlayerInfo = {
+// A guest is its name alone.
+export type Player = {
     name: string
-    tilesTaken: number
-    streakCurrent: number
-    streakBest: number
+    guest: boolean
     createdAt?: number
     admin: boolean
     color: NameColor
-    titles: PlayerTitle[]
-    wornTitle?: PlayerTitle
-} & Fronts
-
-export type Fronts = {
-    playsFor: CountryTiles[]
-    playsAgainst: CountryTiles[]
+    // The last names its player left, newest first: never the name it holds now, and none for a guest.
+    pastNames: PastName[]
+    // When a page of it last announced it or left, to the minute. None for a guest, nor for a player not seen since 2026-12-01.
+    lastSeenAt?: number
 }
 
-export type CountryTiles = {
-    countryCode: string
-    tiles: number
+export interface PlayerReader {
+    player(accountId: string): Promise<Player | undefined>
 }
+
+export type PlayerInfo = Player & Progress
 
 export interface PlayerInfoBackend {
-    playerInfo(name: string): Promise<PlayerInfo | undefined>
+    playerInfo(accountId: string, fresh?: boolean): Promise<PlayerInfo | undefined>
 }

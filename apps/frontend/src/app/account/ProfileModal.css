@@ -1,0 +1,490 @@
+/* A signed-in player's own card takes most of the screen: the hero across the top, the medals, tracks and
+   countries on the left, the account in a narrow column on the right. A guest's is the sign-in, at a modal's width. */
+.modal-content.profile-modal {
+    width: calc(100vw - 64px);
+    max-width: 1200px;
+}
+
+/* Tracks have different numbers of ranks. Keep the card centred in the same place as they change. */
+.modal-content.profile-modal:not(.profile-modal--guest) {
+    height: min(100%, 1080px);
+}
+
+.modal-content.profile-modal--guest {
+    max-width: 440px;
+}
+
+.profile-modal-name {
+    overflow-wrap: anywhere;
+    font-family: var(--font-text);
+    font-weight: var(--weight-text);
+    font-size: var(--display-xl);
+    color: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-name-lightness));
+}
+
+.profile {
+    text-align: start;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+}
+
+/* The hero: the worn medal large, what it is, the flag played for, and the stats. */
+.profile-hero {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-4) var(--space-5);
+}
+
+.profile-hero-medal {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.profile-hero-who {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.profile-hero-title {
+    padding-top: calc(3px - var(--display-sink));
+    padding-bottom: var(--display-sink);
+    font-family: var(--font-display);
+    font-size: var(--display-xl);
+    line-height: var(--display-leading);
+    color: var(--gold);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
+}
+
+.profile-hero-rank {
+    font-weight: var(--weight-text);
+    font-size: var(--text-m);
+    color: var(--text-soft);
+}
+
+.profile-hero-country {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-weight: var(--weight-text);
+    font-size: var(--text-l);
+    color: var(--text-soft);
+}
+
+.profile-stats {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(112px, max-content);
+    gap: var(--space-2);
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.profile-stat {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4) calc(var(--space-3) + var(--lip-s));
+    background: var(--panel-raised);
+    border: var(--outline) solid var(--ink);
+    border-radius: var(--radius-m);
+    box-shadow: var(--depth-box);
+    text-align: center;
+}
+
+.profile-stat dt {
+    font-weight: var(--weight-text);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.profile-stat dd {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: 0;
+    padding-top: calc(3px - var(--display-sink));
+    padding-bottom: var(--display-sink);
+    font-family: var(--font-display);
+    font-size: var(--display-l);
+    line-height: var(--display-leading);
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
+    white-space: nowrap;
+}
+
+.profile-stat dd > :is(img, svg) {
+    translate: 0 calc(-1 * var(--icon-rise));
+}
+
+.profile-stat-flame--faded {
+    opacity: 0.55;
+}
+
+.profile-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+    gap: var(--space-5);
+}
+
+.profile-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.profile-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.profile-section-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.profile-section-title,
+.profile-list-title {
+    margin: 0;
+    text-align: start;
+    padding-top: calc(3px - var(--display-sink));
+    padding-bottom: var(--display-sink);
+    font-family: var(--font-display);
+    font-weight: normal;
+    font-size: var(--display-l);
+    line-height: var(--display-leading);
+    color: var(--gold);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
+}
+
+.profile-list-title {
+    flex: 1;
+    font-size: var(--display-m);
+}
+
+/* The medals earned, large: a press wears one. */
+.profile-medals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.profile-medal {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    width: 124px;
+    padding: var(--space-4) var(--space-2) var(--space-3);
+    color: var(--text);
+    cursor: pointer;
+}
+
+.profile-medal[aria-checked="true"] {
+    background: color-mix(in srgb, var(--gold) 16%, var(--panel-raised));
+    box-shadow: inset 0 0 0 var(--outline) var(--gold), var(--drop-s);
+}
+
+.profile-medal:disabled {
+    cursor: default;
+}
+
+.profile-medal-name {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+    padding-top: calc(2px - var(--display-sink));
+    padding-bottom: var(--display-sink);
+    font-family: var(--font-display);
+    font-size: var(--display-s);
+    line-height: var(--display-leading);
+}
+
+.profile-medal-worn {
+    position: absolute;
+    top: -10px;
+    background: var(--gold);
+    color: var(--gold-ink);
+}
+
+/* The tracks as a list on the left, every rank of the one picked on the right. */
+.profile-tracks {
+    display: grid;
+    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+}
+
+.profile-track-tabs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.profile-track-tab {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.profile-track-tab[aria-selected="true"] {
+    box-shadow: inset 0 0 0 var(--outline) var(--gold);
+}
+
+.profile-track-what {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.profile-track-rank {
+    padding-top: calc(2px - var(--display-sink));
+    padding-bottom: var(--display-sink);
+    font-family: var(--font-display);
+    font-size: var(--display-m);
+    line-height: var(--display-leading);
+    color: var(--text);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
+}
+
+.profile-track-bar {
+    display: block;
+    height: 12px;
+    overflow: hidden;
+    background: var(--panel-sunk);
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-s);
+    box-shadow: var(--depth-well);
+}
+
+.profile-track-bar-filled {
+    display: block;
+    height: 100%;
+    background: repeating-linear-gradient(-55deg, var(--gold) 0 8px, var(--gold-shade) 8px 13px);
+    border-inline-end: var(--outline-thin) solid var(--ink);
+}
+
+.profile-track-left {
+    font-weight: var(--weight-text);
+    font-size: var(--text-s);
+    color: var(--gold-light);
+}
+
+/* One row per rank, a bar down the medals' centres filled up to the progress. */
+.profile-ranks {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+}
+
+.profile-ranks-path {
+    --rank-row: 64px;
+    position: relative;
+}
+
+.profile-ranks-bar {
+    position: absolute;
+    top: calc(var(--rank-row) / 2);
+    bottom: calc(var(--rank-row) / 2);
+    inset-inline-start: calc(var(--rank-medal) / 2 - 3px);
+    box-sizing: border-box;
+    width: 6px;
+    overflow: hidden;
+    border: var(--outline) solid var(--ink);
+    border-radius: var(--radius-s);
+    background: var(--panel-sunk);
+}
+
+.profile-ranks-bar-filled {
+    display: block;
+    background: var(--gold);
+    box-shadow: inset -1px 0 0 var(--gold-shade);
+}
+
+.profile-ranks-list {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.profile-rank {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    height: var(--rank-row);
+}
+
+.profile-rank-medal {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    width: var(--rank-medal);
+    height: var(--rank-medal);
+}
+
+.profile-rank-name {
+    flex: 1;
+    min-width: 0;
+    padding-top: calc(2px - var(--display-sink));
+    padding-bottom: var(--display-sink);
+    font-family: var(--font-display);
+    font-size: var(--display-m);
+    line-height: var(--display-leading);
+    color: var(--text-faint);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
+}
+
+.profile-rank-threshold {
+    font-weight: var(--weight-text);
+    font-size: var(--text-s);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+}
+
+.profile-more {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex-shrink: 0;
+    text-decoration: none;
+}
+
+.profile-more[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+.profile-takes-by-country {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--space-3);
+}
+
+.profile-countries {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+}
+
+.profile-countries .profile-more {
+    align-self: flex-start;
+}
+
+/* The account: short, beside the card. */
+.profile-account {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: var(--space-4);
+}
+
+.profile-providers {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.profile-provider-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.profile-provider-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 6px var(--space-3);
+    background: var(--panel-raised);
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--drop-xs);
+    color: var(--text);
+    font-family: var(--font-text);
+    font-weight: var(--weight-text);
+    font-size: var(--text-s);
+}
+
+.profile-provider-chip svg {
+    color: var(--gain);
+}
+
+.profile-provider-chip--link {
+    background: none;
+    border-style: dashed;
+    border-color: var(--text-faint);
+    color: var(--text-soft);
+    cursor: pointer;
+}
+
+.profile-provider-chip--link:hover,
+.profile-provider-chip--link[aria-expanded="true"] {
+    border-color: var(--text-soft);
+    color: var(--text);
+}
+
+.profile-account-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-4);
+    padding-top: var(--space-3);
+    border-top: var(--outline-thin) solid var(--panel-shade);
+}
+
+.profile-account-legal {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+/* A narrower window keeps the card, and stacks what was side by side. */
+@media only screen and (max-width: 1100px) {
+    .profile-hero {
+        flex-wrap: wrap;
+    }
+
+    .profile-stats {
+        grid-auto-columns: minmax(0, 1fr);
+        width: 100%;
+    }
+
+    .profile-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

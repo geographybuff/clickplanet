@@ -1,8 +1,6 @@
 package prune_usecase_test
 
 import (
-	"context"
-	"errors"
 	"testing"
 	"time"
 
@@ -22,33 +20,26 @@ import (
 
 var now = time.Date(2024, 1, 3, 0, 0, 0, 0, time.UTC)
 
-type failingPruner struct{}
-
-func (failingPruner) DeleteBefore(context.Context, time.Time) (int64, error) {
-	return 0, errors.New("postgres is down")
-}
-
-func TestAPruneDeletesMessagesReactionsAndAnnouncementsPastRetention(t *testing.T) {
+func TestAPruneKeepsTheMessagesAndDeletesReactionsAndAnnouncementsPastRetention(t *testing.T) {
 	sent := inmemory_message_storage.New()
 	given := inmemory_reaction_storage.New()
 	announced := inmemory_announcement_storage.New()
+	account := messages.AccountID{15: 1}
 	for _, at := range []time.Time{now.Add(-48 * time.Hour), now.Add(-time.Hour)} {
 		id := messages.MessageID(at.String())
-		require.NoError(t, sent.Append(t.Context(), messages.NewRecord(messages.NewMessage(id, at, messages.NoAccount, "", ""), "", "", "")))
+		require.NoError(t, sent.Append(t.Context(), messages.NewRecord(
+			messages.Restored(t, messages.Snapshot{ID: id, SentAt: at, Account: account}), "203.0.113.7", "agent")))
 		require.NoError(t, given.Save(t.Context(), reactions.On(id, 1, "guest:a", at)))
-		require.NoError(t, announced.Append(t.Context(), announcements.NewAnnouncement(announcements.AnnouncementID(uuid.New()), announcements.KindBomb, at, nil)))
+		_, err := announced.AppendOnce(t.Context(), announcements.NewAnnouncement(announcements.AnnouncementID(uuid.New()), announcements.KindBomb, at, nil))
+		require.NoError(t, err)
 	}
 
-	deleted, err := prune_usecase.New(24*time.Hour, cptime.NewFixedClock(now), sent, given, announced).
-		Execute(t.Context())
+	changed, err := prune_usecase.New(cptime.NewFixedClock(now), 24*time.Hour, sent, given, announced).Execute(t.Context())
 
 	require.NoError(t, err)
-	assert.Equal(t, int64(3), deleted)
-	assert.Len(t, sent.Kept(), 1)
-}
-
-func TestAFailedPruneSaysSo(t *testing.T) {
-	_, err := prune_usecase.New(time.Hour, cptime.NewFixedClock(now), failingPruner{}).Execute(t.Context())
-
-	require.Error(t, err)
+	assert.Equal(t, int64(3), changed, "an address, a reaction and an announcement")
+	assert.Len(t, sent.Kept(), 2, "every message stays")
+	address, err := sent.LatestAddress(t.Context(), account)
+	require.NoError(t, err)
+	assert.Equal(t, "203.0.113.7", address, "the recent message keeps its own")
 }

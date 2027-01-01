@@ -63,6 +63,12 @@ func toConnect(err error) error {
 		return connect.NewError(connect.CodeNotFound, reactions.ErrUnknownMessage)
 	case errors.Is(err, messages.ErrNoAccount):
 		return connect.NewError(connect.CodeUnauthenticated, messages.ErrNoAccount)
+	case errors.Is(err, messages.ErrRoomClosed):
+		return connect.NewError(connect.CodeFailedPrecondition, messages.ErrRoomClosed)
+	case errors.Is(err, messages.ErrNotInRoom):
+		return connect.NewError(connect.CodeFailedPrecondition, messages.ErrNotInRoom)
+	case errors.Is(err, messages.ErrNotWriter):
+		return connect.NewError(connect.CodeFailedPrecondition, messages.ErrNotWriter)
 	default:
 		return err
 	}

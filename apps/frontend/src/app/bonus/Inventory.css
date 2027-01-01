@@ -1,0 +1,325 @@
+.inventory {
+    display: flex;
+    flex: none;
+    pointer-events: auto;
+}
+
+.inventory-slots {
+    display: flex;
+    gap: var(--space-2);
+}
+
+/* Every slot is one square, its name in its aria-label and its hover's bubble: a name drawn in it widened its own slot ("Encerclement"). */
+.inventory-slot {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    padding: 0 0 var(--lip-s);
+    color: var(--text-soft);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.12s ease;
+}
+
+.inventory-slot:not(:disabled, [aria-disabled="true"], .inventory-slot--on):is(:hover, :focus-visible) {
+    background: var(--slot-hover, color-mix(in srgb, var(--bonus-box) 20%, var(--panel-raised)));
+}
+
+.inventory-slot:active:not(:disabled, [aria-disabled="true"]) {
+    transform: translateY(var(--rise-s));
+    box-shadow: inset 0 var(--edge-s) 0 var(--panel-light), inset 0 calc(-0.5 * var(--lip-s)) 0 var(--panel-shade);
+}
+
+.inventory-slot:disabled,
+.inventory-slot[aria-disabled="true"] {
+    cursor: default;
+}
+
+/* An empty kind is off: a sunk slot, its box the off navy and its icon faded. No filter: it repaints on cheap phones. */
+.inventory-slot--empty {
+    background: var(--panel-sunk);
+    box-shadow: none;
+}
+
+.inventory-slot--empty .inventory-box {
+    background: var(--panel-off);
+    opacity: 0.45;
+}
+
+.inventory-slot.inventory-slot--on {
+    background: var(--gold);
+    box-shadow: inset 0 var(--edge) 0 var(--gold-light), inset 0 calc(-1 * var(--lip-s)) 0 var(--gold-shade), var(--drop-s);
+}
+
+.inventory-check {
+    position: absolute;
+    top: -6px;
+    inset-inline-end: -6px;
+    display: flex;
+    align-items: center;
+    border: var(--outline) solid var(--gold);
+    border-radius: var(--radius-pill);
+    background: var(--ink);
+    color: var(--gold);
+    box-shadow: var(--drop-xs);
+    pointer-events: none;
+}
+
+.inventory-loop {
+    position: absolute;
+    inset: calc(-1 * var(--outline-thin));
+    width: calc(100% + 2 * var(--outline-thin));
+    height: calc(100% + 2 * var(--outline-thin));
+    overflow: visible;
+    pointer-events: none;
+}
+
+.inventory-loop rect {
+    rx: var(--radius-m);
+    fill: none;
+    stroke: var(--bonus-accent);
+    stroke-width: 3;
+    stroke-dasharray: 6 5;
+    animation: inventory-loop 0.6s linear infinite var(--endless, running);
+}
+
+.inventory-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-s);
+    background: var(--bonus-box);
+}
+
+.inventory-box .bonus-icon {
+    width: 100%;
+    height: 100%;
+}
+
+/* Fade the glow on its own layer to avoid repainting the shadow every frame. */
+.inventory-slot--new::before {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--outline-thin));
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    box-shadow: var(--drop-s), 0 0 0 var(--outline) var(--bonus-accent), 0 0 6px var(--bonus-box);
+    animation: inventory-new 1.4s ease-in-out infinite var(--endless, running);
+}
+
+/* State words can overlap in translation. Keep them in the label and use distinct symbols here. */
+.inventory-new-dot {
+    position: absolute;
+    top: -6px;
+    inset-inline-end: -6px;
+    width: 16px;
+    height: 16px;
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: 50%;
+    background: var(--alert);
+    box-shadow: var(--drop-xs);
+}
+
+/* How many are held: white capitals on an ink tag over the slot's corner. */
+.inventory-count {
+    position: absolute;
+    right: -7px;
+    bottom: -8px;
+    padding: calc(4px - var(--display-sink)) 5px calc(1px + var(--display-sink));
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-xs);
+    background: var(--ink);
+    box-shadow: inset 0 0 0 var(--outline-thin) var(--panel-light);
+    color: var(--text);
+    font-family: var(--font-display);
+    font-size: var(--text-m);
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.inventory-slot--locked {
+    color: var(--text-faint);
+    background: var(--panel-sunk);
+    box-shadow: none;
+}
+
+.inventory-slot--locked .inventory-box {
+    background: var(--panel-off);
+    opacity: 0.55;
+}
+
+/* A locked kind's level sits in front of its icon, in the chip the player's own level wears on the dock: what to chase. In the corner's pill it went unread. */
+.inventory-slot .inventory-unlock {
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    gap: 2px;
+    min-width: 0;
+    height: 18px;
+    padding: 2px 4px 0;
+    transform: translateX(-50%);
+}
+
+.inventory-unlock svg {
+    margin-top: -2px;
+}
+
+.inventory-slot .inventory-unlock--never {
+    border-color: color-mix(in srgb, var(--text-faint) 50%, var(--ink));
+    background: var(--panel-sunk);
+    box-shadow: none;
+    color: var(--text-soft);
+}
+
+/* The pearl plate opens the full inventory. */
+.inventory-bag {
+    --bonus-box: var(--pearl);
+    --bonus-accent: var(--pearl-light);
+    --slot-hover: var(--pearl-light);
+    background: var(--pearl);
+    box-shadow: inset 0 var(--edge) 0 var(--pearl-light), inset 0 calc(-1 * var(--lip)) 0 var(--pearl-shade), var(--drop-s);
+}
+
+.inventory-bag .inventory-box {
+    border: none;
+    background: none;
+}
+
+/* The bag's count is at the top. Show which bonus is active even with the tray closed. */
+.inventory-bag .inventory-check {
+    top: auto;
+    bottom: -8px;
+    padding-inline-start: 2px;
+}
+
+.inventory-check .bonus-icon {
+    width: 20px;
+    height: 20px;
+}
+
+.inventory-bag .inventory-count {
+    top: -10px;
+    bottom: auto;
+    color: var(--alert-ink);
+    background: var(--alert);
+    box-shadow: var(--drop-xs);
+    transform: rotate(5deg);
+}
+
+.inventory-bag[aria-expanded="true"] {
+    color: var(--text);
+    box-shadow: inset 0 var(--edge) 0 var(--pearl-light), inset 0 calc(-0.5 * var(--lip)) 0 var(--pearl-shade);
+    transform: translateY(var(--rise-s));
+}
+
+/* Its padding keeps the corners' dots and counts, and the glows, inside its scroll. */
+.inventory-tray {
+    max-height: calc(50dvh - var(--dock-height));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-2);
+}
+
+/* Three kinds a row on a desktop: the six kinds make two full rows. A phone's tray fills the dock's width. */
+.inventory-tray-slots {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    gap: var(--space-3);
+}
+
+@keyframes inventory-loop {
+    to {
+        stroke-dashoffset: -11;
+    }
+}
+
+@keyframes inventory-new {
+    50% {
+        opacity: 1;
+    }
+}
+
+@media only screen and (max-width: 1279px) {
+    .inventory-slots {
+        gap: 6px;
+    }
+
+    .inventory-slots .inventory-slot {
+        width: 48px;
+        height: 48px;
+    }
+
+    .inventory-slots .inventory-box {
+        width: 30px;
+        height: 30px;
+    }
+}
+
+@media (max-width: 768px), (max-height: 600px) {
+    .click-budget-tray:has(.inventory-tray) {
+        padding: var(--space-1);
+    }
+
+    /* Two rows, five and four: a third one took the map from a 360px phone. The short row is centred. */
+    .inventory-tray-slots {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px 8px;
+    }
+
+    .inventory-tray-slots .inventory-slot {
+        width: min(54px, calc((100vw - 16px - 2 * var(--outline) - 2 * var(--space-1) - 2 * var(--space-2) - 4 * 8px) / 5));
+    }
+
+    /* A count pinned to a slot's corner grows to the left, so the gap is what keeps "26/60" off the next slot's count. */
+    .inventory-slots {
+        gap: var(--space-2);
+    }
+
+    .inventory-slots .inventory-slot {
+        width: 52px;
+        height: 54px;
+    }
+
+    .inventory-slots .inventory-box {
+        width: 36px;
+        height: 36px;
+    }
+}
+
+/* Held sideways half the screen is under the dock's height: the tray takes the room between the status pills and the dock. */
+@media (min-width: 481px) and (max-height: 600px) and (orientation: landscape) {
+    .inventory-tray {
+        max-height: calc(100dvh - var(--status-bar-height) - var(--dock-drawn-height, 72px) - 52px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .inventory-slot--new::before,
+    .inventory-loop rect {
+        animation: none;
+    }
+
+    .inventory-slot--new {
+        box-shadow: var(--drop-s), 0 0 0 var(--outline) var(--bonus-accent);
+    }
+
+    .inventory-slot:active:not(:disabled, [aria-disabled="true"]) {
+        transform: none;
+    }
+}
+
+/* "+3" keeps its sign before the number in every language: right to left moves it after (docs/i18n.md). */
+.inventory-count:dir(rtl) {
+    direction: ltr;
+    unicode-bidi: isolate;
+}

@@ -1,5 +1,5 @@
 .player-card {
-    text-align: left;
+    text-align: start;
 }
 
 .modal-content.player-card {
@@ -12,13 +12,21 @@
     gap: var(--space-2);
     max-width: 100%;
     font-family: var(--font-text);
-    font-weight: 700;
+    font-weight: var(--weight-text);
+    -webkit-text-stroke-width: var(--stroke-s);
     color: hsl(var(--author-hue, 0) calc(var(--author-saturation) * var(--author-chroma, 1)) var(--author-name-lightness));
+}
+
+.player-card-title bdi {
+    min-inline-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .player-card-who {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--space-2);
     min-width: 0;
     margin-bottom: var(--space-3);
@@ -30,16 +38,57 @@
 }
 
 .player-card-country .country-flag {
-    margin-right: 0;
+    margin-inline-end: 0;
 }
 
 .player-card-country-name {
     min-width: 0;
+    line-height: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 600;
+    font-weight: var(--weight-text);
     font-size: var(--text-s);
+    color: var(--text-soft);
+}
+
+.player-card-seen {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--space-1);
+    font-weight: var(--weight-text);
+    font-size: var(--text-s);
+    line-height: 1;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.player-card-seen-separator {
+    margin-inline-end: var(--space-1);
+}
+
+.player-card-online-dot {
+    width: 10px;
+    height: 10px;
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: 50%;
+    background: var(--online);
+}
+
+.player-card-who:has(+ .player-card-past-names) {
+    margin-bottom: var(--space-1);
+}
+
+.player-card-past-names {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-s);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.player-card-past-names-list {
+    font-weight: var(--weight-text);
     color: var(--text-soft);
 }
 
@@ -67,24 +116,42 @@
     align-items: center;
     gap: 6px;
     width: 88px;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: inherit;
+}
+
+button.player-card-held {
+    cursor: help;
 }
 
 .player-card-held-name {
-    padding-top: 2px;
+    padding-top: calc(2px - var(--display-sink));
+    padding-bottom: var(--display-sink);
     font-family: var(--font-display);
     font-size: var(--display-s);
-    line-height: 1;
-    white-space: nowrap;
+    line-height: var(--display-leading);
+    text-align: center;
+    overflow-wrap: anywhere;
     color: var(--text);
-    text-shadow: var(--text-drop);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
+}
+
+/* A guest's plate is the title plate, locked: a padlock on a blank medal and a muted name. */
+.player-card-guest-rank .title-banner-name {
+    color: var(--text-muted);
 }
 
 .player-card .stat-tiles,
-.player-card .player-fronts {
+.player-card .player-takes-by-country {
     margin-bottom: var(--space-5);
 }
 
-.player-card .stat-tiles:has(+ .player-fronts) {
+.player-card .stat-tiles:has(+ .player-takes-by-country) {
     margin-bottom: var(--space-2);
 }
 
@@ -96,7 +163,7 @@
     font: inherit;
     letter-spacing: inherit;
     color: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 
@@ -106,7 +173,16 @@
     text-underline-offset: 3px;
 }
 
-@media only screen and (max-width: 768px) {
+.player-card-report {
+    display: flex;
+    margin-inline-start: auto;
+}
+
+.player-card-sign-in {
+    width: 100%;
+}
+
+@media (max-width: 768px), (max-height: 600px) {
     .modal:has(.player-card) {
         align-items: flex-end;
         padding: var(--status-bar-height) 0 0;
@@ -123,7 +199,21 @@
     }
 
     .player-card .stat-tiles,
-    .player-card .player-fronts {
+    .player-card .player-takes-by-country {
         margin-bottom: 0;
+    }
+}
+
+/* Held sideways a sheet as wide as the screen is a long strip: the card rises in the middle, as wide as a sheet. */
+@media (min-width: 481px) and (max-height: 600px) and (orientation: landscape) {
+    .modal:has(.player-card) {
+        justify-content: center;
+        padding-top: var(--space-2);
+    }
+
+    .modal-content.player-card {
+        max-width: 520px;
+        border-left: var(--outline) solid var(--ink);
+        border-right: var(--outline) solid var(--ink);
     }
 }

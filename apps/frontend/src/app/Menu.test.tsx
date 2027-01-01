@@ -1,33 +1,95 @@
 // @vitest-environment jsdom
 import {ReactNode} from "react"
-import {afterEach, describe, expect, it, vi} from "vitest"
-import {act, cleanup, render, screen, within} from "@testing-library/react"
+import {afterEach, beforeEach, describe, expect, it, vi} from "vitest"
+import {act, cleanup, fireEvent, render, screen, within} from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import Menu from "./Menu.tsx"
+import Menu, {BoardSheet, YouPlace} from "./Menu.tsx"
 import {Countries} from "../domain/countries.ts"
 import type {LeaderboardEntry} from "../domain/leaderboard.ts"
+import type {CountryOrder} from "../domain/race.ts"
 import {DEFAULT_SOUND_SETTINGS} from "../domain/soundSettings.ts"
-import {DEFAULT_DISPLAY_SETTINGS} from "../domain/displaySettings.ts"
+import {DEFAULT_DISPLAY_SETTINGS, DisplaySettings} from "../domain/displaySettings.ts"
+import {useDisplaySettings} from "./settings/displaySettingsStore.ts"
+import {useSoundSettings} from "./sound/soundSettingsStore.ts"
+import {useBoardGuide} from "./boardGuideStore.ts"
+import {useScreen} from "./hud/screenStore.ts"
+import VoidBeacon from "./hud/VoidBeacon.tsx"
+import {VoidChoice} from "./hud/VoidChoice.tsx"
+import {useShopPanel} from "./shop/shopPanelStore.ts"
+import {useShop} from "./shop/shopStore.ts"
+import {SMALL_FRAME} from "./compact.ts"
+import {useRace} from "./standings/raceStore.ts"
 import {AccountBackend, Me, Provider} from "../backends/account.ts"
 import {AccountStore} from "./account/accountStore.ts"
-import {DISCORD_INVITE, INSTAGRAM_PROFILE, TIKTOK_PROFILE} from "../links.ts"
 import {NameColor} from "../backends/player.ts"
-import {Fronts, PlayerBackend, PlayerError, PlayerInfoBackend, PlayerTitle, TitleDashboard} from "../backends/player.ts"
-import {AcceptedClicks, acceptedClicks} from "./viewer/acceptedClicks.ts"
-import {SETTLE_MS} from "./viewer/useAcceptedClicks.ts"
+import {PlayerBackend, PlayerError, PlayerInfoBackend} from "../backends/player.ts"
+import {TakesByCountry, PlayerTitle, TitleDashboard, ProgressionBackend} from "../backends/progression.ts"
+import {AcceptedClicks, acceptedClicks} from "./clicks/acceptedClicks.ts"
+import {SETTLE_MS} from "./clicks/useAcceptedClicks.ts"
+import {Race} from "../backends/standings.ts"
+import {BUILD} from "./support/pageContext.ts"
+import {NO_ATTACHMENTS} from "../backends/support.ts"
+import {AllegianceLockedError} from "../backends/backend.ts"
+import {FakeAccountBackend} from "../backends/fakeAccountBackend.ts"
+import {FakeClipsBackend} from "../backends/fakeClipsBackend.ts"
+import {FakeEmailsBackend} from "../backends/fakeEmailsBackend.ts"
+import {FakeSupportBackend} from "../backends/fakeSupportBackend.ts"
+import {NoSession} from "../backends/session.ts"
 
 const france = Countries.get("fr")!
+const RACE: Race = {
+    today: {
+        roundId: "season-0/day-5", times: 1, startedAt: 0, endedAt: 0,
+        standings: [{rank: 1, countryCode: "fr", share: 0.5, points: 25}], takes: [], players: [], before: [], after: [], start: [],
+    },
+    scores: [{rank: 1, countryCode: "fr", points: 43, roundsWon: 1}],
+}
 const entry = (code: string, tiles: number) => ({country: Countries.get(code)!, tiles})
+function voidBoard() {
+    const opening = {epoch: 11, seq: 47}
+    const allegiance = {countryId: "void", occupation: {opening, supporting: true, changeableAt: 0}}
+    const status = {area: 10718, hearts: 79, paused: false, remainingBeats: 0, support: {opening, cost: 4, left: 3}}
+    const choose = vi.fn(async () => {})
+    const locate = vi.fn()
+    const offer = {allegiance, status, choose, disabled: false}
+    const props = {
+        allegiance, country: {code: "void"}, setCountry: vi.fn(), leaderboard: [entry("fr", 500)], tilesCount: 90000,
+        voidChoice: <VoidChoice {...offer}/>,
+        voidLocator: <VoidChoice {...offer}><VoidBeacon status={status} go={locate}/></VoidChoice>,
+    }
+    return {props, choose, locate}
+}
+const NO_PLAYER: PlayerInfoBackend = {playerInfo: async () => undefined}
+function backends() {
+    const account = new FakeAccountBackend()
+    return {
+        account: new AccountStore(account, account, account, new NoSession(), {navigate: vi.fn(), remember: vi.fn(), claimFlag: vi.fn(), language: {language: "en", picked: false}, optOutOfEmails: vi.fn(async () => {})}),
+        playerInfo: NO_PLAYER,
+        clips: new FakeClipsBackend(),
+        emails: new FakeEmailsBackend(),
+        support: new FakeSupportBackend(),
+        address: {code: "fr"},
+    }
+}
+
+beforeEach(() => useBoardGuide.setState({guided: true}))
 
 afterEach(() => {
     cleanup()
+    localStorage.clear()
+    useDisplaySettings.setState(DEFAULT_DISPLAY_SETTINGS)
+    useSoundSettings.setState({settings: DEFAULT_SOUND_SETTINGS})
+    useScreen.setState(useScreen.getInitialState(), true)
+    useShop.setState(useShop.getInitialState(), true)
+    useShopPanel.setState(useShopPanel.getInitialState(), true)
+    useRace.setState({race: undefined, heard: undefined})
     vi.useRealTimers()
 })
 
 function setup(leaderboard: LeaderboardEntry[] = [], country = france) {
     const setCountry = vi.fn()
     const view = render(
-        <Menu country={country} setCountry={setCountry} leaderboard={leaderboard} tilesCount={1000}/>,
+        <Menu {...backends()} country={country} setCountry={setCountry} leaderboard={leaderboard} tilesCount={1000}/>,
     )
     return {...view, setCountry, user: userEvent.setup()}
 }
@@ -37,8 +99,188 @@ const countryPanel = () => screen.queryByRole("listbox", {name: "Country"})
 const aboutDialog = () => screen.queryByRole("dialog", {name: "About ClickPlanet"})
 const button = (name: string | RegExp) => screen.getByRole("button", {name})
 const tab = (name: string) => screen.getByRole("tab", {name})
+// The picker lists every country: a role query over all of them takes most of a second, so a test searches first, as
+// a player would, and queries a short list.
+const pick = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.type(screen.getByPlaceholderText("Search a country"), name)
+    await user.click(screen.getByRole("option", {name: new RegExp(name)}))
+}
 
 describe("Menu", () => {
+    it("keeps the frame and starts the next place at the top after scrolling", async () => {
+        const {user} = setup()
+        const panel = screen.getByRole("complementary")
+        const hide = button("Hide the panel")
+
+        await user.click(tab("Settings"))
+        screen.getByRole("tabpanel", {name: "Settings"}).scrollTop = 120
+        await user.click(button("Share"))
+
+        expect(screen.getByRole("complementary", {name: "Share"})).toBe(panel)
+        expect(button("Hide the panel")).toBe(hide)
+        expect(screen.getByRole("tabpanel", {name: "Settings"}).scrollTop).toBe(0)
+    })
+
+    it("folds the panel away on its hide button, and opens it again on a place", async () => {
+        const {user} = setup([entry("fr", 500)])
+
+        await user.click(button("Hide the panel"))
+
+        expect(board()).toBeNull()
+        expect(screen.getAllByRole("tab").every((t) => t.getAttribute("aria-selected") === "false")).toBe(true)
+        expect(button("Change")).toBeDefined()
+        expect(localStorage.getItem("clickplanet-menu-open")).toBe("false")
+
+        await user.click(tab("Board"))
+
+        expect(board()).not.toBeNull()
+        expect(tab("Board").getAttribute("aria-selected")).toBe("true")
+    })
+
+    it("folds the panel away when its place is pressed again", async () => {
+        const {user} = setup([entry("fr", 500)])
+
+        await user.click(tab("Board"))
+
+        expect(board()).toBeNull()
+    })
+
+    it("opens folded when the player left it folded", () => {
+        useScreen.setState({menuOpen: false})
+        setup([entry("fr", 500)])
+
+        expect(board()).toBeNull()
+    })
+
+    describe("in a small frame", () => {
+        beforeEach(() => vi.stubGlobal("matchMedia", (query: string) => ({matches: query === SMALL_FRAME})))
+        afterEach(() => vi.unstubAllGlobals())
+
+        it("opens folded until the player opens it", async () => {
+            const {user} = setup([entry("fr", 500)])
+
+            expect(board()).toBeNull()
+
+            await user.click(tab("Board"))
+
+            expect(board()).not.toBeNull()
+            expect(localStorage.getItem("clickplanet-menu-open")).toBe("true")
+        })
+
+        it("opens as the player left it open", () => {
+            useScreen.setState({menuOpen: true})
+            setup([entry("fr", 500)])
+
+            expect(board()).not.toBeNull()
+        })
+    })
+
+    it("opens the panel on the country picker from the folded flag", async () => {
+        useScreen.setState({menuOpen: false})
+        const {user} = setup()
+
+        await user.click(button("Change"))
+
+        expect(countryPanel()).not.toBeNull()
+    })
+
+    it("keeps one exit on the board, other tabs and the folded flag while supporting the Void", async () => {
+        const {props, choose} = voidBoard()
+        const user = userEvent.setup()
+        render(<Menu {...backends()} {...props}/>)
+        expect(button("Leave")).toBeTruthy()
+        expect(button(/Find the Void/)).toBeTruthy()
+        await user.click(tab("Settings"))
+        expect(screen.queryByRole("button", {name: "Change"})).toBeNull()
+        expect(button("Leave")).toBeTruthy()
+        await user.click(button("Hide the panel"))
+        await user.click(button("Leave"))
+        await user.click(button("Confirm"))
+        expect(choose).toHaveBeenCalledWith(false)
+        expect(props.setCountry).not.toHaveBeenCalled()
+    })
+
+    it("offers the Hall of Fame as an icon in the board's header", () => {
+        render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000}
+                     hallOfFame={{ended: [], standings: {} as never, turn: {} as never}}/>)
+
+        expect(button("Hall of Fame")).toBeDefined()
+        expect(screen.queryByText("Hall of Fame")).toBeNull()
+    })
+
+    it("leads back to the home page from the logo", () => {
+        setup()
+
+        expect(screen.getByRole("link", {name: "ClickPlanet home page"}).getAttribute("href")).toBe("/#home")
+    })
+
+    it("counts the missions not seen yet on their tab", () => {
+        render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000}
+                     missions={{}} missionsNews={3}/>)
+
+        expect(tab("Missions, 3 new").textContent).toBe("Missions3")
+    })
+
+    it("shows on the Change button how long the flag is held, and in the picker until when", async () => {
+        const user = userEvent.setup()
+        const changeableAt = Date.now() + 30 * 60 * 1000
+        render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000}
+                     allegiance={{countryId: "fr", changeableAt}}/>)
+
+        const time = new Intl.DateTimeFormat(undefined, {hour: "2-digit", minute: "2-digit"}).format(changeableAt)
+        const change = button(`Change country, next change at ${time}`)
+        expect(change.textContent).toBe("30 min")
+
+        await user.click(change)
+
+        expect(screen.getByRole("status").textContent).toBe(`You can change country once an hour. Next change at ${time}.`)
+        expect(countryPanel()).toBeNull()
+    })
+
+    it("shows a padlock and no list while the rules lock the flag, whatever the wait says", async () => {
+        const user = userEvent.setup()
+        render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000}
+                     allegiance={{countryId: "fr", changeableAt: Date.now() - 1, locked: true}}/>)
+
+        const change = button("Change country, locked for now")
+        expect(change.textContent).toBe("Locked")
+
+        await user.click(change)
+
+        expect(screen.getByRole("status").textContent).toBe("You can't change country right now.")
+        expect(countryPanel()).toBeNull()
+    })
+
+    it("offers every country once the wait is over, under the rule", async () => {
+        const user = userEvent.setup()
+        render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000}
+                     allegiance={{countryId: "fr", changeableAt: Date.now() - 1}}/>)
+
+        await user.click(button("Change"))
+
+        expect(screen.getByRole("status").textContent).toBe("You can change country once an hour.")
+        expect(countryPanel()).not.toBeNull()
+    })
+
+    it("stays in the picker when the change is refused, and says so when it failed", async () => {
+        const user = userEvent.setup()
+        const setCountry = vi.fn()
+            .mockRejectedValueOnce(new AllegianceLockedError({countryId: "fr", changeableAt: Date.now() + 60_000}))
+            .mockRejectedValueOnce(new Error("the network fell over"))
+        vi.spyOn(console, "error").mockImplementation(() => {})
+        render(<Menu {...backends()} country={france} setCountry={setCountry} leaderboard={[]} tilesCount={1000}/>)
+
+        await user.click(button("Change"))
+        await pick(user, "Japan")
+        expect(screen.queryByRole("alert")).toBeNull()
+        expect(countryPanel()).not.toBeNull()
+
+        await pick(user, "Japan")
+        expect(screen.getByRole("alert").textContent).toBe("Could not change country. Try again.")
+        expect(countryPanel()).not.toBeNull()
+        vi.mocked(console.error).mockRestore()
+    })
+
     it("starts on the leaderboard, with the picker and About closed", () => {
         setup([entry("fr", 500)])
 
@@ -66,62 +308,62 @@ describe("Menu", () => {
         expect(screen.getByLabelText("No rank yet").textContent).toBe("—")
     })
 
-    it("offers the board and More, and the account only when there is one", () => {
+    it("ranks the country in the order picked, as the board under it does", () => {
+        useRace.setState({race: RACE})
+        const menu = (countryOrder: CountryOrder) => <Menu {...backends()} country={france} setCountry={vi.fn()} tilesCount={1000}
+                                                           leaderboard={[entry("jp", 500), entry("fr", 250)]}
+                                                           countryOrder={countryOrder}/>
+
+        const {rerender} = render(menu("points"))
+        expect(screen.getByLabelText("Rank 1").textContent).toBe("#1")
+        expect(screen.getByRole("region", {name: "First: France"})).toBeDefined()
+
+        rerender(menu("tiles"))
+        expect(screen.getByLabelText("Rank 2").textContent).toBe("#2")
+        expect(screen.getByRole("region", {name: "First: Japan"})).toBeDefined()
+    })
+
+    it("ranks a country with points and no ground in the season, and not by territory", () => {
+        useRace.setState({race: RACE})
+        const menu = (countryOrder: CountryOrder) => <Menu {...backends()} country={france} setCountry={vi.fn()} tilesCount={1000}
+                                                           leaderboard={[entry("jp", 500)]}
+                                                           countryOrder={countryOrder}/>
+
+        const {rerender} = render(menu("points"))
+        expect(screen.getByLabelText("Rank 1").textContent).toBe("#1")
+
+        rerender(menu("tiles"))
+        expect(screen.getByLabelText("No rank yet").textContent).toBe("—")
+    })
+
+    it("offers the board and the settings, and the account only when there is one", () => {
         setup()
-        expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Board", "More"])
+        expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Board", "Settings"])
+    })
+
+    it("opens Share from the settings, and keeps the settings' tab on", async () => {
+        const {user} = setup()
+
+        await user.click(tab("Settings"))
+        await user.click(button("Share"))
+
+        expect(screen.getByRole("complementary", {name: "Share"})).toBeDefined()
+        expect(tab("Settings").getAttribute("aria-selected")).toBe("true")
     })
 
     it("swaps the board for the place picked, in the same panel", async () => {
         const {user} = setup([entry("fr", 500)])
 
-        await user.click(tab("More"))
+        await user.click(tab("Settings"))
 
-        expect(tab("More").getAttribute("aria-selected")).toBe("true")
+        expect(tab("Settings").getAttribute("aria-selected")).toBe("true")
         expect(board()).toBeNull()
         expect(button("About")).toBeDefined()
     })
 
-    it("links Home to the home page, which does not send the player back", async () => {
-        const {user} = setup()
-        await user.click(tab("More"))
-        expect(screen.getByRole("link", {name: "Home page"}).getAttribute("href")).toBe("/#home")
-    })
-
-    for (const [name, href] of Object.entries({Discord: DISCORD_INVITE, TikTok: TIKTOK_PROFILE, Instagram: INSTAGRAM_PROFILE})) {
-        it(`links ${name} from links.ts, in a new tab`, async () => {
-            const {user} = setup()
-            await user.click(tab("More"))
-
-            const link = screen.getByRole("link", {name})
-            expect(link.getAttribute("href")).toBe(href)
-            expect(link.getAttribute("target")).toBe("_blank")
-            expect(link.getAttribute("rel")).toBe("noopener noreferrer")
-        })
-    }
-
     describe("the leader", () => {
-        const toll = [{share: 0.1, slowdown: 1.5}, {share: 0.3, slowdown: 4}]
         const withLeader = (data: LeaderboardEntry[], anthem?: ReactNode) => render(
-            <Menu country={france} setCountry={vi.fn()} leaderboard={data} tilesCount={1000} toll={toll} anthem={anthem}/>)
-
-        it("is drawn in a frame of its own, apart from the table", () => {
-            withLeader([entry("jp", 500), entry("fr", 250)])
-
-            const leader = screen.getByRole("region", {name: "First: Japan"})
-            expect(within(leader).getByText("50.00")).toBeDefined()
-            expect(screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[1].textContent))
-                .toEqual(["France"])
-        })
-
-        it("says how much slower it refills, from the toll", () => {
-            withLeader([entry("jp", 500)])
-            expect(within(screen.getByRole("region", {name: "First: Japan"})).getByText("Refills 4× slower")).toBeDefined()
-        })
-
-        it("says nothing about the toll under its first step", () => {
-            withLeader([entry("jp", 50)])
-            expect(screen.queryByText(/slower/)).toBeNull()
-        })
+            <Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={data} tilesCount={1000} anthem={anthem}/>)
 
         it("holds the anthem player", () => {
             withLeader([entry("jp", 500)], <p>the anthem</p>)
@@ -138,7 +380,7 @@ describe("Menu", () => {
         const standings = {
             backend: {
                 listenForStandings: vi.fn(() => () => {}),
-                listenForRace: vi.fn(() => () => {}),
+
                 mySeason: vi.fn(async () => undefined),
             },
             caller: {linked: false},
@@ -148,7 +390,7 @@ describe("Menu", () => {
         }
 
         it("are offered beside the countries once wired, and the countries stay as they were", () => {
-            render(<Menu country={france} setCountry={vi.fn()} leaderboard={[entry("fr", 500)]} tilesCount={1000} standings={standings}/>)
+            render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[entry("fr", 500)]} tilesCount={1000} standings={standings}/>)
 
             expect(screen.getByRole("button", {name: "Leaderboard: Countries"})).toBeDefined()
             expect(screen.getByRole("region", {name: "First: France"})).toBeDefined()
@@ -158,24 +400,122 @@ describe("Menu", () => {
             setup([entry("fr", 500)])
             expect(screen.queryByRole("button", {name: /^Leaderboard/})).toBeNull()
         })
+
+        it("let the countries' table pick its order from its heads", () => {
+            useRace.setState({race: RACE})
+            const onCountryOrder = vi.fn()
+            render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[entry("jp", 500), entry("fr", 250)]}
+                         tilesCount={1000} standings={standings} onCountryOrder={onCountryOrder}/>)
+
+            fireEvent.click(button("Tiles"))
+            expect(onCountryOrder).toHaveBeenCalledWith("tiles")
+        })
     })
 
-    describe("the country picker", () => {
-        it("opens on the Change button, not on the country name", async () => {
-            const {user} = setup()
+    describe("the board's sheet, on a phone", () => {
+        const standings = {
+            backend: {
+                listenForStandings: vi.fn(() => () => {}),
 
+                mySeason: vi.fn(async () => undefined),
+            },
+            caller: {linked: false},
+            listenForClicks: () => () => {},
+            view: "countries" as const,
+            onView: vi.fn(),
+        }
+        const sheet = (setCountry = vi.fn()) => {
+            useRace.setState({race: RACE})
+            render(<BoardSheet country={france} setCountry={setCountry} leaderboard={[entry("fr", 500), entry("jp", 250)]}
+                               tilesCount={1000} standings={standings} onCountryOrder={vi.fn()} onClose={vi.fn()}/>)
+            return {setCountry, user: userEvent.setup()}
+        }
+        const head = () => document.querySelector(".sheet-head") as HTMLElement
+
+        it("heads itself with the view picked, and keeps its name for a screen reader", () => {
+            sheet()
+
+            expect(within(head()).getByRole("button", {name: "Leaderboard: Countries"})).toBeDefined()
+            const title = within(head()).getByRole("heading", {name: "Leaderboard"})
+            expect(title.classList.contains("sr-only")).toBe(true)
+            expect(document.querySelector(".sheet-body .board-heading")).toBeNull()
+        })
+
+        it("names the country played for on one line", () => {
+            sheet()
+
+            const line = screen.getByText("Playing for").closest(".menu-playing")!
+            expect(within(line as HTMLElement).getByText("France")).toBeDefined()
+        })
+
+        it("lets a supporter locate or leave directly without opening an empty picker", async () => {
+            const {props, choose, locate} = voidBoard()
+            const user = userEvent.setup()
+            const view = render(<BoardSheet {...props} standings={standings} onClose={vi.fn()}/>)
+            expect(screen.queryByRole("button", {name: "Change"})).toBeNull()
+            await user.click(button(/Find the Void.*10,718.*79/))
+            expect(locate).toHaveBeenCalledOnce()
+            expect(choose).not.toHaveBeenCalled()
+            await user.click(button("Leave"))
+            expect(screen.getByRole("dialog", {name: "Return to my flag"})).toBeTruthy()
+            expect(countryPanel()).toBeNull()
+            await user.keyboard("{Escape}")
+            expect(choose).not.toHaveBeenCalled()
+            expect(document.activeElement).toBe(button("Leave"))
+            view.rerender(<BoardSheet {...props} country={france} allegiance={{countryId: "fr"}}
+                                      voidChoice={undefined} voidLocator={undefined} onClose={vi.fn()}/>)
             await user.click(button("Change"))
-
             expect(countryPanel()).not.toBeNull()
         })
 
-        it("replaces the places and their tabs", async () => {
+        it("ranks the country on that line in the order picked", () => {
+            useRace.setState({race: RACE})
+            const board = (countryOrder: CountryOrder) => <BoardSheet country={france} setCountry={vi.fn()} tilesCount={1000}
+                                                                      leaderboard={[entry("jp", 500), entry("fr", 250)]}
+                                                                      standings={standings} countryOrder={countryOrder}
+                                                                      onCountryOrder={vi.fn()} onClose={vi.fn()}/>
+
+            const {rerender} = render(board("points"))
+            expect(screen.getByLabelText("Rank 1").textContent).toBe("#1")
+
+            rerender(board("tiles"))
+            expect(screen.getByLabelText("Rank 2").textContent).toBe("#2")
+        })
+
+        it("changes the country from that line, and steps back to the board", async () => {
+            const {setCountry, user} = sheet()
+
+            await user.click(button("Change"))
+            expect(within(head()).queryByRole("button", {name: /^Leaderboard:/})).toBeNull()
+            expect(screen.getByRole("region", {name: "Change country"})).toBeDefined()
+
+            await pick(user, "Japan")
+            expect(setCountry).toHaveBeenCalledWith(Countries.get("jp"))
+            expect(within(head()).getByRole("button", {name: "Leaderboard: Countries"})).toBeDefined()
+        })
+
+        it("shows one title while picking, with Back beside Close, and walks back on Escape", async () => {
+            const {user} = sheet()
+
+            await user.click(button("Change"))
+            expect(screen.getAllByRole("heading", {level: 2}).map((h) => h.textContent)).toEqual(["Change country"])
+            expect(within(head()).getByRole("button", {name: "Back"})).toBeDefined()
+            expect(within(head()).getByRole("button", {name: "Close"})).toBeDefined()
+
+            await user.keyboard("{Escape}")
+            expect(screen.queryByRole("region", {name: "Change country"})).toBeNull()
+            expect(document.activeElement).toBe(button("Change"))
+        })
+    })
+
+    describe("the country picker", () => {
+        it("replaces the place, and keeps the rail of places beside it", async () => {
             const {user} = setup([entry("fr", 500)])
 
             await user.click(button("Change"))
 
             expect(board()).toBeNull()
-            expect(screen.queryByRole("tab")).toBeNull()
+            expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Board", "Settings"])
         })
 
         it("walks back up on the back arrow, and offers no other way out", async () => {
@@ -233,7 +573,7 @@ describe("Menu", () => {
             const {user, setCountry} = setup([entry("fr", 500)])
 
             await user.click(button("Change"))
-            await user.click(screen.getByRole("option", {name: "Japan"}))
+            await pick(user, "Japan")
 
             expect(setCountry).toHaveBeenCalledWith(Countries.get("jp"))
             expect(countryPanel()).toBeNull()
@@ -243,7 +583,7 @@ describe("Menu", () => {
 
     describe("About", () => {
         const openAbout = async (user: ReturnType<typeof userEvent.setup>) => {
-            await user.click(tab("More"))
+            await user.click(tab("Settings"))
             await user.click(button("About"))
         }
 
@@ -256,16 +596,6 @@ describe("Menu", () => {
             expect(dialog).not.toBeNull()
             expect(dialog.getAttribute("aria-modal")).toBe("true")
             expect(container.querySelector(".menu")!.contains(dialog)).toBe(false)
-        })
-
-        it("pins the coffee button outside the scrolling copy", async () => {
-            const {user} = setup()
-
-            await openAbout(user)
-
-            const coffee = screen.getByRole("link", {name: "Buy me a coffee"})
-            expect(document.querySelector(".modal-footer")!.contains(coffee)).toBe(true)
-            expect(document.querySelector(".modal-body")!.contains(coffee)).toBe(false)
         })
 
         it("closes on the ×, and hands focus back to the About button", async () => {
@@ -288,67 +618,177 @@ describe("Menu", () => {
         })
     })
 
-    describe("the picture", () => {
-        it("is taken from More", async () => {
+    const supportBackend = () => ({
+        suggestFeature: vi.fn(async () => undefined),
+        reportBug: vi.fn(async () => undefined),
+        attachmentRules: vi.fn(async () => NO_ATTACHMENTS),
+        uploadAttachment: vi.fn(async () => "file"),
+    })
+
+    const phone = {
+        build: BUILD,
+        viewportWidth: 390,
+        viewportHeight: 844,
+        pixelRatio: 3,
+        connectionDown: true,
+        gpuVendor: "Apple Inc.",
+        gpuRenderer: "Apple GPU",
+        webglVersion: "WebGL 2.0",
+        maxTextureSize: 4096,
+        contextLost: false,
+        cores: 6,
+        memoryGb: 4,
+    }
+
+    describe("feedback", () => {
+        const EMAIL = "Your email, so we can answer"
+
+        const withSupport = (pageContext?: () => typeof phone, account = backends().account) => {
+            const support = supportBackend()
+            render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000} support={support}
+                         account={account} pageContext={pageContext}/>)
+            return {support, user: userEvent.setup()}
+        }
+
+        const write = async (user: ReturnType<typeof userEvent.setup>, kind: string, label: string, text: string) => {
+            await user.click(tab("Settings"))
+            await user.click(button("Feedback"))
+            await user.click(screen.getByRole("radio", {name: kind}))
+            await user.type(screen.getByRole("textbox", {name: label}), text)
+        }
+
+        it("is an idea written from Settings and sent with what the page knows about itself", async () => {
+            const {support, user} = withSupport(() => phone)
+
+            await write(user, "An idea", "Your idea", "a night mode")
+            await user.type(screen.getByRole("textbox", {name: EMAIL}), "ana@example.com")
+            await user.click(button("Send"))
+
+            expect(support.suggestFeature).toHaveBeenCalledWith("a night mode", phone, [], "ana@example.com")
+            expect(support.reportBug).not.toHaveBeenCalled()
+            expect(screen.getByRole("status").textContent).toBe("Sent. Thank you!")
+        })
+
+        it("reads the context when it is sent, not when the form opens", async () => {
+            let connectionDown = false
+            const {support, user} = withSupport(() => ({...phone, connectionDown}))
+
+            await write(user, "A bug", "What happened", "the globe is black")
+            await user.type(screen.getByRole("textbox", {name: EMAIL}), "ana@example.com")
+            connectionDown = true
+            await user.click(button("Send"))
+
+            expect(support.reportBug.mock.calls[0]).toMatchObject(["the globe is black", {connectionDown: true}, [], "ana@example.com"])
+        })
+
+        it("says what the page alone knows when nothing tells it more", async () => {
+            const {support, user} = withSupport()
+
+            await write(user, "A bug", "What happened", "the globe is black")
+            await user.type(screen.getByRole("textbox", {name: EMAIL}), "ana@example.com")
+            await user.click(button("Send"))
+
+            expect(support.reportBug.mock.calls[0]).toMatchObject(["the globe is black", {
+                build: BUILD,
+                viewportWidth: window.innerWidth,
+                viewportHeight: window.innerHeight,
+                connectionDown: false,
+                gpuRenderer: "",
+            }, [], "ana@example.com"])
+        })
+
+        it("asks an account that holds an email for none", async () => {
+            const fake = new FakeAccountBackend()
+            await fake.completeSignIn("Ana")
+            const account = new AccountStore(fake, fake, fake, new NoSession(), {navigate: vi.fn(), remember: vi.fn(), claimFlag: vi.fn(), language: {language: "en", picked: false}, optOutOfEmails: vi.fn(async () => {})})
+            const {support, user} = withSupport(() => phone, account)
+
+            await write(user, "An idea", "Your idea", "a night mode")
+            expect(screen.queryByRole("textbox", {name: EMAIL})).toBeNull()
+            await user.click(button("Send"))
+
+            expect(support.suggestFeature).toHaveBeenCalledWith("a night mode", phone, [], undefined)
+        })
+    })
+
+    describe("Share", () => {
+        it("takes the picture", async () => {
             const onTakePicture = vi.fn()
-            render(<Menu country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000} onTakePicture={onTakePicture}/>)
+            render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000} onTakePicture={onTakePicture}/>)
             const user = userEvent.setup()
 
-            await user.click(tab("More"))
+            await user.click(tab("Settings"))
+            await user.click(button("Share"))
             await user.click(button("Take a picture"))
 
             expect(onTakePicture).toHaveBeenCalledTimes(1)
         })
 
-        it("refuses a second press while one is being drawn, and keeps its label", async () => {
-            render(<Menu country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000} onTakePicture={vi.fn()} taking/>)
+        it("refuses a second press while a picture is being drawn, and keeps its label", async () => {
+            render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000} onTakePicture={vi.fn()} taking/>)
             const user = userEvent.setup()
 
-            await user.click(tab("More"))
+            await user.click(tab("Settings"))
+            await user.click(button("Share"))
 
             const take = button("Take a picture")
             expect(take).toHaveProperty("disabled", true)
             expect(take.getAttribute("aria-busy")).toBe("true")
         })
+
+        it("offers no picture when nothing can take one", async () => {
+            const {user} = setup()
+
+            await user.click(tab("Settings"))
+            await user.click(button("Share"))
+
+            expect(screen.queryByRole("button", {name: "Take a picture"})).toBeNull()
+        })
+
+        it("recruits for the country played, with its link", async () => {
+            const {user} = setup([entry("fr", 500)])
+
+            await user.click(tab("Settings"))
+            await user.click(button("Share"))
+
+            expect(screen.getByText("Recruit for France")).toBeDefined()
+            expect(screen.getByText("clickplanet.lol/r?f=fr")).toBeDefined()
+        })
     })
 
     describe("the settings", () => {
-        const withSettings = (display = DEFAULT_DISPLAY_SETTINGS) => {
-            const onSound = vi.fn()
-            const onDisplay = vi.fn()
+        const withSettings = (display: DisplaySettings = DEFAULT_DISPLAY_SETTINGS) => {
+            useDisplaySettings.setState(display)
+            useSoundSettings.setState({settings: DEFAULT_SOUND_SETTINGS})
             const preview = vi.fn()
-            const view = render(<Menu country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000}
-                                      sound={{settings: DEFAULT_SOUND_SETTINGS, onChange: onSound, preview}}
-                                      display={{settings: display, onChange: onDisplay}}/>)
-            return {...view, onSound, onDisplay, preview, user: userEvent.setup()}
+            const view = render(<Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000}
+                                      sound={{preview}}/>)
+            return {...view, preview, user: userEvent.setup()}
+        }
+        const displayed = (): DisplaySettings => {
+            const {mapView, rendering, clickEffects, playerTags} = useDisplaySettings.getState()
+            return {mapView, rendering, clickEffects, playerTags}
         }
 
         const toggle = (name: string) => screen.getByRole("switch", {name}) as HTMLInputElement
+        const flags = (name: string) => within(screen.getByRole("radiogroup", {name: "Country flags"})).getByRole("radio", {name})
 
-        it("has its own tab, between the account and More", () => {
-            withSettings()
-            expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Board", "Settings", "More"])
-        })
+        it("keeps the display and About with no sound to set", async () => {
+            const {user} = setup()
 
-        it("offers no settings tab without anything to set", () => {
-            setup()
-            expect(screen.queryByRole("tab", {name: "Settings"})).toBeNull()
-        })
+            await user.click(tab("Settings"))
 
-        it("leaves the sound out of More", async () => {
-            const {user} = withSettings()
-            await user.click(tab("More"))
-            expect(screen.queryByRole("button", {name: "Sound"})).toBeNull()
-            expect(screen.queryByRole("switch")).toBeNull()
+            expect(screen.getAllByRole("switch")).toEqual([toggle("HD graphics"), toggle("Click effects"), toggle("Player names on the map")])
+            expect(button("About")).toBeDefined()
         })
 
         it("switches a sound off without playing it", async () => {
-            const {user, onSound, preview} = withSettings()
+            const {user, preview} = withSettings()
             await user.click(tab("Settings"))
 
             await user.click(toggle("Chat message"))
 
-            expect(onSound).toHaveBeenCalledWith({
+            expect(useSoundSettings.getState().settings).toEqual({
                 ...DEFAULT_SOUND_SETTINGS,
                 sounds: {...DEFAULT_SOUND_SETTINGS.sounds, chat: false},
             })
@@ -356,31 +796,54 @@ describe("Menu", () => {
         })
 
         it("says what the display is set to", async () => {
-            const {user} = withSettings({mapView: "tiles", rendering: "sharp"})
+            const {user} = withSettings({mapView: "tiles", rendering: "sharp", clickEffects: true, playerTags: true})
             await user.click(tab("Settings"))
 
-            expect(toggle("Big country flags").checked).toBe(false)
+            expect(flags("Off").getAttribute("aria-checked")).toBe("true")
+            expect(flags("Split").getAttribute("aria-checked")).toBe("false")
             expect(toggle("HD graphics").checked).toBe(true)
         })
 
-        it("turns the big flags off to show every tile, and back on", async () => {
-            const {user, onDisplay} = withSettings()
+        it("picks one of the three ways to draw the flags", async () => {
+            const {user} = withSettings()
             await user.click(tab("Settings"))
-            await user.click(toggle("Big country flags"))
-            expect(onDisplay).toHaveBeenLastCalledWith({...DEFAULT_DISPLAY_SETTINGS, mapView: "tiles"})
+            expect(flags("Split").getAttribute("aria-checked")).toBe("true")
 
-            cleanup()
-            const again = withSettings({...DEFAULT_DISPLAY_SETTINGS, mapView: "tiles"})
-            await again.user.click(tab("Settings"))
-            await again.user.click(toggle("Big country flags"))
-            expect(again.onDisplay).toHaveBeenLastCalledWith({...DEFAULT_DISPLAY_SETTINGS, mapView: "flags"})
+            for (const [label, mapView] of [["Big", "big"], ["Off", "tiles"], ["Split", "split"]]) {
+                await user.click(flags(label))
+                expect(displayed()).toEqual({...DEFAULT_DISPLAY_SETTINGS, mapView})
+                expect(flags(label).getAttribute("aria-checked")).toBe("true")
+            }
+        })
+
+        it("has no Map setting: the zoom chooses the countries or their provinces", async () => {
+            const {user} = withSettings()
+            await user.click(tab("Settings"))
+
+            expect(screen.queryByRole("radiogroup", {name: "Map"})).toBeNull()
         })
 
         it("turns the HD graphics off, keeping the map view", async () => {
-            const {user, onDisplay} = withSettings({mapView: "tiles", rendering: "sharp"})
+            const {user} = withSettings({mapView: "tiles", rendering: "sharp", clickEffects: true, playerTags: true})
             await user.click(tab("Settings"))
             await user.click(toggle("HD graphics"))
-            expect(onDisplay).toHaveBeenCalledWith({mapView: "tiles", rendering: "plain"})
+            expect(displayed()).toEqual({mapView: "tiles", rendering: "soft", clickEffects: true, playerTags: true})
+        })
+
+        it("turns the click effects off, keeping the rest", async () => {
+            const {user} = withSettings()
+            await user.click(tab("Settings"))
+            expect(toggle("Click effects").checked).toBe(true)
+            await user.click(toggle("Click effects"))
+            expect(displayed()).toEqual({...DEFAULT_DISPLAY_SETTINGS, clickEffects: false})
+        })
+
+        it("turns the players' names on the map off, keeping the rest", async () => {
+            const {user} = withSettings()
+            await user.click(tab("Settings"))
+            expect(toggle("Player names on the map").checked).toBe(true)
+            await user.click(toggle("Player names on the map"))
+            expect(displayed()).toEqual({...DEFAULT_DISPLAY_SETTINGS, playerTags: false})
         })
     })
 
@@ -399,14 +862,14 @@ describe("Menu", () => {
             }],
         })
 
-        const withAccount = (offered: Provider[], me: Me, username = "", linkedMultiplier?: number, playerInfo?: PlayerInfoBackend, clicks?: AcceptedClicks) => {
+        const withAccount = (offered: Provider[], me: Me, username = "", linkedMultiplier?: number, playerInfo = NO_PLAYER, clicks?: AcceptedClicks, phone = false) => {
             const backend = {
                 signInOptions: vi.fn(async () => offered),
                 me: vi.fn(async () => me),
                 startSignIn: vi.fn(async () => "https://google.example/authorize"),
-                completeSignIn: vi.fn(async () => undefined),
+                completeSignIn: vi.fn(async () => "signedIn" as const),
                 startEmailSignIn: vi.fn(async () => undefined),
-                completeEmailSignIn: vi.fn(async () => undefined),
+                completeEmailSignIn: vi.fn(async () => "signedIn" as const),
                 signOut: vi.fn(async () => undefined),
                 signOutEverywhere: vi.fn(async () => undefined),
                 deleteAccount: vi.fn(async () => undefined),
@@ -416,32 +879,77 @@ describe("Menu", () => {
                 profile: vi.fn(async () => ({accountId: "account-1", name: username, color: NameColor.UNSPECIFIED})),
                 setName: vi.fn(async (name: string) => ({accountId: "account-1", name})),
                 setColor: vi.fn(async (color: NameColor) => color),
-                titles: vi.fn(async (): Promise<TitleDashboard> => ({wearable: [], tracks: []})),
-                fronts: vi.fn(async (): Promise<Fronts> => ({playsFor: [], playsAgainst: []})),
-                wearTitle: vi.fn(async (): Promise<PlayerTitle | undefined> => undefined),
+                setLanguage: vi.fn(async () => undefined),
             } satisfies PlayerBackend
-            const store = new AccountStore(backend, player, {token: vi.fn(), held: vi.fn(), identity: vi.fn(), heldIdentity: vi.fn(), invalidate: vi.fn()}, {navigate, remember: vi.fn()})
-            const view = render(<Menu country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000}
-                                      account={store} linkedMultiplier={linkedMultiplier} playerInfo={playerInfo}
-                                      listenForClicks={clicks?.listenForClicks}/>)
+            const progression = {
+                titles: vi.fn(async (): Promise<TitleDashboard> => ({wearable: [], tracks: []})),
+                takesByCountry: vi.fn(async (): Promise<TakesByCountry> => ({playsFor: [], playsAgainst: []})),
+                wearTitle: vi.fn(async (): Promise<PlayerTitle | undefined> => undefined),
+            } satisfies ProgressionBackend
+            const store = new AccountStore(backend, player, progression, {token: vi.fn(), held: vi.fn(), identity: vi.fn(), heldIdentity: vi.fn(), invalidate: vi.fn()}, {navigate, remember: vi.fn(), claimFlag: vi.fn(), language: {language: "en", picked: false}, optOutOfEmails: vi.fn(async () => {})})
+            const view = render(phone
+                ? <YouPlace account={store} playerInfo={playerInfo} listenForClicks={clicks?.listenForClicks} clips={new FakeClipsBackend()} emails={new FakeEmailsBackend()}/>
+                : <Menu {...backends()} country={france} setCountry={vi.fn()} leaderboard={[]} tilesCount={1000}
+                        account={store} linkedMultiplier={linkedMultiplier} playerInfo={playerInfo}
+                        listenForClicks={clicks?.listenForClicks}/>)
             const user = userEvent.setup()
             const openSettings = async () => {
-                await user.click(await screen.findByRole("tab", {name: "You"}))
-                await user.click(screen.getByRole("tab", {name: "Account"}))
+                await user.click(await screen.findByRole("button", {name: "You"}))
             }
-            return {...view, backend, player, navigate, user, openSettings}
+            return {...view, backend, player, progression, navigate, user, openSettings}
         }
 
-        it("puts the account between the board and More", async () => {
+        it("puts the shop with You under the places while it sells, and opens the flag preview", async () => {
+            const {user} = withAccount(["google"], {linked: ["google"]}, "ana")
+            const you = await screen.findByRole("button", {name: "You"})
+            expect(screen.queryByRole("button", {name: "Shop"})).toBeNull()
+
+            act(() => useShop.setState({plans: [{plan: "week", amount: 400, currency: "eur", renews: false}]}))
+            const shop = screen.getByRole("button", {name: "Shop"})
+            expect(shop.closest(".menu-rail-modals"), "the shop opens a modal, as You does").toBe(you.parentElement)
+            expect(screen.getByRole("tablist").contains(shop), "the shop is not a place").toBe(false)
+            expect(shop.compareDocumentPosition(you) & Node.DOCUMENT_POSITION_FOLLOWING, "the shop sits above You").toBeTruthy()
+
+            await user.click(shop)
+            expect(useShopPanel.getState()).toMatchObject({shown: true, tab: "flagTime", entry: "menu"})
+        })
+
+        it("tags the shop with the sale's cut while one runs", async () => {
+            withAccount(["google"], {linked: ["google"]}, "ana")
+            await screen.findByRole("button", {name: "You"})
+            const plans = [{plan: "week" as const, amount: 400, currency: "eur", renews: false}]
+
+            act(() => useShop.setState({plans}))
+            expect(screen.queryByText("-50%")).toBeNull()
+            act(() => useShop.setState({plans, sale: {percentOff: 50, endsAt: Date.now() + 60_000}}))
+            expect(screen.getByRole("button", {name: "Shop"}).parentElement?.textContent).toContain("-50%")
+        })
+
+        it("puts the account at the foot of the rail, out of the places", async () => {
             withAccount(["google"], {linked: ["google"]}, "ana")
 
-            await screen.findByRole("tab", {name: "You"})
-            expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Board", "You", "More"])
+            const you = await screen.findByRole("button", {name: "You"})
+            expect(you.getAttribute("aria-haspopup")).toBe("dialog")
+            expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Board", "Settings"])
+        })
+
+        it("opens a signed-in player's progress and account side by side, in one dialog", async () => {
+            const {user, progression} = withAccount(["google"], {linked: ["google"]}, "ana")
+            progression.titles.mockResolvedValue(dashboard(140))
+
+            await user.click(await screen.findByRole("button", {name: "You"}))
+
+            const profile = screen.getByRole("dialog", {name: "ana"})
+            expect(within(profile).getByRole("region", {name: "Account"})).toBeDefined()
+            expect(within(profile).getByRole("tablist", {name: "Title tracks"})).toBeDefined()
+            expect(await within(profile).findByText("860 tiles to Raider")).toBeDefined()
+            expect(within(profile).getByLabelText("Username")).toBeDefined()
+            expect(screen.queryByRole("tablist", {name: "Account"})).toBeNull()
         })
 
         it("offers no sign-in without an account store", () => {
             setup()
-            expect(screen.queryByRole("tab", {name: "Sign in"})).toBeNull()
+            expect(screen.queryByRole("button", {name: "Sign in"})).toBeNull()
         })
 
         it("offers no sign-in while no provider is offered", async () => {
@@ -449,13 +957,13 @@ describe("Menu", () => {
 
             await vi.waitFor(() => expect(backend.me).toHaveBeenCalled())
 
-            expect(screen.queryByRole("tab", {name: "Sign in"})).toBeNull()
+            expect(screen.queryByRole("button", {name: "Sign in"})).toBeNull()
         })
 
         it("offers only the providers the server offers, with the privacy policy", async () => {
             const {user} = withAccount(["google"], {linked: []})
 
-            await user.click(await screen.findByRole("tab", {name: "Sign in"}))
+            await user.click(await screen.findByRole("button", {name: "Sign in"}))
 
             expect(screen.getByRole("button", {name: "Sign in with Google"})).toBeDefined()
             expect(screen.queryByRole("button", {name: "Sign in with Discord"})).toBeNull()
@@ -465,7 +973,7 @@ describe("Menu", () => {
         it("tells a guest how much faster a signed-in player clicks, as the server said", async () => {
             const {user} = withAccount(["google"], {linked: []}, "", 2)
 
-            await user.click(await screen.findByRole("tab", {name: "Sign in"}))
+            await user.click(await screen.findByRole("button", {name: "Sign in"}))
 
             expect(screen.getByText(/Sign in to click 2× faster/)).toBeDefined()
             expect(screen.getByText(/You do not need an account to play/)).toBeDefined()
@@ -474,7 +982,7 @@ describe("Menu", () => {
         it("promises no speed a server did not report", async () => {
             const {user} = withAccount(["google"], {linked: []})
 
-            await user.click(await screen.findByRole("tab", {name: "Sign in"}))
+            await user.click(await screen.findByRole("button", {name: "Sign in"}))
 
             expect(screen.queryByText(/faster/)).toBeNull()
         })
@@ -482,7 +990,7 @@ describe("Menu", () => {
         it("leaves for the provider", async () => {
             const {user, navigate, backend} = withAccount(["google"], {linked: []})
 
-            await user.click(await screen.findByRole("tab", {name: "Sign in"}))
+            await user.click(await screen.findByRole("button", {name: "Sign in"}))
             await user.click(button("Sign in with Google"))
 
             expect(backend.startSignIn).toHaveBeenCalledWith("google", "signIn")
@@ -503,7 +1011,7 @@ describe("Menu", () => {
 
             await openSettings()
 
-            expect(screen.getByText("Signed in with Google.")).toBeDefined()
+            expect(within(screen.getByRole("list", {name: "Signed in with"})).getAllByRole("listitem")[0].textContent).toBe("Google")
             expect(button("Link Discord")).toBeDefined()
             expect(screen.queryByRole("button", {name: "Link Google"})).toBeNull()
             expect(button("Sign out")).toBeDefined()
@@ -511,122 +1019,145 @@ describe("Menu", () => {
         })
 
         it("opens a signed-in player's account on its progress, read again each time the account opens", async () => {
-            const {user, player} = withAccount(["google"], {linked: ["google"]}, "ana")
-            player.titles.mockResolvedValue(dashboard(140))
+            const {user, progression} = withAccount(["google"], {linked: ["google"]}, "ana")
+            progression.titles.mockResolvedValue(dashboard(140))
 
-            await user.click(await screen.findByRole("tab", {name: "You"}))
-            expect(screen.getByRole("tab", {name: "Progress"}).getAttribute("aria-selected")).toBe("true")
+            await user.click(await screen.findByRole("button", {name: "You"}))
             expect(await screen.findByText("860 tiles to Raider")).toBeDefined()
 
-            player.titles.mockResolvedValue(dashboard(400))
-            await user.click(screen.getByRole("tab", {name: "Board"}))
-            await user.click(screen.getByRole("tab", {name: "You"}))
+            progression.titles.mockResolvedValue(dashboard(400))
+            await user.click(button("Close"))
+            await user.click(button("You"))
             expect(await screen.findByText("600 tiles to Raider")).toBeDefined()
-            expect(player.titles).toHaveBeenCalledTimes(2)
+            expect(progression.titles).toHaveBeenCalledTimes(2)
         })
 
         it("shows a signed-in player its own stats on its progress", async () => {
             const playerInfo = {
-                playerInfo: vi.fn(async (name: string) => ({
-                    name, tilesTaken: 14_212, streakCurrent: 31, streakBest: 31, admin: false,
-                    color: NameColor.UNSPECIFIED, titles: [], playsFor: [], playsAgainst: [],
+                playerInfo: vi.fn(async () => ({
+                    name: "ana", guest: false, tilesTaken: 14_212, streakCurrent: 31, streakBest: 31, freezesHeld: 0, frozenDays: [], admin: false,
+                    color: NameColor.UNSPECIFIED, titles: [], playsFor: [], playsAgainst: [], pastNames: [],
                 })),
             }
-            const {user, player} = withAccount(["google"], {linked: ["google"]}, "ana", undefined, playerInfo)
-            player.titles.mockResolvedValue(dashboard(140))
+            const {user, progression} = withAccount(["google"], {linked: ["google"]}, "ana", undefined, playerInfo)
+            progression.titles.mockResolvedValue(dashboard(140))
 
-            await user.click(await screen.findByRole("tab", {name: "You"}))
+            await user.click(await screen.findByRole("button", {name: "You"}))
 
             expect(await screen.findByText("14,212")).toBeDefined()
-            expect(playerInfo.playerInfo).toHaveBeenCalledWith("ana")
+            expect(playerInfo.playerInfo).toHaveBeenCalledWith("account-1")
         })
 
         it("counts the tiles a player takes into its stats at once, and reads its titles again once its clicks settle", async () => {
             const playerInfo = {
-                playerInfo: vi.fn(async (name: string) => ({
-                    name, tilesTaken: 14_212, streakCurrent: 31, streakBest: 31, admin: false,
-                    color: NameColor.UNSPECIFIED, titles: [], playsFor: [], playsAgainst: [],
+                playerInfo: vi.fn(async () => ({
+                    name: "ana", guest: false, tilesTaken: 14_212, streakCurrent: 31, streakBest: 31, freezesHeld: 0, frozenDays: [], admin: false,
+                    color: NameColor.UNSPECIFIED, titles: [], playsFor: [], playsAgainst: [], pastNames: [],
                 })),
             }
             const clicks = acceptedClicks()
-            const {user, player} = withAccount(["google"], {linked: ["google"]}, "ana", undefined, playerInfo, clicks)
-            player.titles.mockResolvedValue(dashboard(140))
-            await user.click(await screen.findByRole("tab", {name: "You"}))
+            const {user, progression} = withAccount(["google"], {linked: ["google"]}, "ana", undefined, playerInfo, clicks)
+            progression.titles.mockResolvedValue(dashboard(140))
+            await user.click(await screen.findByRole("button", {name: "You"}))
             expect(await screen.findByText("860 tiles to Raider")).toBeDefined()
             expect(await screen.findByText("14,212")).toBeDefined()
 
             vi.useFakeTimers()
-            player.titles.mockResolvedValue(dashboard(143))
+            progression.titles.mockResolvedValue(dashboard(143))
             act(() => {
                 clicks.record({country: "fr", took: true})
                 clicks.record({country: "de", took: true})
                 clicks.record({country: "fr", took: false})
             })
             expect(screen.getByText("14,214")).toBeDefined()
-            expect(player.titles).toHaveBeenCalledTimes(1)
+            expect(progression.titles).toHaveBeenCalledTimes(1)
 
             await act(async () => vi.advanceTimersByTime(SETTLE_MS))
             vi.useRealTimers()
 
-            expect(player.titles).toHaveBeenCalledTimes(2)
+            expect(progression.titles).toHaveBeenCalledTimes(2)
             expect(await screen.findByText("857 tiles to Raider")).toBeDefined()
             expect(playerInfo.playerInfo).toHaveBeenCalledTimes(1)
         })
 
-        it("folds every country a signed-in player fought for and against, and reads them again once its clicks settle", async () => {
+        it("shows the first countries a signed-in player fought for and against, the rest on demand, and reads them again once its clicks settle", async () => {
             const clicks = acceptedClicks()
-            const {user, player} = withAccount(["google"], {linked: ["google"]}, "ana", undefined, undefined, clicks)
-            player.titles.mockResolvedValue(dashboard(140))
+            const {user, progression} = withAccount(["google"], {linked: ["google"]}, "ana", undefined, undefined, clicks)
+            progression.titles.mockResolvedValue(dashboard(140))
             const against = ["de", "es", "it", "pt", "be"].map((countryCode, i) => ({countryCode, tiles: 50 - i}))
-            player.fronts.mockResolvedValue({playsFor: [{countryCode: "fr", tiles: 500}], playsAgainst: against})
+            progression.takesByCountry.mockResolvedValue({playsFor: [{countryCode: "fr", tiles: 500}], playsAgainst: against})
 
-            await user.click(await screen.findByRole("tab", {name: "You"}))
+            await user.click(await screen.findByRole("button", {name: "You"}))
 
             const foughtAgainst = await screen.findByRole("region", {name: "Fought against"})
             const foughtFor = screen.getByRole("region", {name: "Fought for"})
-            expect(within(foughtAgainst).queryByRole("list")).toBeNull()
-            expect(within(foughtFor).queryByRole("list")).toBeNull()
-            expect(screen.getByRole("button", {name: "Titles"}).getAttribute("aria-expanded")).toBe("true")
-
-            await user.click(within(foughtAgainst).getByRole("button", {name: "Fought against, 5 countries"}))
-            await user.click(within(foughtFor).getByRole("button", {name: "Fought for, 1 country"}))
             expect(within(foughtAgainst).getAllByRole("listitem").map((row) => row.textContent))
-                .toEqual(["Germany50", "Spain49", "Italy48", "Portugal47", "Belgium46"])
+                .toEqual(["Germany50", "Spain49", "Italy48"])
             expect(within(foughtFor).getAllByRole("listitem")).toHaveLength(1)
+            expect(within(foughtFor).queryByRole("button")).toBeNull()
+
+            await user.click(within(foughtAgainst).getByRole("button", {name: "See all 5"}))
+            expect(within(foughtAgainst).getAllByRole("listitem")).toHaveLength(5)
 
             vi.useFakeTimers()
-            player.fronts.mockResolvedValue({playsFor: [{countryCode: "fr", tiles: 501}], playsAgainst: against})
+            progression.takesByCountry.mockResolvedValue({playsFor: [{countryCode: "fr", tiles: 501}], playsAgainst: against})
             act(() => clicks.record({country: "fr", took: true}))
             await act(async () => vi.advanceTimersByTime(SETTLE_MS))
             vi.useRealTimers()
 
-            expect(player.fronts).toHaveBeenCalledTimes(2)
+            expect(progression.takesByCountry).toHaveBeenCalledTimes(2)
             expect(await screen.findByText("501")).toBeDefined()
         })
 
-        it("wears the title pressed, and shows it worn", async () => {
-            const {user, player} = withAccount(["google"], {linked: ["google"]}, "ana")
-            player.titles.mockResolvedValueOnce(dashboard(140)).mockResolvedValue({...dashboard(140), worn: og})
-            player.wearTitle.mockResolvedValue(og)
+        it("folds the countries fought for and against in a phone's narrow sheet", async () => {
+            const {user, progression} = withAccount(["google"], {linked: ["google"]}, "ana", undefined, undefined, undefined, true)
+            progression.titles.mockResolvedValue(dashboard(140))
+            const against = ["de", "es", "it", "pt", "be"].map((countryCode, i) => ({countryCode, tiles: 50 - i}))
+            progression.takesByCountry.mockResolvedValue({playsFor: [{countryCode: "fr", tiles: 500}], playsAgainst: against})
 
-            await user.click(await screen.findByRole("tab", {name: "You"}))
+            const foughtAgainst = await screen.findByRole("region", {name: "Fought against"})
+            expect(within(foughtAgainst).queryByRole("list")).toBeNull()
+            expect(screen.getByRole("button", {name: "Titles"}).getAttribute("aria-expanded")).toBe("true")
+
+            await user.click(within(foughtAgainst).getByRole("button", {name: "Fought against, 5 countries"}))
+            expect(within(foughtAgainst).getAllByRole("listitem")).toHaveLength(5)
+        })
+
+        it("lists the tracks, and every rank of the first one beside them", async () => {
+            const {user, progression} = withAccount(["google"], {linked: ["google"]}, "ana")
+            progression.titles.mockResolvedValue(dashboard(140))
+
+            await user.click(await screen.findByRole("button", {name: "You"}))
+            const conquest = await screen.findByRole("tab", {name: /Conquest · rank 1 of 2/})
+            expect(conquest.getAttribute("aria-selected")).toBe("true")
+
+            const ranks = screen.getByRole("tabpanel", {name: /Conquest/})
+            expect(within(ranks).getAllByRole("listitem")).toHaveLength(2)
+        })
+
+        it("wears the title pressed, and shows it worn", async () => {
+            const {user, progression} = withAccount(["google"], {linked: ["google"]}, "ana")
+            progression.titles.mockResolvedValueOnce(dashboard(140)).mockResolvedValue({...dashboard(140), worn: og})
+            progression.wearTitle.mockResolvedValue(og)
+
+            await user.click(await screen.findByRole("button", {name: "You"}))
             const wear = await screen.findByRole("radiogroup", {name: "Wear a title"})
             expect(within(wear).getByRole("radio", {name: "Settler"}).getAttribute("aria-checked")).toBe("true")
 
             await user.click(within(wear).getByRole("radio", {name: "OG"}))
 
-            expect(player.wearTitle).toHaveBeenCalledWith("og")
+            expect(progression.wearTitle).toHaveBeenCalledWith("og")
             await vi.waitFor(() =>
                 expect(within(wear).getByRole("radio", {name: "OG"}).getAttribute("aria-checked")).toBe("true"))
         })
 
         it("shows a guest no tabs, and reads no titles", async () => {
-            const {user, player} = withAccount(["google"], {linked: []})
+            const {user, progression} = withAccount(["google"], {linked: []})
 
-            await user.click(await screen.findByRole("tab", {name: "Sign in"}))
+            await user.click(await screen.findByRole("button", {name: "Sign in"}))
 
             expect(screen.queryByRole("tablist", {name: "Account"})).toBeNull()
-            expect(player.titles).not.toHaveBeenCalled()
+            expect(progression.titles).not.toHaveBeenCalled()
         })
 
         it("shows the username, and saves a new one", async () => {
@@ -684,7 +1215,7 @@ describe("Menu", () => {
         it("offers no username to a guest", async () => {
             const {user} = withAccount(["google"], {linked: []})
 
-            await user.click(await screen.findByRole("tab", {name: "Sign in"}))
+            await user.click(await screen.findByRole("button", {name: "Sign in"}))
 
             expect(screen.queryByLabelText("Username")).toBeNull()
         })
@@ -696,12 +1227,12 @@ describe("Menu", () => {
             await user.click(button("Delete account"))
 
             const dialog = screen.getByRole("dialog", {name: "Delete your account?"})
-            expect(within(dialog).getByText(/cannot undo/)).toBeDefined()
+            expect(within(dialog).getByText(/within 30 days/)).toBeDefined()
             expect(backend.deleteAccount).not.toHaveBeenCalled()
 
             await user.click(within(dialog).getByRole("button", {name: "Delete"}))
 
-            await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+            await vi.waitFor(() => expect(screen.queryByRole("dialog", {name: "Delete your account?"})).toBeNull())
             expect(backend.deleteAccount).toHaveBeenCalledTimes(1)
             expect(button("Sign in with Google")).toBeDefined()
         })
@@ -713,7 +1244,8 @@ describe("Menu", () => {
             await user.click(button("Delete account"))
             await user.click(button("Cancel"))
 
-            expect(screen.queryByRole("dialog")).toBeNull()
+            expect(screen.queryByRole("dialog", {name: "Delete your account?"})).toBeNull()
+            expect(button("Delete account")).toBeDefined()
             expect(backend.deleteAccount).not.toHaveBeenCalled()
         })
     })

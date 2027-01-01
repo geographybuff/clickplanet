@@ -1,0 +1,109 @@
+import {create} from "zustand"
+import type {Game, Match, MatchOver, MinigameEvent, Practice, PracticeRefused, Tick} from "../../backends/minigames.ts"
+import {netStats} from "./netStats.ts"
+
+const PLAYING_KEY = "clickplanet-minigame-playing"
+const BACKLOG = 600
+
+type Ticks = (tick: Tick) => void
+
+export type MinigamesState = {
+    practice: Practice | undefined
+    rooms: Partial<Record<Game, Practice>>
+    match: Match | undefined
+    over: MatchOver | undefined
+    cut: boolean
+    refused: PracticeRefused["reason"] | undefined
+    take: (event: MinigameEvent) => void
+    refuse: (reason: PracticeRefused["reason"] | undefined) => void
+    close: () => void
+    listenForTicks: (onTick: Ticks) => () => void
+}
+
+const ticks = new Set<Ticks>()
+let backlog: Tick[] = []
+
+export const useMinigames = create<MinigamesState>()((set, get) => ({
+    practice: undefined,
+    rooms: {},
+    match: undefined,
+    over: undefined,
+    cut: false,
+    refused: undefined,
+    take: (event) => {
+        switch (event.kind) {
+            case "practice":
+                set({rooms: {...get().rooms, [event.practice.game]: event.practice}})
+                if (event.practice.game === "plane") set({practice: event.practice})
+                return
+            case "noMatch":
+                if (!running(get()) && !wasPlaying()) return
+                backlog = []
+                set({cut: true})
+                forget()
+                return
+            case "match":
+                if (!event.match.watching) remember(event.match.matchId)
+                backlog = []
+                set({match: event.match, over: undefined, refused: undefined, cut: false})
+                return
+            case "tick":
+                if (!running(get()) || get().cut) return
+                netStats.tick()
+                if (ticks.size === 0 && backlog.length < BACKLOG) backlog.push(event.tick)
+                for (const onTick of ticks) onTick(event.tick)
+                return
+            case "over":
+                forget()
+                if (get().match?.matchId === event.over.matchId) set({over: event.over})
+                return
+            case "calledOff":
+                if (get().match?.matchId !== event.matchId) return
+                forget()
+                backlog = []
+                set({cut: true})
+                return
+        }
+    },
+    refuse: (reason) => set({refused: reason}),
+    close: () => {
+        forget()
+        backlog = []
+        set({match: undefined, over: undefined, cut: false})
+    },
+    listenForTicks: (onTick) => {
+        ticks.add(onTick)
+        const missed = backlog
+        backlog = []
+        for (const tick of missed) onTick(tick)
+        return () => ticks.delete(onTick)
+    },
+}))
+
+function running(state: MinigamesState): boolean {
+    return state.match !== undefined && state.over === undefined
+}
+
+function wasPlaying(): boolean {
+    try {
+        return window.sessionStorage.getItem(PLAYING_KEY) !== null
+    } catch {
+        return false
+    }
+}
+
+function remember(matchId: string) {
+    try {
+        window.sessionStorage.setItem(PLAYING_KEY, matchId)
+    } catch (e) {
+        console.error("could not keep the match played", e)
+    }
+}
+
+function forget() {
+    try {
+        window.sessionStorage.removeItem(PLAYING_KEY)
+    } catch (e) {
+        console.error("could not forget the match played", e)
+    }
+}

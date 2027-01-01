@@ -22,30 +22,113 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type TileTaken struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	TileId        uint32                 `protobuf:"varint,2,opt,name=tile_id,json=tileId,proto3" json:"tile_id,omitempty"`
-	Country       string                 `protobuf:"bytes,3,opt,name=country,proto3" json:"country,omitempty"`
-	TakenAt       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=taken_at,json=takenAt,proto3" json:"taken_at,omitempty"`
+type ClickOutcome int32
+
+const (
+	ClickOutcome_CLICK_OUTCOME_UNSPECIFIED ClickOutcome = 0
+	ClickOutcome_CLICK_OUTCOME_TAKEN       ClickOutcome = 1
+	// A shield took the click.
+	ClickOutcome_CLICK_OUTCOME_STRUCK ClickOutcome = 2
+	// The tile already wore the flag.
+	ClickOutcome_CLICK_OUTCOME_UNCHANGED ClickOutcome = 3
+	ClickOutcome_CLICK_OUTCOME_THROTTLED ClickOutcome = 4
+	// The caller is refused.
+	ClickOutcome_CLICK_OUTCOME_REFUSED ClickOutcome = 5
+	// Not the flag the account plays for.
+	ClickOutcome_CLICK_OUTCOME_OTHER_FLAG ClickOutcome = 6
+	// An unknown flag, a tile off the map, or two bonuses together.
+	ClickOutcome_CLICK_OUTCOME_INVALID ClickOutcome = 7
+	ClickOutcome_CLICK_OUTCOME_FAILED  ClickOutcome = 8
+	// While the reach plays, a tile next to none of the flag's land and at the far end of no bridge from it.
+	ClickOutcome_CLICK_OUTCOME_OUT_OF_REACH ClickOutcome = 9
+)
+
+// Enum value maps for ClickOutcome.
+var (
+	ClickOutcome_name = map[int32]string{
+		0: "CLICK_OUTCOME_UNSPECIFIED",
+		1: "CLICK_OUTCOME_TAKEN",
+		2: "CLICK_OUTCOME_STRUCK",
+		3: "CLICK_OUTCOME_UNCHANGED",
+		4: "CLICK_OUTCOME_THROTTLED",
+		5: "CLICK_OUTCOME_REFUSED",
+		6: "CLICK_OUTCOME_OTHER_FLAG",
+		7: "CLICK_OUTCOME_INVALID",
+		8: "CLICK_OUTCOME_FAILED",
+		9: "CLICK_OUTCOME_OUT_OF_REACH",
+	}
+	ClickOutcome_value = map[string]int32{
+		"CLICK_OUTCOME_UNSPECIFIED":  0,
+		"CLICK_OUTCOME_TAKEN":        1,
+		"CLICK_OUTCOME_STRUCK":       2,
+		"CLICK_OUTCOME_UNCHANGED":    3,
+		"CLICK_OUTCOME_THROTTLED":    4,
+		"CLICK_OUTCOME_REFUSED":      5,
+		"CLICK_OUTCOME_OTHER_FLAG":   6,
+		"CLICK_OUTCOME_INVALID":      7,
+		"CLICK_OUTCOME_FAILED":       8,
+		"CLICK_OUTCOME_OUT_OF_REACH": 9,
+	}
+)
+
+func (x ClickOutcome) Enum() *ClickOutcome {
+	p := new(ClickOutcome)
+	*p = x
+	return p
+}
+
+func (x ClickOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ClickOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_planet_v1_events_proto_enumTypes[0].Descriptor()
+}
+
+func (ClickOutcome) Type() protoreflect.EnumType {
+	return &file_planet_v1_events_proto_enumTypes[0]
+}
+
+func (x ClickOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ClickOutcome.Descriptor instead.
+func (ClickOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{0}
+}
+
+// The tiles one ledger event took, in its order: a click's one, a spread's few, an enclose's every tile inside. An event
+// that took more than a part holds comes in several parts, each at the event's position, in order.
+type TilesTaken struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// The flag that took them.
+	Country string                 `protobuf:"bytes,2,opt,name=country,proto3" json:"country,omitempty"`
+	TakenAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=taken_at,json=takenAt,proto3" json:"taken_at,omitempty"`
+	// The ledger's: a receiver keeps the position and index past the last tile it counted.
+	Position uint64       `protobuf:"varint,4,opt,name=position,proto3" json:"position,omitempty"`
+	Tiles    []*TakenTile `protobuf:"bytes,5,rep,name=tiles,proto3" json:"tiles,omitempty"`
+	// The board the tiles are on, as /map/boards names it ("earth-1"): their ids, grounds and points are that board's.
+	Board         string `protobuf:"bytes,6,opt,name=board,proto3" json:"board,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *TileTaken) Reset() {
-	*x = TileTaken{}
+func (x *TilesTaken) Reset() {
+	*x = TilesTaken{}
 	mi := &file_planet_v1_events_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TileTaken) String() string {
+func (x *TilesTaken) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TileTaken) ProtoMessage() {}
+func (*TilesTaken) ProtoMessage() {}
 
-func (x *TileTaken) ProtoReflect() protoreflect.Message {
+func (x *TilesTaken) ProtoReflect() protoreflect.Message {
 	mi := &file_planet_v1_events_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -57,53 +140,332 @@ func (x *TileTaken) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TileTaken.ProtoReflect.Descriptor instead.
-func (*TileTaken) Descriptor() ([]byte, []int) {
+// Deprecated: Use TilesTaken.ProtoReflect.Descriptor instead.
+func (*TilesTaken) Descriptor() ([]byte, []int) {
 	return file_planet_v1_events_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *TileTaken) GetAccountId() string {
+func (x *TilesTaken) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
 	}
 	return ""
 }
 
-func (x *TileTaken) GetTileId() uint32 {
-	if x != nil {
-		return x.TileId
-	}
-	return 0
-}
-
-func (x *TileTaken) GetCountry() string {
+func (x *TilesTaken) GetCountry() string {
 	if x != nil {
 		return x.Country
 	}
 	return ""
 }
 
-func (x *TileTaken) GetTakenAt() *timestamppb.Timestamp {
+func (x *TilesTaken) GetTakenAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.TakenAt
 	}
 	return nil
 }
 
-type BombLanded struct {
+func (x *TilesTaken) GetPosition() uint64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *TilesTaken) GetTiles() []*TakenTile {
+	if x != nil {
+		return x.Tiles
+	}
+	return nil
+}
+
+func (x *TilesTaken) GetBoard() string {
+	if x != nil {
+		return x.Board
+	}
+	return ""
+}
+
+type TakenTile struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TileId uint32                 `protobuf:"varint,1,opt,name=tile_id,json=tileId,proto3" json:"tile_id,omitempty"`
+	// Its place among the tiles its ledger event took, across the parts.
+	Index uint32 `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
+	// The flag it wore before.
+	Previous string `protobuf:"bytes,3,opt,name=previous,proto3" json:"previous,omitempty"`
+	// The country whose ground it is.
+	Ground string `protobuf:"bytes,4,opt,name=ground,proto3" json:"ground,omitempty"`
+	// Where the tile is on the globe.
+	Point         *GlobePoint `protobuf:"bytes,5,opt,name=point,proto3" json:"point,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TakenTile) Reset() {
+	*x = TakenTile{}
+	mi := &file_planet_v1_events_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TakenTile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TakenTile) ProtoMessage() {}
+
+func (x *TakenTile) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TakenTile.ProtoReflect.Descriptor instead.
+func (*TakenTile) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *TakenTile) GetTileId() uint32 {
+	if x != nil {
+		return x.TileId
+	}
+	return 0
+}
+
+func (x *TakenTile) GetIndex() uint32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *TakenTile) GetPrevious() string {
+	if x != nil {
+		return x.Previous
+	}
+	return ""
+}
+
+func (x *TakenTile) GetGround() string {
+	if x != nil {
+		return x.Ground
+	}
+	return ""
+}
+
+func (x *TakenTile) GetPoint() *GlobePoint {
+	if x != nil {
+		return x.Point
+	}
+	return nil
+}
+
+// The takes of one ledger event that a revert forgot (AdminService/RevertPlayer): every reader of the ledger reads them as
+// if they were never made. Told once the flush forgets the event, once per event; an event forgotten before planet
+// told this fact is never told.
+type TakesForgotten struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Position      uint64                 `protobuf:"varint,2,opt,name=position,proto3" json:"position,omitempty"`
+	TakenAt       *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=taken_at,json=takenAt,proto3" json:"taken_at,omitempty"`
+	Taken         *FlagTakes             `protobuf:"bytes,4,opt,name=taken,proto3" json:"taken,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TakesForgotten) Reset() {
+	*x = TakesForgotten{}
+	mi := &file_planet_v1_events_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TakesForgotten) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TakesForgotten) ProtoMessage() {}
+
+func (x *TakesForgotten) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TakesForgotten.ProtoReflect.Descriptor instead.
+func (*TakesForgotten) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TakesForgotten) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *TakesForgotten) GetPosition() uint64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *TakesForgotten) GetTakenAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.TakenAt
+	}
+	return nil
+}
+
+func (x *TakesForgotten) GetTaken() *FlagTakes {
+	if x != nil {
+		return x.Taken
+	}
+	return nil
+}
+
+// The tiles a flag took, by the flag each wore before.
+type FlagTakes struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Country       string                 `protobuf:"bytes,1,opt,name=country,proto3" json:"country,omitempty"`
-	TileId        uint32                 `protobuf:"varint,2,opt,name=tile_id,json=tileId,proto3" json:"tile_id,omitempty"`
-	Ground        string                 `protobuf:"bytes,3,opt,name=ground,proto3" json:"ground,omitempty"`
-	Cleared       uint32                 `protobuf:"varint,4,opt,name=cleared,proto3" json:"cleared,omitempty"`
-	LandedAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=landed_at,json=landedAt,proto3" json:"landed_at,omitempty"`
+	From          []*PreviousTiles       `protobuf:"bytes,2,rep,name=from,proto3" json:"from,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FlagTakes) Reset() {
+	*x = FlagTakes{}
+	mi := &file_planet_v1_events_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FlagTakes) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FlagTakes) ProtoMessage() {}
+
+func (x *FlagTakes) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FlagTakes.ProtoReflect.Descriptor instead.
+func (*FlagTakes) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *FlagTakes) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *FlagTakes) GetFrom() []*PreviousTiles {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+type PreviousTiles struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty for a tile nobody held.
+	Previous      string `protobuf:"bytes,1,opt,name=previous,proto3" json:"previous,omitempty"`
+	Tiles         uint32 `protobuf:"varint,2,opt,name=tiles,proto3" json:"tiles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviousTiles) Reset() {
+	*x = PreviousTiles{}
+	mi := &file_planet_v1_events_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviousTiles) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviousTiles) ProtoMessage() {}
+
+func (x *PreviousTiles) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviousTiles.ProtoReflect.Descriptor instead.
+func (*PreviousTiles) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PreviousTiles) GetPrevious() string {
+	if x != nil {
+		return x.Previous
+	}
+	return ""
+}
+
+func (x *PreviousTiles) GetTiles() uint32 {
+	if x != nil {
+		return x.Tiles
+	}
+	return 0
+}
+
+type BombLanded struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Country    string                 `protobuf:"bytes,1,opt,name=country,proto3" json:"country,omitempty"`
+	TileId     uint32                 `protobuf:"varint,2,opt,name=tile_id,json=tileId,proto3" json:"tile_id,omitempty"`
+	Ground     string                 `protobuf:"bytes,3,opt,name=ground,proto3" json:"ground,omitempty"`
+	Cleared    uint32                 `protobuf:"varint,4,opt,name=cleared,proto3" json:"cleared,omitempty"`
+	LandedAt   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=landed_at,json=landedAt,proto3" json:"landed_at,omitempty"`
+	AccountId  string                 `protobuf:"bytes,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Position   uint64                 `protobuf:"varint,7,opt,name=position,proto3" json:"position,omitempty"`
+	LandmassId uint32                 `protobuf:"varint,8,opt,name=landmass_id,json=landmassId,proto3" json:"landmass_id,omitempty"`
+	// A wave's: the grounds its water reached, by the tiles it reached on each, most first. None for a bomb on land or a
+	// splash.
+	Grounds []*GroundHit `protobuf:"bytes,9,rep,name=grounds,proto3" json:"grounds,omitempty"`
+	// A bomb at sea's: the fish in the sea it filled. None for a bomb on land.
+	Fish          *uint64 `protobuf:"varint,10,opt,name=fish,proto3,oneof" json:"fish,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BombLanded) Reset() {
 	*x = BombLanded{}
-	mi := &file_planet_v1_events_proto_msgTypes[1]
+	mi := &file_planet_v1_events_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -115,7 +477,7 @@ func (x *BombLanded) String() string {
 func (*BombLanded) ProtoMessage() {}
 
 func (x *BombLanded) ProtoReflect() protoreflect.Message {
-	mi := &file_planet_v1_events_proto_msgTypes[1]
+	mi := &file_planet_v1_events_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -128,7 +490,7 @@ func (x *BombLanded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BombLanded.ProtoReflect.Descriptor instead.
 func (*BombLanded) Descriptor() ([]byte, []int) {
-	return file_planet_v1_events_proto_rawDescGZIP(), []int{1}
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *BombLanded) GetCountry() string {
@@ -166,24 +528,1412 @@ func (x *BombLanded) GetLandedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *BombLanded) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *BombLanded) GetPosition() uint64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *BombLanded) GetLandmassId() uint32 {
+	if x != nil {
+		return x.LandmassId
+	}
+	return 0
+}
+
+func (x *BombLanded) GetGrounds() []*GroundHit {
+	if x != nil {
+		return x.Grounds
+	}
+	return nil
+}
+
+func (x *BombLanded) GetFish() uint64 {
+	if x != nil && x.Fish != nil {
+		return *x.Fish
+	}
+	return 0
+}
+
+type GroundHit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The country whose ground the tiles are.
+	Ground        string `protobuf:"bytes,1,opt,name=ground,proto3" json:"ground,omitempty"`
+	Tiles         uint32 `protobuf:"varint,2,opt,name=tiles,proto3" json:"tiles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroundHit) Reset() {
+	*x = GroundHit{}
+	mi := &file_planet_v1_events_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroundHit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroundHit) ProtoMessage() {}
+
+func (x *GroundHit) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroundHit.ProtoReflect.Descriptor instead.
+func (*GroundHit) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GroundHit) GetGround() string {
+	if x != nil {
+		return x.Ground
+	}
+	return ""
+}
+
+func (x *GroundHit) GetTiles() uint32 {
+	if x != nil {
+		return x.Tiles
+	}
+	return 0
+}
+
+// A flag knocked out of an arena: another flag's take felled its capital, and every other tile it held went blank.
+type FlagKnockedOut struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Country string                 `protobuf:"bytes,1,opt,name=country,proto3" json:"country,omitempty"`
+	// The flag whose take felled the capital.
+	By string `protobuf:"bytes,2,opt,name=by,proto3" json:"by,omitempty"`
+	// The capital.
+	TileId    uint32 `protobuf:"varint,3,opt,name=tile_id,json=tileId,proto3" json:"tile_id,omitempty"`
+	AccountId string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// How many other tiles it held.
+	Cleared       uint32                 `protobuf:"varint,5,opt,name=cleared,proto3" json:"cleared,omitempty"`
+	KnockedOutAt  *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=knocked_out_at,json=knockedOutAt,proto3" json:"knocked_out_at,omitempty"`
+	Position      uint64                 `protobuf:"varint,7,opt,name=position,proto3" json:"position,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FlagKnockedOut) Reset() {
+	*x = FlagKnockedOut{}
+	mi := &file_planet_v1_events_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FlagKnockedOut) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FlagKnockedOut) ProtoMessage() {}
+
+func (x *FlagKnockedOut) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FlagKnockedOut.ProtoReflect.Descriptor instead.
+func (*FlagKnockedOut) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *FlagKnockedOut) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *FlagKnockedOut) GetBy() string {
+	if x != nil {
+		return x.By
+	}
+	return ""
+}
+
+func (x *FlagKnockedOut) GetTileId() uint32 {
+	if x != nil {
+		return x.TileId
+	}
+	return 0
+}
+
+func (x *FlagKnockedOut) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *FlagKnockedOut) GetCleared() uint32 {
+	if x != nil {
+		return x.Cleared
+	}
+	return 0
+}
+
+func (x *FlagKnockedOut) GetKnockedOutAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.KnockedOutAt
+	}
+	return nil
+}
+
+func (x *FlagKnockedOut) GetPosition() uint64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+type Fortified struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Country string                 `protobuf:"bytes,1,opt,name=country,proto3" json:"country,omitempty"`
+	// The landmass the province is inside; a fortify made before fortify played on provinces (2026-11-18) fortified this
+	// landmass, and names no province.
+	LandmassId  uint32                 `protobuf:"varint,2,opt,name=landmass_id,json=landmassId,proto3" json:"landmass_id,omitempty"`
+	Tiles       uint32                 `protobuf:"varint,3,opt,name=tiles,proto3" json:"tiles,omitempty"`
+	FortifiedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=fortified_at,json=fortifiedAt,proto3" json:"fortified_at,omitempty"`
+	Ground      string                 `protobuf:"bytes,5,opt,name=ground,proto3" json:"ground,omitempty"`
+	AccountId   string                 `protobuf:"bytes,6,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Position    uint64                 `protobuf:"varint,7,opt,name=position,proto3" json:"position,omitempty"`
+	// The board the province is on, as /map/boards names it: a province of tiles is a count of that board's tiles.
+	Board string `protobuf:"bytes,8,opt,name=board,proto3" json:"board,omitempty"`
+	// An index into the board's provinces file.
+	ProvinceId    uint32 `protobuf:"varint,9,opt,name=province_id,json=provinceId,proto3" json:"province_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Fortified) Reset() {
+	*x = Fortified{}
+	mi := &file_planet_v1_events_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Fortified) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Fortified) ProtoMessage() {}
+
+func (x *Fortified) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Fortified.ProtoReflect.Descriptor instead.
+func (*Fortified) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Fortified) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *Fortified) GetLandmassId() uint32 {
+	if x != nil {
+		return x.LandmassId
+	}
+	return 0
+}
+
+func (x *Fortified) GetTiles() uint32 {
+	if x != nil {
+		return x.Tiles
+	}
+	return 0
+}
+
+func (x *Fortified) GetFortifiedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FortifiedAt
+	}
+	return nil
+}
+
+func (x *Fortified) GetGround() string {
+	if x != nil {
+		return x.Ground
+	}
+	return ""
+}
+
+func (x *Fortified) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *Fortified) GetPosition() uint64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *Fortified) GetBoard() string {
+	if x != nil {
+		return x.Board
+	}
+	return ""
+}
+
+func (x *Fortified) GetProvinceId() uint32 {
+	if x != nil {
+		return x.ProvinceId
+	}
+	return 0
+}
+
+// The world's map moved onto another board, its land carried over (AdminService/SwitchBoard): a new era on that board.
+// No take: no tile of it is in a TilesTaken.
+type BoardSwitched struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The map that moved: "world".
+	Map string `protobuf:"bytes,1,opt,name=map,proto3" json:"map,omitempty"`
+	// The boards, as /map/boards names them: "earth-1", "earth-2".
+	From string `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	To   string `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	// Each board's tiles.
+	FromTiles     uint32                 `protobuf:"varint,4,opt,name=from_tiles,json=fromTiles,proto3" json:"from_tiles,omitempty"`
+	ToTiles       uint32                 `protobuf:"varint,5,opt,name=to_tiles,json=toTiles,proto3" json:"to_tiles,omitempty"`
+	SwitchedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=switched_at,json=switchedAt,proto3" json:"switched_at,omitempty"`
+	Position      uint64                 `protobuf:"varint,7,opt,name=position,proto3" json:"position,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BoardSwitched) Reset() {
+	*x = BoardSwitched{}
+	mi := &file_planet_v1_events_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BoardSwitched) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BoardSwitched) ProtoMessage() {}
+
+func (x *BoardSwitched) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BoardSwitched.ProtoReflect.Descriptor instead.
+func (*BoardSwitched) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *BoardSwitched) GetMap() string {
+	if x != nil {
+		return x.Map
+	}
+	return ""
+}
+
+func (x *BoardSwitched) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *BoardSwitched) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *BoardSwitched) GetFromTiles() uint32 {
+	if x != nil {
+		return x.FromTiles
+	}
+	return 0
+}
+
+func (x *BoardSwitched) GetToTiles() uint32 {
+	if x != nil {
+		return x.ToTiles
+	}
+	return 0
+}
+
+func (x *BoardSwitched) GetSwitchedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SwitchedAt
+	}
+	return nil
+}
+
+func (x *BoardSwitched) GetPosition() uint64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+// A player moved every tile it held to a playable flag (MoveTiles): the account still holds them, with
+// their shields. No take: no tile of it is in a TilesTaken.
+type TilesMoved struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// The flag they wear now.
+	Country       string                 `protobuf:"bytes,2,opt,name=country,proto3" json:"country,omitempty"`
+	Tiles         uint32                 `protobuf:"varint,3,opt,name=tiles,proto3" json:"tiles,omitempty"`
+	MovedAt       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=moved_at,json=movedAt,proto3" json:"moved_at,omitempty"`
+	Position      uint64                 `protobuf:"varint,5,opt,name=position,proto3" json:"position,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TilesMoved) Reset() {
+	*x = TilesMoved{}
+	mi := &file_planet_v1_events_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TilesMoved) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TilesMoved) ProtoMessage() {}
+
+func (x *TilesMoved) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TilesMoved.ProtoReflect.Descriptor instead.
+func (*TilesMoved) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *TilesMoved) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *TilesMoved) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *TilesMoved) GetTiles() uint32 {
+	if x != nil {
+		return x.Tiles
+	}
+	return 0
+}
+
+func (x *TilesMoved) GetMovedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.MovedAt
+	}
+	return nil
+}
+
+func (x *TilesMoved) GetPosition() uint64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+// A shield a player placed, with the tile's shields after it.
+type ShieldPlaced struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	TileId        uint32                 `protobuf:"varint,2,opt,name=tile_id,json=tileId,proto3" json:"tile_id,omitempty"`
+	Country       string                 `protobuf:"bytes,3,opt,name=country,proto3" json:"country,omitempty"`
+	Shields       uint32                 `protobuf:"varint,4,opt,name=shields,proto3" json:"shields,omitempty"`
+	PlacedAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=placed_at,json=placedAt,proto3" json:"placed_at,omitempty"`
+	Position      uint64                 `protobuf:"varint,6,opt,name=position,proto3" json:"position,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShieldPlaced) Reset() {
+	*x = ShieldPlaced{}
+	mi := &file_planet_v1_events_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShieldPlaced) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShieldPlaced) ProtoMessage() {}
+
+func (x *ShieldPlaced) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShieldPlaced.ProtoReflect.Descriptor instead.
+func (*ShieldPlaced) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ShieldPlaced) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ShieldPlaced) GetTileId() uint32 {
+	if x != nil {
+		return x.TileId
+	}
+	return 0
+}
+
+func (x *ShieldPlaced) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *ShieldPlaced) GetShields() uint32 {
+	if x != nil {
+		return x.Shields
+	}
+	return 0
+}
+
+func (x *ShieldPlaced) GetPlacedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlacedAt
+	}
+	return nil
+}
+
+func (x *ShieldPlaced) GetPosition() uint64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+// The shields one ledger event broke, a click's, a spread's, an enclose's or a bomb's: each tile kept its flag, owner,
+// and lost one shield. An event that broke more than a part holds comes in several parts, as TilesTaken does.
+type ShieldsStruck struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty for none.
+	AccountId string `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// The flag that struck them.
+	Country       string                 `protobuf:"bytes,2,opt,name=country,proto3" json:"country,omitempty"`
+	StruckAt      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=struck_at,json=struckAt,proto3" json:"struck_at,omitempty"`
+	Position      uint64                 `protobuf:"varint,4,opt,name=position,proto3" json:"position,omitempty"`
+	Tiles         []*StruckTile          `protobuf:"bytes,5,rep,name=tiles,proto3" json:"tiles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShieldsStruck) Reset() {
+	*x = ShieldsStruck{}
+	mi := &file_planet_v1_events_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShieldsStruck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShieldsStruck) ProtoMessage() {}
+
+func (x *ShieldsStruck) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShieldsStruck.ProtoReflect.Descriptor instead.
+func (*ShieldsStruck) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ShieldsStruck) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ShieldsStruck) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *ShieldsStruck) GetStruckAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StruckAt
+	}
+	return nil
+}
+
+func (x *ShieldsStruck) GetPosition() uint64 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *ShieldsStruck) GetTiles() []*StruckTile {
+	if x != nil {
+		return x.Tiles
+	}
+	return nil
+}
+
+type StruckTile struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TileId uint32                 `protobuf:"varint,1,opt,name=tile_id,json=tileId,proto3" json:"tile_id,omitempty"`
+	// Its place among the shields its ledger event broke, across the parts.
+	Index         uint32 `protobuf:"varint,2,opt,name=index,proto3" json:"index,omitempty"`
+	Owner         string `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StruckTile) Reset() {
+	*x = StruckTile{}
+	mi := &file_planet_v1_events_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StruckTile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StruckTile) ProtoMessage() {}
+
+func (x *StruckTile) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StruckTile.ProtoReflect.Descriptor instead.
+func (*StruckTile) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *StruckTile) GetTileId() uint32 {
+	if x != nil {
+		return x.TileId
+	}
+	return 0
+}
+
+func (x *StruckTile) GetIndex() uint32 {
+	if x != nil {
+		return x.Index
+	}
+	return 0
+}
+
+func (x *StruckTile) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+// Every click a caller tried, whatever came of it. The callers' facts are told in the order they ended, each at a
+// later time than the one before: a time names its fact.
+type ClickTried struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Scope     string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	AccountId string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Linked    bool                   `protobuf:"varint,3,opt,name=linked,proto3" json:"linked,omitempty"`
+	TileId    uint32                 `protobuf:"varint,5,opt,name=tile_id,json=tileId,proto3" json:"tile_id,omitempty"`
+	Country   string                 `protobuf:"bytes,6,opt,name=country,proto3" json:"country,omitempty"`
+	TriedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=tried_at,json=triedAt,proto3" json:"tried_at,omitempty"`
+	Outcome   ClickOutcome           `protobuf:"varint,8,opt,name=outcome,proto3,enum=planet.v1.ClickOutcome" json:"outcome,omitempty"`
+	// The flag the tile wore before the try.
+	Owner string `protobuf:"bytes,9,opt,name=owner,proto3" json:"owner,omitempty"`
+	// Unset for a tile off the map.
+	Position *GlobePoint `protobuf:"bytes,10,opt,name=position,proto3" json:"position,omitempty"`
+	// How many times faster than the plain pace every bucket refilled when the click was tried, over what the click took
+	// from the bank: one inside a rally's ring that took half a click reads twice the tempo. 0 is the plain pace.
+	Tempo float64 `protobuf:"fixed64,11,opt,name=tempo,proto3" json:"tempo,omitempty"`
+	// The click left the caller's bank empty: less than one click in it.
+	Dry           bool `protobuf:"varint,12,opt,name=dry,proto3" json:"dry,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClickTried) Reset() {
+	*x = ClickTried{}
+	mi := &file_planet_v1_events_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClickTried) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClickTried) ProtoMessage() {}
+
+func (x *ClickTried) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClickTried.ProtoReflect.Descriptor instead.
+func (*ClickTried) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ClickTried) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ClickTried) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ClickTried) GetLinked() bool {
+	if x != nil {
+		return x.Linked
+	}
+	return false
+}
+
+func (x *ClickTried) GetTileId() uint32 {
+	if x != nil {
+		return x.TileId
+	}
+	return 0
+}
+
+func (x *ClickTried) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *ClickTried) GetTriedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.TriedAt
+	}
+	return nil
+}
+
+func (x *ClickTried) GetOutcome() ClickOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return ClickOutcome_CLICK_OUTCOME_UNSPECIFIED
+}
+
+func (x *ClickTried) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *ClickTried) GetPosition() *GlobePoint {
+	if x != nil {
+		return x.Position
+	}
+	return nil
+}
+
+func (x *ClickTried) GetTempo() float64 {
+	if x != nil {
+		return x.Tempo
+	}
+	return 0
+}
+
+func (x *ClickTried) GetDry() bool {
+	if x != nil {
+		return x.Dry
+	}
+	return false
+}
+
+type MapRead struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Scope string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	// The share of the map the read held.
+	Maps float64 `protobuf:"fixed64,2,opt,name=maps,proto3" json:"maps,omitempty"`
+	// A bound outside the map, which no page load asks for.
+	OffMap        bool                   `protobuf:"varint,3,opt,name=off_map,json=offMap,proto3" json:"off_map,omitempty"`
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MapRead) Reset() {
+	*x = MapRead{}
+	mi := &file_planet_v1_events_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MapRead) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MapRead) ProtoMessage() {}
+
+func (x *MapRead) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MapRead.ProtoReflect.Descriptor instead.
+func (*MapRead) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *MapRead) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *MapRead) GetMaps() float64 {
+	if x != nil {
+		return x.Maps
+	}
+	return 0
+}
+
+func (x *MapRead) GetOffMap() bool {
+	if x != nil {
+		return x.OffMap
+	}
+	return false
+}
+
+func (x *MapRead) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
+	}
+	return nil
+}
+
+type StreamOpened struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	OpenedAt      *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=opened_at,json=openedAt,proto3" json:"opened_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamOpened) Reset() {
+	*x = StreamOpened{}
+	mi := &file_planet_v1_events_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamOpened) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamOpened) ProtoMessage() {}
+
+func (x *StreamOpened) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamOpened.ProtoReflect.Descriptor instead.
+func (*StreamOpened) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *StreamOpened) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *StreamOpened) GetOpenedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OpenedAt
+	}
+	return nil
+}
+
+// The flag an account plays for, set or changed by PledgeAllegiance. A pledge of the flag it already plays for tells
+// nothing.
+type AllegiancePledged struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Country   string                 `protobuf:"bytes,2,opt,name=country,proto3" json:"country,omitempty"`
+	// Empty for the account's first flag.
+	Previous  string                 `protobuf:"bytes,3,opt,name=previous,proto3" json:"previous,omitempty"`
+	PledgedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=pledged_at,json=pledgedAt,proto3" json:"pledged_at,omitempty"`
+	// A change of playing side leaves the permanent country's subscriptions intact.
+	Temporary     bool `protobuf:"varint,5,opt,name=temporary,proto3" json:"temporary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AllegiancePledged) Reset() {
+	*x = AllegiancePledged{}
+	mi := &file_planet_v1_events_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AllegiancePledged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AllegiancePledged) ProtoMessage() {}
+
+func (x *AllegiancePledged) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AllegiancePledged.ProtoReflect.Descriptor instead.
+func (*AllegiancePledged) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *AllegiancePledged) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *AllegiancePledged) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *AllegiancePledged) GetPrevious() string {
+	if x != nil {
+		return x.Previous
+	}
+	return ""
+}
+
+func (x *AllegiancePledged) GetPledgedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PledgedAt
+	}
+	return nil
+}
+
+func (x *AllegiancePledged) GetTemporary() bool {
+	if x != nil {
+		return x.Temporary
+	}
+	return false
+}
+
+// A rally a player called for its flag, around a point of the globe: the chat tells the flag's room.
+type RallyCalled struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RallyId   string                 `protobuf:"bytes,1,opt,name=rally_id,json=rallyId,proto3" json:"rally_id,omitempty"`
+	AccountId string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Country   string                 `protobuf:"bytes,3,opt,name=country,proto3" json:"country,omitempty"`
+	Point     *GlobePoint            `protobuf:"bytes,4,opt,name=point,proto3" json:"point,omitempty"`
+	// The landmass of the tile nearest the point, when it is inside the ring, and the country whose ground it is, which the
+	// line names. None for a ring on open sea.
+	Ground        string                 `protobuf:"bytes,5,opt,name=ground,proto3" json:"ground,omitempty"`
+	LandmassId    uint32                 `protobuf:"varint,6,opt,name=landmass_id,json=landmassId,proto3" json:"landmass_id,omitempty"`
+	CalledAt      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=called_at,json=calledAt,proto3" json:"called_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RallyCalled) Reset() {
+	*x = RallyCalled{}
+	mi := &file_planet_v1_events_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RallyCalled) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RallyCalled) ProtoMessage() {}
+
+func (x *RallyCalled) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RallyCalled.ProtoReflect.Descriptor instead.
+func (*RallyCalled) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *RallyCalled) GetRallyId() string {
+	if x != nil {
+		return x.RallyId
+	}
+	return ""
+}
+
+func (x *RallyCalled) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *RallyCalled) GetCountry() string {
+	if x != nil {
+		return x.Country
+	}
+	return ""
+}
+
+func (x *RallyCalled) GetPoint() *GlobePoint {
+	if x != nil {
+		return x.Point
+	}
+	return nil
+}
+
+func (x *RallyCalled) GetGround() string {
+	if x != nil {
+		return x.Ground
+	}
+	return ""
+}
+
+func (x *RallyCalled) GetLandmassId() uint32 {
+	if x != nil {
+		return x.LandmassId
+	}
+	return 0
+}
+
+func (x *RallyCalled) GetCalledAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CalledAt
+	}
+	return nil
+}
+
+// The account's cumulative paid, direct strikes against the world Void across all invasions.
+type VoidStruck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	StrikesInAll  uint64                 `protobuf:"varint,2,opt,name=strikes_in_all,json=strikesInAll,proto3" json:"strikes_in_all,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoidStruck) Reset() {
+	*x = VoidStruck{}
+	mi := &file_planet_v1_events_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoidStruck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoidStruck) ProtoMessage() {}
+
+func (x *VoidStruck) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoidStruck.ProtoReflect.Descriptor instead.
+func (*VoidStruck) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *VoidStruck) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *VoidStruck) GetStrikesInAll() uint64 {
+	if x != nil {
+		return x.StrikesInAll
+	}
+	return 0
+}
+
+// The account spent clicks on the world Void, against it or for it. Told for its first such action of a UTC day, and again
+// after a restart: a receiver keeps the day, not a count.
+type VoidPlayed struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	PlayedAt      *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=played_at,json=playedAt,proto3" json:"played_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoidPlayed) Reset() {
+	*x = VoidPlayed{}
+	mi := &file_planet_v1_events_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoidPlayed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoidPlayed) ProtoMessage() {}
+
+func (x *VoidPlayed) ProtoReflect() protoreflect.Message {
+	mi := &file_planet_v1_events_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoidPlayed.ProtoReflect.Descriptor instead.
+func (*VoidPlayed) Descriptor() ([]byte, []int) {
+	return file_planet_v1_events_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *VoidPlayed) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *VoidPlayed) GetPlayedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlayedAt
+	}
+	return nil
+}
+
 var File_planet_v1_events_proto protoreflect.FileDescriptor
 
 const file_planet_v1_events_proto_rawDesc = "" +
 	"\n" +
-	"\x16planet/v1/events.proto\x12\tplanet.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x94\x01\n" +
-	"\tTileTaken\x12\x1d\n" +
+	"\x16planet/v1/events.proto\x12\tplanet.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16planet/v1/planet.proto\"\xda\x01\n" +
 	"\n" +
-	"account_id\x18\x01 \x01(\tR\taccountId\x12\x17\n" +
-	"\atile_id\x18\x02 \x01(\rR\x06tileId\x12\x18\n" +
-	"\acountry\x18\x03 \x01(\tR\acountry\x125\n" +
-	"\btaken_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\atakenAt\"\xaa\x01\n" +
+	"TilesTaken\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x18\n" +
+	"\acountry\x18\x02 \x01(\tR\acountry\x125\n" +
+	"\btaken_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\atakenAt\x12\x1a\n" +
+	"\bposition\x18\x04 \x01(\x04R\bposition\x12*\n" +
+	"\x05tiles\x18\x05 \x03(\v2\x14.planet.v1.TakenTileR\x05tiles\x12\x14\n" +
+	"\x05board\x18\x06 \x01(\tR\x05board\"\x9b\x01\n" +
+	"\tTakenTile\x12\x17\n" +
+	"\atile_id\x18\x01 \x01(\rR\x06tileId\x12\x14\n" +
+	"\x05index\x18\x02 \x01(\rR\x05index\x12\x1a\n" +
+	"\bprevious\x18\x03 \x01(\tR\bprevious\x12\x16\n" +
+	"\x06ground\x18\x04 \x01(\tR\x06ground\x12+\n" +
+	"\x05point\x18\x05 \x01(\v2\x15.planet.v1.GlobePointR\x05point\"\xae\x01\n" +
+	"\x0eTakesForgotten\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x1a\n" +
+	"\bposition\x18\x02 \x01(\x04R\bposition\x125\n" +
+	"\btaken_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\atakenAt\x12*\n" +
+	"\x05taken\x18\x04 \x01(\v2\x14.planet.v1.FlagTakesR\x05taken\"S\n" +
+	"\tFlagTakes\x12\x18\n" +
+	"\acountry\x18\x01 \x01(\tR\acountry\x12,\n" +
+	"\x04from\x18\x02 \x03(\v2\x18.planet.v1.PreviousTilesR\x04from\"A\n" +
+	"\rPreviousTiles\x12\x1a\n" +
+	"\bprevious\x18\x01 \x01(\tR\bprevious\x12\x14\n" +
+	"\x05tiles\x18\x02 \x01(\rR\x05tiles\"\xd8\x02\n" +
 	"\n" +
 	"BombLanded\x12\x18\n" +
 	"\acountry\x18\x01 \x01(\tR\acountry\x12\x17\n" +
 	"\atile_id\x18\x02 \x01(\rR\x06tileId\x12\x16\n" +
 	"\x06ground\x18\x03 \x01(\tR\x06ground\x12\x18\n" +
 	"\acleared\x18\x04 \x01(\rR\acleared\x127\n" +
-	"\tlanded_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\blandedAtB\xb3\x01\n" +
+	"\tlanded_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\blandedAt\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x06 \x01(\tR\taccountId\x12\x1a\n" +
+	"\bposition\x18\a \x01(\x04R\bposition\x12\x1f\n" +
+	"\vlandmass_id\x18\b \x01(\rR\n" +
+	"landmassId\x12.\n" +
+	"\agrounds\x18\t \x03(\v2\x14.planet.v1.GroundHitR\agrounds\x12\x17\n" +
+	"\x04fish\x18\n" +
+	" \x01(\x04H\x00R\x04fish\x88\x01\x01B\a\n" +
+	"\x05_fish\"9\n" +
+	"\tGroundHit\x12\x16\n" +
+	"\x06ground\x18\x01 \x01(\tR\x06ground\x12\x14\n" +
+	"\x05tiles\x18\x02 \x01(\rR\x05tiles\"\xea\x01\n" +
+	"\x0eFlagKnockedOut\x12\x18\n" +
+	"\acountry\x18\x01 \x01(\tR\acountry\x12\x0e\n" +
+	"\x02by\x18\x02 \x01(\tR\x02by\x12\x17\n" +
+	"\atile_id\x18\x03 \x01(\rR\x06tileId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x04 \x01(\tR\taccountId\x12\x18\n" +
+	"\acleared\x18\x05 \x01(\rR\acleared\x12@\n" +
+	"\x0eknocked_out_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\fknockedOutAt\x12\x1a\n" +
+	"\bposition\x18\a \x01(\x04R\bposition\"\xa5\x02\n" +
+	"\tFortified\x12\x18\n" +
+	"\acountry\x18\x01 \x01(\tR\acountry\x12\x1f\n" +
+	"\vlandmass_id\x18\x02 \x01(\rR\n" +
+	"landmassId\x12\x14\n" +
+	"\x05tiles\x18\x03 \x01(\rR\x05tiles\x12=\n" +
+	"\ffortified_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vfortifiedAt\x12\x16\n" +
+	"\x06ground\x18\x05 \x01(\tR\x06ground\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x06 \x01(\tR\taccountId\x12\x1a\n" +
+	"\bposition\x18\a \x01(\x04R\bposition\x12\x14\n" +
+	"\x05board\x18\b \x01(\tR\x05board\x12\x1f\n" +
+	"\vprovince_id\x18\t \x01(\rR\n" +
+	"provinceId\"\xd8\x01\n" +
+	"\rBoardSwitched\x12\x10\n" +
+	"\x03map\x18\x01 \x01(\tR\x03map\x12\x12\n" +
+	"\x04from\x18\x02 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x03 \x01(\tR\x02to\x12\x1d\n" +
+	"\n" +
+	"from_tiles\x18\x04 \x01(\rR\tfromTiles\x12\x19\n" +
+	"\bto_tiles\x18\x05 \x01(\rR\atoTiles\x12;\n" +
+	"\vswitched_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"switchedAt\x12\x1a\n" +
+	"\bposition\x18\a \x01(\x04R\bposition\"\xae\x01\n" +
+	"\n" +
+	"TilesMoved\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x18\n" +
+	"\acountry\x18\x02 \x01(\tR\acountry\x12\x14\n" +
+	"\x05tiles\x18\x03 \x01(\rR\x05tiles\x125\n" +
+	"\bmoved_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\amovedAt\x12\x1a\n" +
+	"\bposition\x18\x05 \x01(\x04R\bposition\"\xcf\x01\n" +
+	"\fShieldPlaced\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x17\n" +
+	"\atile_id\x18\x02 \x01(\rR\x06tileId\x12\x18\n" +
+	"\acountry\x18\x03 \x01(\tR\acountry\x12\x18\n" +
+	"\ashields\x18\x04 \x01(\rR\ashields\x127\n" +
+	"\tplaced_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bplacedAt\x12\x1a\n" +
+	"\bposition\x18\x06 \x01(\x04R\bposition\"\xca\x01\n" +
+	"\rShieldsStruck\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x18\n" +
+	"\acountry\x18\x02 \x01(\tR\acountry\x127\n" +
+	"\tstruck_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bstruckAt\x12\x1a\n" +
+	"\bposition\x18\x04 \x01(\x04R\bposition\x12+\n" +
+	"\x05tiles\x18\x05 \x03(\v2\x15.planet.v1.StruckTileR\x05tiles\"Q\n" +
+	"\n" +
+	"StruckTile\x12\x17\n" +
+	"\atile_id\x18\x01 \x01(\rR\x06tileId\x12\x14\n" +
+	"\x05index\x18\x02 \x01(\rR\x05index\x12\x14\n" +
+	"\x05owner\x18\x03 \x01(\tR\x05owner\"\x81\x03\n" +
+	"\n" +
+	"ClickTried\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x12\x16\n" +
+	"\x06linked\x18\x03 \x01(\bR\x06linked\x12\x17\n" +
+	"\atile_id\x18\x05 \x01(\rR\x06tileId\x12\x18\n" +
+	"\acountry\x18\x06 \x01(\tR\acountry\x125\n" +
+	"\btried_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\atriedAt\x121\n" +
+	"\aoutcome\x18\b \x01(\x0e2\x17.planet.v1.ClickOutcomeR\aoutcome\x12\x14\n" +
+	"\x05owner\x18\t \x01(\tR\x05owner\x121\n" +
+	"\bposition\x18\n" +
+	" \x01(\v2\x15.planet.v1.GlobePointR\bposition\x12\x14\n" +
+	"\x05tempo\x18\v \x01(\x01R\x05tempo\x12\x10\n" +
+	"\x03dry\x18\f \x01(\bR\x03dryJ\x04\b\x04\x10\x05R\x12account_created_at\"\x81\x01\n" +
+	"\aMapRead\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x12\n" +
+	"\x04maps\x18\x02 \x01(\x01R\x04maps\x12\x17\n" +
+	"\aoff_map\x18\x03 \x01(\bR\x06offMap\x123\n" +
+	"\aread_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"]\n" +
+	"\fStreamOpened\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x127\n" +
+	"\topened_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bopenedAt\"\xc1\x01\n" +
+	"\x11AllegiancePledged\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x18\n" +
+	"\acountry\x18\x02 \x01(\tR\acountry\x12\x1a\n" +
+	"\bprevious\x18\x03 \x01(\tR\bprevious\x129\n" +
+	"\n" +
+	"pledged_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tpledgedAt\x12\x1c\n" +
+	"\ttemporary\x18\x05 \x01(\bR\ttemporary\"\x80\x02\n" +
+	"\vRallyCalled\x12\x19\n" +
+	"\brally_id\x18\x01 \x01(\tR\arallyId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x12\x18\n" +
+	"\acountry\x18\x03 \x01(\tR\acountry\x12+\n" +
+	"\x05point\x18\x04 \x01(\v2\x15.planet.v1.GlobePointR\x05point\x12\x16\n" +
+	"\x06ground\x18\x05 \x01(\tR\x06ground\x12\x1f\n" +
+	"\vlandmass_id\x18\x06 \x01(\rR\n" +
+	"landmassId\x127\n" +
+	"\tcalled_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bcalledAt\"Q\n" +
+	"\n" +
+	"VoidStruck\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12$\n" +
+	"\x0estrikes_in_all\x18\x02 \x01(\x04R\fstrikesInAll\"d\n" +
+	"\n" +
+	"VoidPlayed\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x127\n" +
+	"\tplayed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bplayedAt*\xa8\x02\n" +
+	"\fClickOutcome\x12\x1d\n" +
+	"\x19CLICK_OUTCOME_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13CLICK_OUTCOME_TAKEN\x10\x01\x12\x18\n" +
+	"\x14CLICK_OUTCOME_STRUCK\x10\x02\x12\x1b\n" +
+	"\x17CLICK_OUTCOME_UNCHANGED\x10\x03\x12\x1b\n" +
+	"\x17CLICK_OUTCOME_THROTTLED\x10\x04\x12\x19\n" +
+	"\x15CLICK_OUTCOME_REFUSED\x10\x05\x12\x1c\n" +
+	"\x18CLICK_OUTCOME_OTHER_FLAG\x10\x06\x12\x19\n" +
+	"\x15CLICK_OUTCOME_INVALID\x10\a\x12\x18\n" +
+	"\x14CLICK_OUTCOME_FAILED\x10\b\x12\x1e\n" +
+	"\x1aCLICK_OUTCOME_OUT_OF_REACH\x10\tB\xb3\x01\n" +
 	"\rcom.planet.v1B\vEventsProtoP\x01ZPgithub.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1;planetv1\xa2\x02\x03PXX\xaa\x02\tPlanet.V1\xca\x02\tPlanet\\V1\xe2\x02\x15Planet\\V1\\GPBMetadata\xea\x02\n" +
 	"Planet::V1b\x06proto3"
 
@@ -199,20 +1949,64 @@ func file_planet_v1_events_proto_rawDescGZIP() []byte {
 	return file_planet_v1_events_proto_rawDescData
 }
 
-var file_planet_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_planet_v1_events_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_planet_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_planet_v1_events_proto_goTypes = []any{
-	(*TileTaken)(nil),             // 0: planet.v1.TileTaken
-	(*BombLanded)(nil),            // 1: planet.v1.BombLanded
-	(*timestamppb.Timestamp)(nil), // 2: google.protobuf.Timestamp
+	(ClickOutcome)(0),             // 0: planet.v1.ClickOutcome
+	(*TilesTaken)(nil),            // 1: planet.v1.TilesTaken
+	(*TakenTile)(nil),             // 2: planet.v1.TakenTile
+	(*TakesForgotten)(nil),        // 3: planet.v1.TakesForgotten
+	(*FlagTakes)(nil),             // 4: planet.v1.FlagTakes
+	(*PreviousTiles)(nil),         // 5: planet.v1.PreviousTiles
+	(*BombLanded)(nil),            // 6: planet.v1.BombLanded
+	(*GroundHit)(nil),             // 7: planet.v1.GroundHit
+	(*FlagKnockedOut)(nil),        // 8: planet.v1.FlagKnockedOut
+	(*Fortified)(nil),             // 9: planet.v1.Fortified
+	(*BoardSwitched)(nil),         // 10: planet.v1.BoardSwitched
+	(*TilesMoved)(nil),            // 11: planet.v1.TilesMoved
+	(*ShieldPlaced)(nil),          // 12: planet.v1.ShieldPlaced
+	(*ShieldsStruck)(nil),         // 13: planet.v1.ShieldsStruck
+	(*StruckTile)(nil),            // 14: planet.v1.StruckTile
+	(*ClickTried)(nil),            // 15: planet.v1.ClickTried
+	(*MapRead)(nil),               // 16: planet.v1.MapRead
+	(*StreamOpened)(nil),          // 17: planet.v1.StreamOpened
+	(*AllegiancePledged)(nil),     // 18: planet.v1.AllegiancePledged
+	(*RallyCalled)(nil),           // 19: planet.v1.RallyCalled
+	(*VoidStruck)(nil),            // 20: planet.v1.VoidStruck
+	(*VoidPlayed)(nil),            // 21: planet.v1.VoidPlayed
+	(*timestamppb.Timestamp)(nil), // 22: google.protobuf.Timestamp
+	(*GlobePoint)(nil),            // 23: planet.v1.GlobePoint
 }
 var file_planet_v1_events_proto_depIdxs = []int32{
-	2, // 0: planet.v1.TileTaken.taken_at:type_name -> google.protobuf.Timestamp
-	2, // 1: planet.v1.BombLanded.landed_at:type_name -> google.protobuf.Timestamp
-	2, // [2:2] is the sub-list for method output_type
-	2, // [2:2] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	22, // 0: planet.v1.TilesTaken.taken_at:type_name -> google.protobuf.Timestamp
+	2,  // 1: planet.v1.TilesTaken.tiles:type_name -> planet.v1.TakenTile
+	23, // 2: planet.v1.TakenTile.point:type_name -> planet.v1.GlobePoint
+	22, // 3: planet.v1.TakesForgotten.taken_at:type_name -> google.protobuf.Timestamp
+	4,  // 4: planet.v1.TakesForgotten.taken:type_name -> planet.v1.FlagTakes
+	5,  // 5: planet.v1.FlagTakes.from:type_name -> planet.v1.PreviousTiles
+	22, // 6: planet.v1.BombLanded.landed_at:type_name -> google.protobuf.Timestamp
+	7,  // 7: planet.v1.BombLanded.grounds:type_name -> planet.v1.GroundHit
+	22, // 8: planet.v1.FlagKnockedOut.knocked_out_at:type_name -> google.protobuf.Timestamp
+	22, // 9: planet.v1.Fortified.fortified_at:type_name -> google.protobuf.Timestamp
+	22, // 10: planet.v1.BoardSwitched.switched_at:type_name -> google.protobuf.Timestamp
+	22, // 11: planet.v1.TilesMoved.moved_at:type_name -> google.protobuf.Timestamp
+	22, // 12: planet.v1.ShieldPlaced.placed_at:type_name -> google.protobuf.Timestamp
+	22, // 13: planet.v1.ShieldsStruck.struck_at:type_name -> google.protobuf.Timestamp
+	14, // 14: planet.v1.ShieldsStruck.tiles:type_name -> planet.v1.StruckTile
+	22, // 15: planet.v1.ClickTried.tried_at:type_name -> google.protobuf.Timestamp
+	0,  // 16: planet.v1.ClickTried.outcome:type_name -> planet.v1.ClickOutcome
+	23, // 17: planet.v1.ClickTried.position:type_name -> planet.v1.GlobePoint
+	22, // 18: planet.v1.MapRead.read_at:type_name -> google.protobuf.Timestamp
+	22, // 19: planet.v1.StreamOpened.opened_at:type_name -> google.protobuf.Timestamp
+	22, // 20: planet.v1.AllegiancePledged.pledged_at:type_name -> google.protobuf.Timestamp
+	23, // 21: planet.v1.RallyCalled.point:type_name -> planet.v1.GlobePoint
+	22, // 22: planet.v1.RallyCalled.called_at:type_name -> google.protobuf.Timestamp
+	22, // 23: planet.v1.VoidPlayed.played_at:type_name -> google.protobuf.Timestamp
+	24, // [24:24] is the sub-list for method output_type
+	24, // [24:24] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_planet_v1_events_proto_init() }
@@ -220,18 +2014,21 @@ func file_planet_v1_events_proto_init() {
 	if File_planet_v1_events_proto != nil {
 		return
 	}
+	file_planet_v1_planet_proto_init()
+	file_planet_v1_events_proto_msgTypes[5].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_planet_v1_events_proto_rawDesc), len(file_planet_v1_events_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   2,
+			NumEnums:      1,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_planet_v1_events_proto_goTypes,
 		DependencyIndexes: file_planet_v1_events_proto_depIdxs,
+		EnumInfos:         file_planet_v1_events_proto_enumTypes,
 		MessageInfos:      file_planet_v1_events_proto_msgTypes,
 	}.Build()
 	File_planet_v1_events_proto = out.File

@@ -4,9 +4,12 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
+	planetv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/click_usecase"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/allegiancemessage"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/clickbudget"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/planetrefusal"
 )
 
 var callerErrors = []error{
@@ -16,8 +19,37 @@ var callerErrors = []error{
 }
 
 func toConnect(err error, out click_usecase.Out) error {
+	if errors.Is(err, clicks.ErrOccupationTarget) || errors.Is(err, clicks.ErrBonusesDisabled) {
+		refused := connect.NewError(connect.CodeAborted, err)
+		if feedback := advanceFeedback(out.Advance); feedback != nil {
+			if detail, detailErr := connect.NewErrorDetail(feedback); detailErr == nil {
+				refused.AddDetail(detail)
+			}
+		}
+		return refused
+	}
 	if errors.Is(err, clicks.ErrThrottled) {
 		return throttled(err, out)
+	}
+
+	if refused, ok := planetrefusal.Refusal(err); ok {
+		return refused
+	}
+
+	if refused, ok := planetrefusal.Locked(err); ok {
+		return refused
+	}
+
+	if refused, ok := allegiancemessage.Refusal(err); ok {
+		return refused
+	}
+
+	if errors.Is(err, clicks.ErrOutOfReach) {
+		refused := connect.NewError(connect.CodeFailedPrecondition, err)
+		if detail, detailErr := connect.NewErrorDetail(&planetv1.ReachRefusal{}); detailErr == nil {
+			refused.AddDetail(detail)
+		}
+		return refused
 	}
 
 	for _, callerError := range callerErrors {

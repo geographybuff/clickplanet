@@ -33,47 +33,99 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AdminServiceReassignCountryProcedure is the fully-qualified name of the AdminService's
-	// ReassignCountry RPC.
-	AdminServiceReassignCountryProcedure = "/planet.v1.AdminService/ReassignCountry"
 	// AdminServiceFindPlayersProcedure is the fully-qualified name of the AdminService's FindPlayers
 	// RPC.
 	AdminServiceFindPlayersProcedure = "/planet.v1.AdminService/FindPlayers"
 	// AdminServiceTopPlayersProcedure is the fully-qualified name of the AdminService's TopPlayers RPC.
 	AdminServiceTopPlayersProcedure = "/planet.v1.AdminService/TopPlayers"
-	// AdminServiceBanPlayerProcedure is the fully-qualified name of the AdminService's BanPlayer RPC.
-	AdminServiceBanPlayerProcedure = "/planet.v1.AdminService/BanPlayer"
-	// AdminServiceUnbanPlayerProcedure is the fully-qualified name of the AdminService's UnbanPlayer
-	// RPC.
-	AdminServiceUnbanPlayerProcedure = "/planet.v1.AdminService/UnbanPlayer"
 	// AdminServiceRevertPlayerProcedure is the fully-qualified name of the AdminService's RevertPlayer
 	// RPC.
 	AdminServiceRevertPlayerProcedure = "/planet.v1.AdminService/RevertPlayer"
-	// AdminServicePaintRandomTilesProcedure is the fully-qualified name of the AdminService's
-	// PaintRandomTiles RPC.
-	AdminServicePaintRandomTilesProcedure = "/planet.v1.AdminService/PaintRandomTiles"
-	// AdminServiceInspectPlayerProcedure is the fully-qualified name of the AdminService's
-	// InspectPlayer RPC.
-	AdminServiceInspectPlayerProcedure = "/planet.v1.AdminService/InspectPlayer"
+	// AdminServiceGetRevertsProcedure is the fully-qualified name of the AdminService's GetReverts RPC.
+	AdminServiceGetRevertsProcedure = "/planet.v1.AdminService/GetReverts"
 	// AdminServiceGrantChargesProcedure is the fully-qualified name of the AdminService's GrantCharges
 	// RPC.
 	AdminServiceGrantChargesProcedure = "/planet.v1.AdminService/GrantCharges"
 	// AdminServiceGetReplayProcedure is the fully-qualified name of the AdminService's GetReplay RPC.
 	AdminServiceGetReplayProcedure = "/planet.v1.AdminService/GetReplay"
+	// AdminServiceStreamReplayProcedure is the fully-qualified name of the AdminService's StreamReplay
+	// RPC.
+	AdminServiceStreamReplayProcedure = "/planet.v1.AdminService/StreamReplay"
+	// AdminServiceReleaseAllegianceProcedure is the fully-qualified name of the AdminService's
+	// ReleaseAllegiance RPC.
+	AdminServiceReleaseAllegianceProcedure = "/planet.v1.AdminService/ReleaseAllegiance"
+	// AdminServiceGetLedgerProcedure is the fully-qualified name of the AdminService's GetLedger RPC.
+	AdminServiceGetLedgerProcedure = "/planet.v1.AdminService/GetLedger"
+	// AdminServiceGetTerritoriesProcedure is the fully-qualified name of the AdminService's
+	// GetTerritories RPC.
+	AdminServiceGetTerritoriesProcedure = "/planet.v1.AdminService/GetTerritories"
+	// AdminServiceGetRulesProcedure is the fully-qualified name of the AdminService's GetRules RPC.
+	AdminServiceGetRulesProcedure = "/planet.v1.AdminService/GetRules"
+	// AdminServiceSaveRuleSetProcedure is the fully-qualified name of the AdminService's SaveRuleSet
+	// RPC.
+	AdminServiceSaveRuleSetProcedure = "/planet.v1.AdminService/SaveRuleSet"
+	// AdminServiceSwitchBoardProcedure is the fully-qualified name of the AdminService's SwitchBoard
+	// RPC.
+	AdminServiceSwitchBoardProcedure = "/planet.v1.AdminService/SwitchBoard"
+	// AdminServiceArchiveLedgerProcedure is the fully-qualified name of the AdminService's
+	// ArchiveLedger RPC.
+	AdminServiceArchiveLedgerProcedure = "/planet.v1.AdminService/ArchiveLedger"
 )
 
 // AdminServiceClient is a client for the planet.v1.AdminService service.
 type AdminServiceClient interface {
-	ReassignCountry(context.Context, *connect.Request[v1.ReassignCountryRequest]) (*connect.Response[v1.ReassignCountryResponse], error)
+	// Who took tiles for a flag, on one country's ground or the whole map, within the ledger's last 72 hours: one row
+	// per account on a scope, latest take first, with any running ban. A scope is an address over IPv4 and its /64 over
+	// IPv6. The scope and the account_id are what RevertPlayer and antibot's BanPlayer, UnbanPlayer and InspectPlayer
+	// take.
 	FindPlayers(context.Context, *connect.Request[v1.FindPlayersRequest]) (*connect.Response[v1.FindPlayersResponse], error)
+	// Who takes the most tiles, every flag and the whole map, within the ledger's last 72 hours: most takes first, then
+	// most tiles held. Many takes and few tiles held is a player painting and being painted over, a bot's usual shape.
 	TopPlayers(context.Context, *connect.Request[v1.TopPlayersRequest]) (*connect.Response[v1.TopPlayersResponse], error)
-	BanPlayer(context.Context, *connect.Request[v1.BanPlayerRequest]) (*connect.Response[v1.BanPlayerResponse], error)
-	UnbanPlayer(context.Context, *connect.Request[v1.UnbanPlayerRequest]) (*connect.Response[v1.UnbanPlayerResponse], error)
+	// Asks a revert of one player, and answers at once with its revert_id: the server keeps the ask, then runs it in the
+	// background, one revert at a time, and only while the world's map plays. GetReverts says when it ends and what it
+	// gave back, a minute or more later: a revert reads the season's whole ledger. A revert gives each tile of the map in
+	// play back to what it would show had the caller never played, when it still shows what the caller's takes made of
+	// it: its owner, and the shields the caller struck on it. Then it forgets the caller's takes, so every history shows
+	// none of them. An account reaches every take since the last reset, from every scope and on every board (a take a
+	// switch of board carried over too); a scope reaches the ledger's last 72 hours, since older takes keep no address.
+	// Run again, it gives back nothing more.
 	RevertPlayer(context.Context, *connect.Request[v1.RevertPlayerRequest]) (*connect.Response[v1.RevertPlayerResponse], error)
-	PaintRandomTiles(context.Context, *connect.Request[v1.PaintRandomTilesRequest]) (*connect.Response[v1.PaintRandomTilesResponse], error)
-	InspectPlayer(context.Context, *connect.Request[v1.InspectPlayerRequest]) (*connect.Response[v1.InspectPlayerResponse], error)
+	// The reverts asked of one player, the newest first, 20 at most: who asked, when, whether it was a dry run, where
+	// it stands, and what it counted and gave back. Read it again until the revert RevertPlayer answered ends.
+	GetReverts(context.Context, *connect.Request[v1.GetRevertsRequest]) (*connect.Response[v1.GetRevertsResponse], error)
+	// Gives one account bonus charges, as a caught box would, each kind up to what a hand holds of it under the rules in
+	// force, and none of a kind they turn off. before and after say what fit. The player sees them at once on the page.
 	GrantCharges(context.Context, *connect.Request[v1.GrantChargesRequest]) (*connect.Response[v1.GrantChargesResponse], error)
+	// The world's map as it was at since, and every act on it until until, for the clip generator; the acts on an arena's
+	// map are left out. Megabytes for a day, so the connector does not offer it.
 	GetReplay(context.Context, *connect.Request[v1.GetReplayRequest]) (*connect.Response[v1.GetReplayResponse], error)
+	StreamReplay(context.Context, *connect.Request[v1.GetReplayRequest]) (*connect.ServerStreamForClient[v1.GetReplayResponse], error)
+	// Lifts the account's hour of wait, so its next change of flag goes at once. A lock of the rules in force still holds.
+	ReleaseAllegiance(context.Context, *connect.Request[v1.ReleaseAllegianceRequest]) (*connect.Response[v1.ReleaseAllegianceResponse], error)
+	// Every change the live stream showed in a window of at most 72 hours, from postgres, and who made it, a page at a
+	// time.
+	GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error)
+	// InternalService/GetTerritories, for the admin page: the tiles each country holds now.
+	GetTerritories(context.Context, *connect.Request[v1.GetTerritoriesRequest]) (*connect.Response[v1.GetTerritoriesResponse], error)
+	// Every rule set postgres keeps, and the one the game plays now. SaveRuleSet changes one.
+	GetRules(context.Context, *connect.Request[v1.GetRulesRequest]) (*connect.Response[v1.GetRulesResponse], error)
+	// Makes a set, or replaces its values. A save of the set that plays now takes over at once.
+	SaveRuleSet(context.Context, *connect.Request[v1.SaveRuleSetRequest]) (*connect.Response[v1.SaveRuleSetResponse], error)
+	// Moves the world's map onto another board, its land carried over, once: each tile of the new board takes the flag
+	// and holder of the old tile it comes from, each old tile's shields are split across its new tiles, each mine moves
+	// to the new tile nearest it, live viruses end and fortify locks are settled again. Then every page reloads onto the
+	// new board. No take: nobody gains tiles, XP or a mission's progress. Refused while an arena is open, for a board
+	// this build does not carry or has no carry-over to, and for the board the map plays already. Run it with dry_run
+	// first: it answers the same counts and changes nothing.
+	SwitchBoard(context.Context, *connect.Request[v1.SwitchBoardRequest]) (*connect.Response[v1.SwitchBoardResponse], error)
+	// Moves the ledger's rows before a map reset to R2, a gzipped file of JSON lines at a time, each file's rows then
+	// deleted from postgres. It answers at once: the server does it in the background, a file a few seconds, and goes on
+	// after a restart. No revert reaches a row before the last reset, so none of them changes again. Call it only once
+	// the gamemaster kept the replay and the totals of every season before that reset: neither is built again from
+	// rows that left. A history or totals asked from before the reset are refused from then on. Run it with dry_run
+	// first: it answers the same counts and changes nothing.
+	ArchiveLedger(context.Context, *connect.Request[v1.ArchiveLedgerRequest]) (*connect.Response[v1.ArchiveLedgerResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the planet.v1.AdminService service. By default, it
@@ -87,34 +139,18 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	adminServiceMethods := v1.File_planet_v1_admin_proto.Services().ByName("AdminService").Methods()
 	return &adminServiceClient{
-		reassignCountry: connect.NewClient[v1.ReassignCountryRequest, v1.ReassignCountryResponse](
-			httpClient,
-			baseURL+AdminServiceReassignCountryProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("ReassignCountry")),
-			connect.WithClientOptions(opts...),
-		),
 		findPlayers: connect.NewClient[v1.FindPlayersRequest, v1.FindPlayersResponse](
 			httpClient,
 			baseURL+AdminServiceFindPlayersProcedure,
 			connect.WithSchema(adminServiceMethods.ByName("FindPlayers")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		topPlayers: connect.NewClient[v1.TopPlayersRequest, v1.TopPlayersResponse](
 			httpClient,
 			baseURL+AdminServiceTopPlayersProcedure,
 			connect.WithSchema(adminServiceMethods.ByName("TopPlayers")),
-			connect.WithClientOptions(opts...),
-		),
-		banPlayer: connect.NewClient[v1.BanPlayerRequest, v1.BanPlayerResponse](
-			httpClient,
-			baseURL+AdminServiceBanPlayerProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("BanPlayer")),
-			connect.WithClientOptions(opts...),
-		),
-		unbanPlayer: connect.NewClient[v1.UnbanPlayerRequest, v1.UnbanPlayerResponse](
-			httpClient,
-			baseURL+AdminServiceUnbanPlayerProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("UnbanPlayer")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		revertPlayer: connect.NewClient[v1.RevertPlayerRequest, v1.RevertPlayerResponse](
@@ -123,16 +159,11 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(adminServiceMethods.ByName("RevertPlayer")),
 			connect.WithClientOptions(opts...),
 		),
-		paintRandomTiles: connect.NewClient[v1.PaintRandomTilesRequest, v1.PaintRandomTilesResponse](
+		getReverts: connect.NewClient[v1.GetRevertsRequest, v1.GetRevertsResponse](
 			httpClient,
-			baseURL+AdminServicePaintRandomTilesProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("PaintRandomTiles")),
-			connect.WithClientOptions(opts...),
-		),
-		inspectPlayer: connect.NewClient[v1.InspectPlayerRequest, v1.InspectPlayerResponse](
-			httpClient,
-			baseURL+AdminServiceInspectPlayerProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("InspectPlayer")),
+			baseURL+AdminServiceGetRevertsProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetReverts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 		grantCharges: connect.NewClient[v1.GrantChargesRequest, v1.GrantChargesResponse](
@@ -145,6 +176,59 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+AdminServiceGetReplayProcedure,
 			connect.WithSchema(adminServiceMethods.ByName("GetReplay")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		streamReplay: connect.NewClient[v1.GetReplayRequest, v1.GetReplayResponse](
+			httpClient,
+			baseURL+AdminServiceStreamReplayProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("StreamReplay")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		releaseAllegiance: connect.NewClient[v1.ReleaseAllegianceRequest, v1.ReleaseAllegianceResponse](
+			httpClient,
+			baseURL+AdminServiceReleaseAllegianceProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ReleaseAllegiance")),
+			connect.WithClientOptions(opts...),
+		),
+		getLedger: connect.NewClient[v1.GetLedgerRequest, v1.GetLedgerResponse](
+			httpClient,
+			baseURL+AdminServiceGetLedgerProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetLedger")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getTerritories: connect.NewClient[v1.GetTerritoriesRequest, v1.GetTerritoriesResponse](
+			httpClient,
+			baseURL+AdminServiceGetTerritoriesProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetTerritories")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getRules: connect.NewClient[v1.GetRulesRequest, v1.GetRulesResponse](
+			httpClient,
+			baseURL+AdminServiceGetRulesProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetRules")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		saveRuleSet: connect.NewClient[v1.SaveRuleSetRequest, v1.SaveRuleSetResponse](
+			httpClient,
+			baseURL+AdminServiceSaveRuleSetProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SaveRuleSet")),
+			connect.WithClientOptions(opts...),
+		),
+		switchBoard: connect.NewClient[v1.SwitchBoardRequest, v1.SwitchBoardResponse](
+			httpClient,
+			baseURL+AdminServiceSwitchBoardProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SwitchBoard")),
+			connect.WithClientOptions(opts...),
+		),
+		archiveLedger: connect.NewClient[v1.ArchiveLedgerRequest, v1.ArchiveLedgerResponse](
+			httpClient,
+			baseURL+AdminServiceArchiveLedgerProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ArchiveLedger")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -152,21 +236,20 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	reassignCountry  *connect.Client[v1.ReassignCountryRequest, v1.ReassignCountryResponse]
-	findPlayers      *connect.Client[v1.FindPlayersRequest, v1.FindPlayersResponse]
-	topPlayers       *connect.Client[v1.TopPlayersRequest, v1.TopPlayersResponse]
-	banPlayer        *connect.Client[v1.BanPlayerRequest, v1.BanPlayerResponse]
-	unbanPlayer      *connect.Client[v1.UnbanPlayerRequest, v1.UnbanPlayerResponse]
-	revertPlayer     *connect.Client[v1.RevertPlayerRequest, v1.RevertPlayerResponse]
-	paintRandomTiles *connect.Client[v1.PaintRandomTilesRequest, v1.PaintRandomTilesResponse]
-	inspectPlayer    *connect.Client[v1.InspectPlayerRequest, v1.InspectPlayerResponse]
-	grantCharges     *connect.Client[v1.GrantChargesRequest, v1.GrantChargesResponse]
-	getReplay        *connect.Client[v1.GetReplayRequest, v1.GetReplayResponse]
-}
-
-// ReassignCountry calls planet.v1.AdminService.ReassignCountry.
-func (c *adminServiceClient) ReassignCountry(ctx context.Context, req *connect.Request[v1.ReassignCountryRequest]) (*connect.Response[v1.ReassignCountryResponse], error) {
-	return c.reassignCountry.CallUnary(ctx, req)
+	findPlayers       *connect.Client[v1.FindPlayersRequest, v1.FindPlayersResponse]
+	topPlayers        *connect.Client[v1.TopPlayersRequest, v1.TopPlayersResponse]
+	revertPlayer      *connect.Client[v1.RevertPlayerRequest, v1.RevertPlayerResponse]
+	getReverts        *connect.Client[v1.GetRevertsRequest, v1.GetRevertsResponse]
+	grantCharges      *connect.Client[v1.GrantChargesRequest, v1.GrantChargesResponse]
+	getReplay         *connect.Client[v1.GetReplayRequest, v1.GetReplayResponse]
+	streamReplay      *connect.Client[v1.GetReplayRequest, v1.GetReplayResponse]
+	releaseAllegiance *connect.Client[v1.ReleaseAllegianceRequest, v1.ReleaseAllegianceResponse]
+	getLedger         *connect.Client[v1.GetLedgerRequest, v1.GetLedgerResponse]
+	getTerritories    *connect.Client[v1.GetTerritoriesRequest, v1.GetTerritoriesResponse]
+	getRules          *connect.Client[v1.GetRulesRequest, v1.GetRulesResponse]
+	saveRuleSet       *connect.Client[v1.SaveRuleSetRequest, v1.SaveRuleSetResponse]
+	switchBoard       *connect.Client[v1.SwitchBoardRequest, v1.SwitchBoardResponse]
+	archiveLedger     *connect.Client[v1.ArchiveLedgerRequest, v1.ArchiveLedgerResponse]
 }
 
 // FindPlayers calls planet.v1.AdminService.FindPlayers.
@@ -179,29 +262,14 @@ func (c *adminServiceClient) TopPlayers(ctx context.Context, req *connect.Reques
 	return c.topPlayers.CallUnary(ctx, req)
 }
 
-// BanPlayer calls planet.v1.AdminService.BanPlayer.
-func (c *adminServiceClient) BanPlayer(ctx context.Context, req *connect.Request[v1.BanPlayerRequest]) (*connect.Response[v1.BanPlayerResponse], error) {
-	return c.banPlayer.CallUnary(ctx, req)
-}
-
-// UnbanPlayer calls planet.v1.AdminService.UnbanPlayer.
-func (c *adminServiceClient) UnbanPlayer(ctx context.Context, req *connect.Request[v1.UnbanPlayerRequest]) (*connect.Response[v1.UnbanPlayerResponse], error) {
-	return c.unbanPlayer.CallUnary(ctx, req)
-}
-
 // RevertPlayer calls planet.v1.AdminService.RevertPlayer.
 func (c *adminServiceClient) RevertPlayer(ctx context.Context, req *connect.Request[v1.RevertPlayerRequest]) (*connect.Response[v1.RevertPlayerResponse], error) {
 	return c.revertPlayer.CallUnary(ctx, req)
 }
 
-// PaintRandomTiles calls planet.v1.AdminService.PaintRandomTiles.
-func (c *adminServiceClient) PaintRandomTiles(ctx context.Context, req *connect.Request[v1.PaintRandomTilesRequest]) (*connect.Response[v1.PaintRandomTilesResponse], error) {
-	return c.paintRandomTiles.CallUnary(ctx, req)
-}
-
-// InspectPlayer calls planet.v1.AdminService.InspectPlayer.
-func (c *adminServiceClient) InspectPlayer(ctx context.Context, req *connect.Request[v1.InspectPlayerRequest]) (*connect.Response[v1.InspectPlayerResponse], error) {
-	return c.inspectPlayer.CallUnary(ctx, req)
+// GetReverts calls planet.v1.AdminService.GetReverts.
+func (c *adminServiceClient) GetReverts(ctx context.Context, req *connect.Request[v1.GetRevertsRequest]) (*connect.Response[v1.GetRevertsResponse], error) {
+	return c.getReverts.CallUnary(ctx, req)
 }
 
 // GrantCharges calls planet.v1.AdminService.GrantCharges.
@@ -214,18 +282,100 @@ func (c *adminServiceClient) GetReplay(ctx context.Context, req *connect.Request
 	return c.getReplay.CallUnary(ctx, req)
 }
 
+// StreamReplay calls planet.v1.AdminService.StreamReplay.
+func (c *adminServiceClient) StreamReplay(ctx context.Context, req *connect.Request[v1.GetReplayRequest]) (*connect.ServerStreamForClient[v1.GetReplayResponse], error) {
+	return c.streamReplay.CallServerStream(ctx, req)
+}
+
+// ReleaseAllegiance calls planet.v1.AdminService.ReleaseAllegiance.
+func (c *adminServiceClient) ReleaseAllegiance(ctx context.Context, req *connect.Request[v1.ReleaseAllegianceRequest]) (*connect.Response[v1.ReleaseAllegianceResponse], error) {
+	return c.releaseAllegiance.CallUnary(ctx, req)
+}
+
+// GetLedger calls planet.v1.AdminService.GetLedger.
+func (c *adminServiceClient) GetLedger(ctx context.Context, req *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error) {
+	return c.getLedger.CallUnary(ctx, req)
+}
+
+// GetTerritories calls planet.v1.AdminService.GetTerritories.
+func (c *adminServiceClient) GetTerritories(ctx context.Context, req *connect.Request[v1.GetTerritoriesRequest]) (*connect.Response[v1.GetTerritoriesResponse], error) {
+	return c.getTerritories.CallUnary(ctx, req)
+}
+
+// GetRules calls planet.v1.AdminService.GetRules.
+func (c *adminServiceClient) GetRules(ctx context.Context, req *connect.Request[v1.GetRulesRequest]) (*connect.Response[v1.GetRulesResponse], error) {
+	return c.getRules.CallUnary(ctx, req)
+}
+
+// SaveRuleSet calls planet.v1.AdminService.SaveRuleSet.
+func (c *adminServiceClient) SaveRuleSet(ctx context.Context, req *connect.Request[v1.SaveRuleSetRequest]) (*connect.Response[v1.SaveRuleSetResponse], error) {
+	return c.saveRuleSet.CallUnary(ctx, req)
+}
+
+// SwitchBoard calls planet.v1.AdminService.SwitchBoard.
+func (c *adminServiceClient) SwitchBoard(ctx context.Context, req *connect.Request[v1.SwitchBoardRequest]) (*connect.Response[v1.SwitchBoardResponse], error) {
+	return c.switchBoard.CallUnary(ctx, req)
+}
+
+// ArchiveLedger calls planet.v1.AdminService.ArchiveLedger.
+func (c *adminServiceClient) ArchiveLedger(ctx context.Context, req *connect.Request[v1.ArchiveLedgerRequest]) (*connect.Response[v1.ArchiveLedgerResponse], error) {
+	return c.archiveLedger.CallUnary(ctx, req)
+}
+
 // AdminServiceHandler is an implementation of the planet.v1.AdminService service.
 type AdminServiceHandler interface {
-	ReassignCountry(context.Context, *connect.Request[v1.ReassignCountryRequest]) (*connect.Response[v1.ReassignCountryResponse], error)
+	// Who took tiles for a flag, on one country's ground or the whole map, within the ledger's last 72 hours: one row
+	// per account on a scope, latest take first, with any running ban. A scope is an address over IPv4 and its /64 over
+	// IPv6. The scope and the account_id are what RevertPlayer and antibot's BanPlayer, UnbanPlayer and InspectPlayer
+	// take.
 	FindPlayers(context.Context, *connect.Request[v1.FindPlayersRequest]) (*connect.Response[v1.FindPlayersResponse], error)
+	// Who takes the most tiles, every flag and the whole map, within the ledger's last 72 hours: most takes first, then
+	// most tiles held. Many takes and few tiles held is a player painting and being painted over, a bot's usual shape.
 	TopPlayers(context.Context, *connect.Request[v1.TopPlayersRequest]) (*connect.Response[v1.TopPlayersResponse], error)
-	BanPlayer(context.Context, *connect.Request[v1.BanPlayerRequest]) (*connect.Response[v1.BanPlayerResponse], error)
-	UnbanPlayer(context.Context, *connect.Request[v1.UnbanPlayerRequest]) (*connect.Response[v1.UnbanPlayerResponse], error)
+	// Asks a revert of one player, and answers at once with its revert_id: the server keeps the ask, then runs it in the
+	// background, one revert at a time, and only while the world's map plays. GetReverts says when it ends and what it
+	// gave back, a minute or more later: a revert reads the season's whole ledger. A revert gives each tile of the map in
+	// play back to what it would show had the caller never played, when it still shows what the caller's takes made of
+	// it: its owner, and the shields the caller struck on it. Then it forgets the caller's takes, so every history shows
+	// none of them. An account reaches every take since the last reset, from every scope and on every board (a take a
+	// switch of board carried over too); a scope reaches the ledger's last 72 hours, since older takes keep no address.
+	// Run again, it gives back nothing more.
 	RevertPlayer(context.Context, *connect.Request[v1.RevertPlayerRequest]) (*connect.Response[v1.RevertPlayerResponse], error)
-	PaintRandomTiles(context.Context, *connect.Request[v1.PaintRandomTilesRequest]) (*connect.Response[v1.PaintRandomTilesResponse], error)
-	InspectPlayer(context.Context, *connect.Request[v1.InspectPlayerRequest]) (*connect.Response[v1.InspectPlayerResponse], error)
+	// The reverts asked of one player, the newest first, 20 at most: who asked, when, whether it was a dry run, where
+	// it stands, and what it counted and gave back. Read it again until the revert RevertPlayer answered ends.
+	GetReverts(context.Context, *connect.Request[v1.GetRevertsRequest]) (*connect.Response[v1.GetRevertsResponse], error)
+	// Gives one account bonus charges, as a caught box would, each kind up to what a hand holds of it under the rules in
+	// force, and none of a kind they turn off. before and after say what fit. The player sees them at once on the page.
 	GrantCharges(context.Context, *connect.Request[v1.GrantChargesRequest]) (*connect.Response[v1.GrantChargesResponse], error)
+	// The world's map as it was at since, and every act on it until until, for the clip generator; the acts on an arena's
+	// map are left out. Megabytes for a day, so the connector does not offer it.
 	GetReplay(context.Context, *connect.Request[v1.GetReplayRequest]) (*connect.Response[v1.GetReplayResponse], error)
+	StreamReplay(context.Context, *connect.Request[v1.GetReplayRequest], *connect.ServerStream[v1.GetReplayResponse]) error
+	// Lifts the account's hour of wait, so its next change of flag goes at once. A lock of the rules in force still holds.
+	ReleaseAllegiance(context.Context, *connect.Request[v1.ReleaseAllegianceRequest]) (*connect.Response[v1.ReleaseAllegianceResponse], error)
+	// Every change the live stream showed in a window of at most 72 hours, from postgres, and who made it, a page at a
+	// time.
+	GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error)
+	// InternalService/GetTerritories, for the admin page: the tiles each country holds now.
+	GetTerritories(context.Context, *connect.Request[v1.GetTerritoriesRequest]) (*connect.Response[v1.GetTerritoriesResponse], error)
+	// Every rule set postgres keeps, and the one the game plays now. SaveRuleSet changes one.
+	GetRules(context.Context, *connect.Request[v1.GetRulesRequest]) (*connect.Response[v1.GetRulesResponse], error)
+	// Makes a set, or replaces its values. A save of the set that plays now takes over at once.
+	SaveRuleSet(context.Context, *connect.Request[v1.SaveRuleSetRequest]) (*connect.Response[v1.SaveRuleSetResponse], error)
+	// Moves the world's map onto another board, its land carried over, once: each tile of the new board takes the flag
+	// and holder of the old tile it comes from, each old tile's shields are split across its new tiles, each mine moves
+	// to the new tile nearest it, live viruses end and fortify locks are settled again. Then every page reloads onto the
+	// new board. No take: nobody gains tiles, XP or a mission's progress. Refused while an arena is open, for a board
+	// this build does not carry or has no carry-over to, and for the board the map plays already. Run it with dry_run
+	// first: it answers the same counts and changes nothing.
+	SwitchBoard(context.Context, *connect.Request[v1.SwitchBoardRequest]) (*connect.Response[v1.SwitchBoardResponse], error)
+	// Moves the ledger's rows before a map reset to R2, a gzipped file of JSON lines at a time, each file's rows then
+	// deleted from postgres. It answers at once: the server does it in the background, a file a few seconds, and goes on
+	// after a restart. No revert reaches a row before the last reset, so none of them changes again. Call it only once
+	// the gamemaster kept the replay and the totals of every season before that reset: neither is built again from
+	// rows that left. A history or totals asked from before the reset are refused from then on. Run it with dry_run
+	// first: it answers the same counts and changes nothing.
+	ArchiveLedger(context.Context, *connect.Request[v1.ArchiveLedgerRequest]) (*connect.Response[v1.ArchiveLedgerResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -235,34 +385,18 @@ type AdminServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	adminServiceMethods := v1.File_planet_v1_admin_proto.Services().ByName("AdminService").Methods()
-	adminServiceReassignCountryHandler := connect.NewUnaryHandler(
-		AdminServiceReassignCountryProcedure,
-		svc.ReassignCountry,
-		connect.WithSchema(adminServiceMethods.ByName("ReassignCountry")),
-		connect.WithHandlerOptions(opts...),
-	)
 	adminServiceFindPlayersHandler := connect.NewUnaryHandler(
 		AdminServiceFindPlayersProcedure,
 		svc.FindPlayers,
 		connect.WithSchema(adminServiceMethods.ByName("FindPlayers")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	adminServiceTopPlayersHandler := connect.NewUnaryHandler(
 		AdminServiceTopPlayersProcedure,
 		svc.TopPlayers,
 		connect.WithSchema(adminServiceMethods.ByName("TopPlayers")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceBanPlayerHandler := connect.NewUnaryHandler(
-		AdminServiceBanPlayerProcedure,
-		svc.BanPlayer,
-		connect.WithSchema(adminServiceMethods.ByName("BanPlayer")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceUnbanPlayerHandler := connect.NewUnaryHandler(
-		AdminServiceUnbanPlayerProcedure,
-		svc.UnbanPlayer,
-		connect.WithSchema(adminServiceMethods.ByName("UnbanPlayer")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	adminServiceRevertPlayerHandler := connect.NewUnaryHandler(
@@ -271,16 +405,11 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(adminServiceMethods.ByName("RevertPlayer")),
 		connect.WithHandlerOptions(opts...),
 	)
-	adminServicePaintRandomTilesHandler := connect.NewUnaryHandler(
-		AdminServicePaintRandomTilesProcedure,
-		svc.PaintRandomTiles,
-		connect.WithSchema(adminServiceMethods.ByName("PaintRandomTiles")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adminServiceInspectPlayerHandler := connect.NewUnaryHandler(
-		AdminServiceInspectPlayerProcedure,
-		svc.InspectPlayer,
-		connect.WithSchema(adminServiceMethods.ByName("InspectPlayer")),
+	adminServiceGetRevertsHandler := connect.NewUnaryHandler(
+		AdminServiceGetRevertsProcedure,
+		svc.GetReverts,
+		connect.WithSchema(adminServiceMethods.ByName("GetReverts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	adminServiceGrantChargesHandler := connect.NewUnaryHandler(
@@ -293,30 +422,91 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 		AdminServiceGetReplayProcedure,
 		svc.GetReplay,
 		connect.WithSchema(adminServiceMethods.ByName("GetReplay")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceStreamReplayHandler := connect.NewServerStreamHandler(
+		AdminServiceStreamReplayProcedure,
+		svc.StreamReplay,
+		connect.WithSchema(adminServiceMethods.ByName("StreamReplay")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceReleaseAllegianceHandler := connect.NewUnaryHandler(
+		AdminServiceReleaseAllegianceProcedure,
+		svc.ReleaseAllegiance,
+		connect.WithSchema(adminServiceMethods.ByName("ReleaseAllegiance")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetLedgerHandler := connect.NewUnaryHandler(
+		AdminServiceGetLedgerProcedure,
+		svc.GetLedger,
+		connect.WithSchema(adminServiceMethods.ByName("GetLedger")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetTerritoriesHandler := connect.NewUnaryHandler(
+		AdminServiceGetTerritoriesProcedure,
+		svc.GetTerritories,
+		connect.WithSchema(adminServiceMethods.ByName("GetTerritories")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetRulesHandler := connect.NewUnaryHandler(
+		AdminServiceGetRulesProcedure,
+		svc.GetRules,
+		connect.WithSchema(adminServiceMethods.ByName("GetRules")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceSaveRuleSetHandler := connect.NewUnaryHandler(
+		AdminServiceSaveRuleSetProcedure,
+		svc.SaveRuleSet,
+		connect.WithSchema(adminServiceMethods.ByName("SaveRuleSet")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceSwitchBoardHandler := connect.NewUnaryHandler(
+		AdminServiceSwitchBoardProcedure,
+		svc.SwitchBoard,
+		connect.WithSchema(adminServiceMethods.ByName("SwitchBoard")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceArchiveLedgerHandler := connect.NewUnaryHandler(
+		AdminServiceArchiveLedgerProcedure,
+		svc.ArchiveLedger,
+		connect.WithSchema(adminServiceMethods.ByName("ArchiveLedger")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/planet.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case AdminServiceReassignCountryProcedure:
-			adminServiceReassignCountryHandler.ServeHTTP(w, r)
 		case AdminServiceFindPlayersProcedure:
 			adminServiceFindPlayersHandler.ServeHTTP(w, r)
 		case AdminServiceTopPlayersProcedure:
 			adminServiceTopPlayersHandler.ServeHTTP(w, r)
-		case AdminServiceBanPlayerProcedure:
-			adminServiceBanPlayerHandler.ServeHTTP(w, r)
-		case AdminServiceUnbanPlayerProcedure:
-			adminServiceUnbanPlayerHandler.ServeHTTP(w, r)
 		case AdminServiceRevertPlayerProcedure:
 			adminServiceRevertPlayerHandler.ServeHTTP(w, r)
-		case AdminServicePaintRandomTilesProcedure:
-			adminServicePaintRandomTilesHandler.ServeHTTP(w, r)
-		case AdminServiceInspectPlayerProcedure:
-			adminServiceInspectPlayerHandler.ServeHTTP(w, r)
+		case AdminServiceGetRevertsProcedure:
+			adminServiceGetRevertsHandler.ServeHTTP(w, r)
 		case AdminServiceGrantChargesProcedure:
 			adminServiceGrantChargesHandler.ServeHTTP(w, r)
 		case AdminServiceGetReplayProcedure:
 			adminServiceGetReplayHandler.ServeHTTP(w, r)
+		case AdminServiceStreamReplayProcedure:
+			adminServiceStreamReplayHandler.ServeHTTP(w, r)
+		case AdminServiceReleaseAllegianceProcedure:
+			adminServiceReleaseAllegianceHandler.ServeHTTP(w, r)
+		case AdminServiceGetLedgerProcedure:
+			adminServiceGetLedgerHandler.ServeHTTP(w, r)
+		case AdminServiceGetTerritoriesProcedure:
+			adminServiceGetTerritoriesHandler.ServeHTTP(w, r)
+		case AdminServiceGetRulesProcedure:
+			adminServiceGetRulesHandler.ServeHTTP(w, r)
+		case AdminServiceSaveRuleSetProcedure:
+			adminServiceSaveRuleSetHandler.ServeHTTP(w, r)
+		case AdminServiceSwitchBoardProcedure:
+			adminServiceSwitchBoardHandler.ServeHTTP(w, r)
+		case AdminServiceArchiveLedgerProcedure:
+			adminServiceArchiveLedgerHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -326,10 +516,6 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 // UnimplementedAdminServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAdminServiceHandler struct{}
 
-func (UnimplementedAdminServiceHandler) ReassignCountry(context.Context, *connect.Request[v1.ReassignCountryRequest]) (*connect.Response[v1.ReassignCountryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.ReassignCountry is not implemented"))
-}
-
 func (UnimplementedAdminServiceHandler) FindPlayers(context.Context, *connect.Request[v1.FindPlayersRequest]) (*connect.Response[v1.FindPlayersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.FindPlayers is not implemented"))
 }
@@ -338,24 +524,12 @@ func (UnimplementedAdminServiceHandler) TopPlayers(context.Context, *connect.Req
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.TopPlayers is not implemented"))
 }
 
-func (UnimplementedAdminServiceHandler) BanPlayer(context.Context, *connect.Request[v1.BanPlayerRequest]) (*connect.Response[v1.BanPlayerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.BanPlayer is not implemented"))
-}
-
-func (UnimplementedAdminServiceHandler) UnbanPlayer(context.Context, *connect.Request[v1.UnbanPlayerRequest]) (*connect.Response[v1.UnbanPlayerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.UnbanPlayer is not implemented"))
-}
-
 func (UnimplementedAdminServiceHandler) RevertPlayer(context.Context, *connect.Request[v1.RevertPlayerRequest]) (*connect.Response[v1.RevertPlayerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.RevertPlayer is not implemented"))
 }
 
-func (UnimplementedAdminServiceHandler) PaintRandomTiles(context.Context, *connect.Request[v1.PaintRandomTilesRequest]) (*connect.Response[v1.PaintRandomTilesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.PaintRandomTiles is not implemented"))
-}
-
-func (UnimplementedAdminServiceHandler) InspectPlayer(context.Context, *connect.Request[v1.InspectPlayerRequest]) (*connect.Response[v1.InspectPlayerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.InspectPlayer is not implemented"))
+func (UnimplementedAdminServiceHandler) GetReverts(context.Context, *connect.Request[v1.GetRevertsRequest]) (*connect.Response[v1.GetRevertsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.GetReverts is not implemented"))
 }
 
 func (UnimplementedAdminServiceHandler) GrantCharges(context.Context, *connect.Request[v1.GrantChargesRequest]) (*connect.Response[v1.GrantChargesResponse], error) {
@@ -364,4 +538,36 @@ func (UnimplementedAdminServiceHandler) GrantCharges(context.Context, *connect.R
 
 func (UnimplementedAdminServiceHandler) GetReplay(context.Context, *connect.Request[v1.GetReplayRequest]) (*connect.Response[v1.GetReplayResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.GetReplay is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) StreamReplay(context.Context, *connect.Request[v1.GetReplayRequest], *connect.ServerStream[v1.GetReplayResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.StreamReplay is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ReleaseAllegiance(context.Context, *connect.Request[v1.ReleaseAllegianceRequest]) (*connect.Response[v1.ReleaseAllegianceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.ReleaseAllegiance is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetLedger(context.Context, *connect.Request[v1.GetLedgerRequest]) (*connect.Response[v1.GetLedgerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.GetLedger is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetTerritories(context.Context, *connect.Request[v1.GetTerritoriesRequest]) (*connect.Response[v1.GetTerritoriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.GetTerritories is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetRules(context.Context, *connect.Request[v1.GetRulesRequest]) (*connect.Response[v1.GetRulesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.GetRules is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SaveRuleSet(context.Context, *connect.Request[v1.SaveRuleSetRequest]) (*connect.Response[v1.SaveRuleSetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.SaveRuleSet is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SwitchBoard(context.Context, *connect.Request[v1.SwitchBoardRequest]) (*connect.Response[v1.SwitchBoardResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.SwitchBoard is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ArchiveLedger(context.Context, *connect.Request[v1.ArchiveLedgerRequest]) (*connect.Response[v1.ArchiveLedgerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("planet.v1.AdminService.ArchiveLedger is not implemented"))
 }

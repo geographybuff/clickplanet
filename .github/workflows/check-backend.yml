@@ -7,14 +7,29 @@ on:
       - 'apps/backend/**'
       - 'proto/**'
       - 'quiz/**'
+      - 'docs/moderation.md'
+      - 'apps/frontend/static/countries/countries.json'
+      - 'deploy/**'
       - '.github/workflows/check-backend.yml'
   pull_request:
     paths:
       - 'apps/backend/**'
       - 'proto/**'
       - 'quiz/**'
+      - 'docs/moderation.md'
+      - 'apps/frontend/static/countries/countries.json'
+      - 'deploy/**'
       - '.github/workflows/check-backend.yml'
   workflow_dispatch:
+
+# Superseding a pull request must not queue another six runners behind its old commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Compile the same objects as make test, including when vet and the linter load packages.
+env:
+  GOFLAGS: -trimpath
 
 defaults:
   run:
@@ -24,38 +39,146 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
 
-      - uses: actions/setup-go@v5
+      - &setup-go
+        uses: actions/setup-go@v6
         with:
           go-version-file: apps/backend/go.mod
-          cache-dependency-path: apps/backend/go.sum
+          cache: false
+
+      # Only the full build and vet seed this cache. With setup-go a small job like the
+      # deployment's migration check could populate it first, leaving everything else cold.
+      - &restore-build
+        uses: actions/cache/restore@v6
+        id: build
+        with:
+          path: &build-paths |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: backend-build-${{ runner.os }}-${{ hashFiles('apps/backend/go.mod', 'apps/backend/go.sum') }}
+          restore-keys: backend-build-${{ runner.os }}-
 
       - run: go build ./...
 
       - run: go vet -tags testing ./...
 
-      - run: make test
-
       - run: make deadcode
 
       - run: make check-quiz
 
+      - run: make check-flags
+
+      - run: make check-moderation
+
+      # A pull request's HEAD is its merge commit: HEAD^1 is main as it is now. On main, the deploy checks instead.
+      - run: make check-migrations BASE=${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+
+      # Compile the smoke stack's test dependencies once, including testcontainers.
+      # This seeds the shared archive without linking a test binary or caching a result.
+      - run: make check-compile
+        if: &seed-build github.ref == 'refs/heads/main' && steps.build.outputs.cache-hit != 'true'
+
+      - uses: actions/cache/save@v6
+        if: *seed-build
+        with:
+          path: *build-paths
+          key: ${{ steps.build.outputs.cache-primary-key }}
+
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-go@v5
+      - *setup-go
+      - *restore-build
+
+      # The action normally keeps the first analysis for a week. Refresh the
+      # package facts from each green main instead, still linting the whole tree.
+      - uses: actions/cache/restore@v6
+        id: analysis
         with:
-          go-version-file: apps/backend/go.mod
-          cache-dependency-path: apps/backend/go.sum
+          path: ~/.cache/golangci-lint
+          key: backend-lint-${{ runner.os }}-${{ github.sha }}
+          restore-keys: backend-lint-${{ runner.os }}-
 
-      # version must match GOLANGCI_LINT_VERSION in apps/backend/Makefile.
+      # The hooks' make targets read the same .golangci-lint-version and go.mod's Go.
       - uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.13.1
+          skip-cache: true
+          version-file: .golangci-lint-version
           working-directory: apps/backend
 
-      - run: make check-format
-        working-directory: apps/backend
+      - name: Check formatting with the linter the action just installed
+        run: |
+          lint=$(command -v golangci-lint)
+          make check-format GOLANGCI_LINT_BIN="$lint"
+
+      - run: make check-conventions
+
+      - uses: actions/cache/save@v6
+        if: github.ref == 'refs/heads/main' && steps.analysis.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/golangci-lint
+          key: ${{ steps.analysis.outputs.cache-primary-key }}
+
+  # One runner spent most of its time linking the test binaries: each of these links and runs a share of the packages.
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 1, 2, 3, 4, 5, 6 ]
+    steps:
+      - uses: actions/checkout@v5
+
+      - *setup-go
+      - *restore-build
+
+      # Only PRs reuse test results. Main and manual runs start with a build cache
+      # that has never run a test. Go rechecks each test's inputs on every cache hit.
+      - uses: actions/cache/restore@v6
+        if: github.event_name == 'pull_request'
+        with:
+          path: ~/.cache/go-build
+          key: &shard-key backend-test-${{ runner.os }}-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: backend-test-${{ runner.os }}-${{ matrix.shard }}-
+
+      # Hard links let us keep just what this shard adds, without six more copies
+      # of the shared cache. Both archives restore directly into Go's cache.
+      # Wait for the shared archive to exist before saving any shard. On the first
+      # run a missing baseline would make every shard upload the entire build.
+      - name: Remember the shared objects
+        if: &save-shard github.ref == 'refs/heads/main' && steps.build.outputs.cache-hit == 'true'
+        run: |
+          mkdir -p ~/.cache/go-build
+          cp -al ~/.cache/go-build ~/.cache/go-before
+
+      # Parallel packages can race to pull the same images. Use the same
+      # official tags from Docker Hub when ECR is over quota.
+      - name: prepare the PostgreSQL and Redis test images
+        run: |
+          for image in postgres:16-alpine redis:7.4-alpine; do
+            mirror=public.ecr.aws/docker/library/$image
+            if ! docker pull "$mirror"; then
+              docker pull "docker.io/library/$image"
+              docker tag "docker.io/library/$image" "$mirror"
+            fi
+          done
+
+      - run: make test SHARD=${{ matrix.shard }}/${{ strategy.job-total }}
+
+      - name: Keep only new objects and results
+        if: *save-shard
+        run: |
+          cd ~/.cache
+          mv go-build go-after
+          rsync -a --compare-dest="$PWD/go-before" go-after/ go-build/
+
+      - uses: actions/cache/save@v6
+        if: *save-shard
+        with:
+          path: ~/.cache/go-build
+          key: *shard-key

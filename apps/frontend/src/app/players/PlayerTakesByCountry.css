@@ -1,0 +1,105 @@
+.player-takes-by-country {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+}
+
+.player-countries {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 10px var(--space-3);
+}
+
+.player-countries-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-shrink: 0;
+}
+
+.player-countries-flags {
+    display: flex;
+    align-items: center;
+    gap: 0.25em;
+}
+
+.player-countries-flags .country-flag {
+    margin-inline-end: 0;
+}
+
+.player-countries-heading {
+    margin: 0 0 var(--space-1);
+    text-align: start;
+    font-family: var(--font-text);
+    font-weight: var(--weight-text);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+}
+
+.player-countries-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.player-countries-line {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    padding-top: calc(2px - var(--display-sink));
+    padding-bottom: var(--display-sink);
+    font-family: var(--font-display);
+    font-size: var(--display-s);
+    line-height: 1.2;
+    color: var(--text);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
+}
+
+.player-countries-line .country-flag {
+    flex-shrink: 0;
+    margin-inline-end: 0;
+}
+
+.player-countries-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.player-countries-tiles {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.player-countries-bar {
+    height: 12px;
+    margin-top: 4px;
+}
+
+@media (max-width: 768px), (max-height: 600px) {
+    .player-takes-by-country {
+        grid-auto-flow: row;
+    }
+}
+
+/* Side by side, a column is 160 px: "United States" was cut to "United St…". The name wraps instead. */
+@media (min-width: 769px) and (min-height: 601px) {
+    .player-countries-name {
+        overflow: visible;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}

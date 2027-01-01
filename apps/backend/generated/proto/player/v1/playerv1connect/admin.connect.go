@@ -33,18 +33,49 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AdminServiceReconcileTitlesProcedure is the fully-qualified name of the AdminService's
-	// ReconcileTitles RPC.
-	AdminServiceReconcileTitlesProcedure = "/player.v1.AdminService/ReconcileTitles"
-	// AdminServiceNameAccountsProcedure is the fully-qualified name of the AdminService's NameAccounts
+	// AdminServiceGetPlayersProcedure is the fully-qualified name of the AdminService's GetPlayers RPC.
+	AdminServiceGetPlayersProcedure = "/player.v1.AdminService/GetPlayers"
+	// AdminServiceGetPlayerProcedure is the fully-qualified name of the AdminService's GetPlayer RPC.
+	AdminServiceGetPlayerProcedure = "/player.v1.AdminService/GetPlayer"
+	// AdminServiceGetRosterProcedure is the fully-qualified name of the AdminService's GetRoster RPC.
+	AdminServiceGetRosterProcedure = "/player.v1.AdminService/GetRoster"
+	// AdminServiceSearchPlayersProcedure is the fully-qualified name of the AdminService's
+	// SearchPlayers RPC.
+	AdminServiceSearchPlayersProcedure = "/player.v1.AdminService/SearchPlayers"
+	// AdminServiceSearchPlayersByEmailProcedure is the fully-qualified name of the AdminService's
+	// SearchPlayersByEmail RPC.
+	AdminServiceSearchPlayersByEmailProcedure = "/player.v1.AdminService/SearchPlayersByEmail"
+	// AdminServiceRenamePlayerProcedure is the fully-qualified name of the AdminService's RenamePlayer
 	// RPC.
-	AdminServiceNameAccountsProcedure = "/player.v1.AdminService/NameAccounts"
+	AdminServiceRenamePlayerProcedure = "/player.v1.AdminService/RenamePlayer"
+	// AdminServiceListRenamesProcedure is the fully-qualified name of the AdminService's ListRenames
+	// RPC.
+	AdminServiceListRenamesProcedure = "/player.v1.AdminService/ListRenames"
 )
 
 // AdminServiceClient is a client for the player.v1.AdminService service.
 type AdminServiceClient interface {
-	ReconcileTitles(context.Context, *connect.Request[v1.ReconcileTitlesRequest]) (*connect.Response[v1.ReconcileTitlesResponse], error)
-	NameAccounts(context.Context, *connect.Request[v1.NameAccountsRequest]) (*connect.Response[v1.NameAccountsResponse], error)
+	// InternalService/GetPlayers, for the admin page naming a page of players.
+	GetPlayers(context.Context, *connect.Request[v1.GetPlayersRequest]) (*connect.Response[v1.GetPlayersResponse], error)
+	// Who one account is, a guest's too, with every username it held before the one it holds now: the ones its player
+	// left and the ones an operator replaced. NotFound for an account with no name and no guest code. Its stats, titles
+	// and takes by country are progression.v1.AdminService/GetProgress.
+	GetPlayer(context.Context, *connect.Request[v1.AdminGetPlayerRequest]) (*connect.Response[v1.AdminGetPlayerResponse], error)
+	// Who is playing now, for the admin page's home.
+	GetRoster(context.Context, *connect.Request[v1.GetRosterRequest]) (*connect.Response[v1.GetRosterResponse], error)
+	// Every account whose username, or guest code until it chooses one, holds the name typed, in any case. InvalidArgument for an empty name.
+	SearchPlayers(context.Context, *connect.Request[v1.SearchPlayersRequest]) (*connect.Response[v1.SearchPlayersResponse], error)
+	// Every account holding a verified email address that contains the text typed, in any case: the address of an
+	// emailed code, or the one Google or Discord verified, one row per identity. Ordered by the address, then the oldest
+	// link first, a page at a time; a page shorter than the limit is the last one. It shows players' addresses: read it
+	// to find who holds an address, never to copy them out. InvalidArgument for an empty text.
+	SearchPlayersByEmail(context.Context, *connect.Request[v1.SearchPlayersByEmailRequest]) (*connect.Response[v1.SearchPlayersByEmailResponse], error)
+	// Changes an account's username under SetName's rules, during its wait too. Not the player's choice: its next SetName goes at once. NotFound for an account with no username.
+	RenamePlayer(context.Context, *connect.Request[v1.RenamePlayerRequest]) (*connect.Response[v1.RenamePlayerResponse], error)
+	// Every rename an operator made, with the old and the new name, the reason given and who made it, newest first.
+	// Kept for its own retention (90 days), and forgotten with the account. One account's, or every account's. The
+	// chat's mutes and removals are chat.v1.AdminService/ListModeration.
+	ListRenames(context.Context, *connect.Request[v1.ListRenamesRequest]) (*connect.Response[v1.ListRenamesResponse], error)
 }
 
 // NewAdminServiceClient constructs a client for the player.v1.AdminService service. By default, it
@@ -58,16 +89,52 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	adminServiceMethods := v1.File_player_v1_admin_proto.Services().ByName("AdminService").Methods()
 	return &adminServiceClient{
-		reconcileTitles: connect.NewClient[v1.ReconcileTitlesRequest, v1.ReconcileTitlesResponse](
+		getPlayers: connect.NewClient[v1.GetPlayersRequest, v1.GetPlayersResponse](
 			httpClient,
-			baseURL+AdminServiceReconcileTitlesProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("ReconcileTitles")),
+			baseURL+AdminServiceGetPlayersProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetPlayers")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
-		nameAccounts: connect.NewClient[v1.NameAccountsRequest, v1.NameAccountsResponse](
+		getPlayer: connect.NewClient[v1.AdminGetPlayerRequest, v1.AdminGetPlayerResponse](
 			httpClient,
-			baseURL+AdminServiceNameAccountsProcedure,
-			connect.WithSchema(adminServiceMethods.ByName("NameAccounts")),
+			baseURL+AdminServiceGetPlayerProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetPlayer")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getRoster: connect.NewClient[v1.GetRosterRequest, v1.GetRosterResponse](
+			httpClient,
+			baseURL+AdminServiceGetRosterProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("GetRoster")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		searchPlayers: connect.NewClient[v1.SearchPlayersRequest, v1.SearchPlayersResponse](
+			httpClient,
+			baseURL+AdminServiceSearchPlayersProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SearchPlayers")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		searchPlayersByEmail: connect.NewClient[v1.SearchPlayersByEmailRequest, v1.SearchPlayersByEmailResponse](
+			httpClient,
+			baseURL+AdminServiceSearchPlayersByEmailProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("SearchPlayersByEmail")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		renamePlayer: connect.NewClient[v1.RenamePlayerRequest, v1.RenamePlayerResponse](
+			httpClient,
+			baseURL+AdminServiceRenamePlayerProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("RenamePlayer")),
+			connect.WithClientOptions(opts...),
+		),
+		listRenames: connect.NewClient[v1.ListRenamesRequest, v1.ListRenamesResponse](
+			httpClient,
+			baseURL+AdminServiceListRenamesProcedure,
+			connect.WithSchema(adminServiceMethods.ByName("ListRenames")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -75,24 +142,73 @@ func NewAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // adminServiceClient implements AdminServiceClient.
 type adminServiceClient struct {
-	reconcileTitles *connect.Client[v1.ReconcileTitlesRequest, v1.ReconcileTitlesResponse]
-	nameAccounts    *connect.Client[v1.NameAccountsRequest, v1.NameAccountsResponse]
+	getPlayers           *connect.Client[v1.GetPlayersRequest, v1.GetPlayersResponse]
+	getPlayer            *connect.Client[v1.AdminGetPlayerRequest, v1.AdminGetPlayerResponse]
+	getRoster            *connect.Client[v1.GetRosterRequest, v1.GetRosterResponse]
+	searchPlayers        *connect.Client[v1.SearchPlayersRequest, v1.SearchPlayersResponse]
+	searchPlayersByEmail *connect.Client[v1.SearchPlayersByEmailRequest, v1.SearchPlayersByEmailResponse]
+	renamePlayer         *connect.Client[v1.RenamePlayerRequest, v1.RenamePlayerResponse]
+	listRenames          *connect.Client[v1.ListRenamesRequest, v1.ListRenamesResponse]
 }
 
-// ReconcileTitles calls player.v1.AdminService.ReconcileTitles.
-func (c *adminServiceClient) ReconcileTitles(ctx context.Context, req *connect.Request[v1.ReconcileTitlesRequest]) (*connect.Response[v1.ReconcileTitlesResponse], error) {
-	return c.reconcileTitles.CallUnary(ctx, req)
+// GetPlayers calls player.v1.AdminService.GetPlayers.
+func (c *adminServiceClient) GetPlayers(ctx context.Context, req *connect.Request[v1.GetPlayersRequest]) (*connect.Response[v1.GetPlayersResponse], error) {
+	return c.getPlayers.CallUnary(ctx, req)
 }
 
-// NameAccounts calls player.v1.AdminService.NameAccounts.
-func (c *adminServiceClient) NameAccounts(ctx context.Context, req *connect.Request[v1.NameAccountsRequest]) (*connect.Response[v1.NameAccountsResponse], error) {
-	return c.nameAccounts.CallUnary(ctx, req)
+// GetPlayer calls player.v1.AdminService.GetPlayer.
+func (c *adminServiceClient) GetPlayer(ctx context.Context, req *connect.Request[v1.AdminGetPlayerRequest]) (*connect.Response[v1.AdminGetPlayerResponse], error) {
+	return c.getPlayer.CallUnary(ctx, req)
+}
+
+// GetRoster calls player.v1.AdminService.GetRoster.
+func (c *adminServiceClient) GetRoster(ctx context.Context, req *connect.Request[v1.GetRosterRequest]) (*connect.Response[v1.GetRosterResponse], error) {
+	return c.getRoster.CallUnary(ctx, req)
+}
+
+// SearchPlayers calls player.v1.AdminService.SearchPlayers.
+func (c *adminServiceClient) SearchPlayers(ctx context.Context, req *connect.Request[v1.SearchPlayersRequest]) (*connect.Response[v1.SearchPlayersResponse], error) {
+	return c.searchPlayers.CallUnary(ctx, req)
+}
+
+// SearchPlayersByEmail calls player.v1.AdminService.SearchPlayersByEmail.
+func (c *adminServiceClient) SearchPlayersByEmail(ctx context.Context, req *connect.Request[v1.SearchPlayersByEmailRequest]) (*connect.Response[v1.SearchPlayersByEmailResponse], error) {
+	return c.searchPlayersByEmail.CallUnary(ctx, req)
+}
+
+// RenamePlayer calls player.v1.AdminService.RenamePlayer.
+func (c *adminServiceClient) RenamePlayer(ctx context.Context, req *connect.Request[v1.RenamePlayerRequest]) (*connect.Response[v1.RenamePlayerResponse], error) {
+	return c.renamePlayer.CallUnary(ctx, req)
+}
+
+// ListRenames calls player.v1.AdminService.ListRenames.
+func (c *adminServiceClient) ListRenames(ctx context.Context, req *connect.Request[v1.ListRenamesRequest]) (*connect.Response[v1.ListRenamesResponse], error) {
+	return c.listRenames.CallUnary(ctx, req)
 }
 
 // AdminServiceHandler is an implementation of the player.v1.AdminService service.
 type AdminServiceHandler interface {
-	ReconcileTitles(context.Context, *connect.Request[v1.ReconcileTitlesRequest]) (*connect.Response[v1.ReconcileTitlesResponse], error)
-	NameAccounts(context.Context, *connect.Request[v1.NameAccountsRequest]) (*connect.Response[v1.NameAccountsResponse], error)
+	// InternalService/GetPlayers, for the admin page naming a page of players.
+	GetPlayers(context.Context, *connect.Request[v1.GetPlayersRequest]) (*connect.Response[v1.GetPlayersResponse], error)
+	// Who one account is, a guest's too, with every username it held before the one it holds now: the ones its player
+	// left and the ones an operator replaced. NotFound for an account with no name and no guest code. Its stats, titles
+	// and takes by country are progression.v1.AdminService/GetProgress.
+	GetPlayer(context.Context, *connect.Request[v1.AdminGetPlayerRequest]) (*connect.Response[v1.AdminGetPlayerResponse], error)
+	// Who is playing now, for the admin page's home.
+	GetRoster(context.Context, *connect.Request[v1.GetRosterRequest]) (*connect.Response[v1.GetRosterResponse], error)
+	// Every account whose username, or guest code until it chooses one, holds the name typed, in any case. InvalidArgument for an empty name.
+	SearchPlayers(context.Context, *connect.Request[v1.SearchPlayersRequest]) (*connect.Response[v1.SearchPlayersResponse], error)
+	// Every account holding a verified email address that contains the text typed, in any case: the address of an
+	// emailed code, or the one Google or Discord verified, one row per identity. Ordered by the address, then the oldest
+	// link first, a page at a time; a page shorter than the limit is the last one. It shows players' addresses: read it
+	// to find who holds an address, never to copy them out. InvalidArgument for an empty text.
+	SearchPlayersByEmail(context.Context, *connect.Request[v1.SearchPlayersByEmailRequest]) (*connect.Response[v1.SearchPlayersByEmailResponse], error)
+	// Changes an account's username under SetName's rules, during its wait too. Not the player's choice: its next SetName goes at once. NotFound for an account with no username.
+	RenamePlayer(context.Context, *connect.Request[v1.RenamePlayerRequest]) (*connect.Response[v1.RenamePlayerResponse], error)
+	// Every rename an operator made, with the old and the new name, the reason given and who made it, newest first.
+	// Kept for its own retention (90 days), and forgotten with the account. One account's, or every account's. The
+	// chat's mutes and removals are chat.v1.AdminService/ListModeration.
+	ListRenames(context.Context, *connect.Request[v1.ListRenamesRequest]) (*connect.Response[v1.ListRenamesResponse], error)
 }
 
 // NewAdminServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -102,24 +218,70 @@ type AdminServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	adminServiceMethods := v1.File_player_v1_admin_proto.Services().ByName("AdminService").Methods()
-	adminServiceReconcileTitlesHandler := connect.NewUnaryHandler(
-		AdminServiceReconcileTitlesProcedure,
-		svc.ReconcileTitles,
-		connect.WithSchema(adminServiceMethods.ByName("ReconcileTitles")),
+	adminServiceGetPlayersHandler := connect.NewUnaryHandler(
+		AdminServiceGetPlayersProcedure,
+		svc.GetPlayers,
+		connect.WithSchema(adminServiceMethods.ByName("GetPlayers")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
-	adminServiceNameAccountsHandler := connect.NewUnaryHandler(
-		AdminServiceNameAccountsProcedure,
-		svc.NameAccounts,
-		connect.WithSchema(adminServiceMethods.ByName("NameAccounts")),
+	adminServiceGetPlayerHandler := connect.NewUnaryHandler(
+		AdminServiceGetPlayerProcedure,
+		svc.GetPlayer,
+		connect.WithSchema(adminServiceMethods.ByName("GetPlayer")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceGetRosterHandler := connect.NewUnaryHandler(
+		AdminServiceGetRosterProcedure,
+		svc.GetRoster,
+		connect.WithSchema(adminServiceMethods.ByName("GetRoster")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceSearchPlayersHandler := connect.NewUnaryHandler(
+		AdminServiceSearchPlayersProcedure,
+		svc.SearchPlayers,
+		connect.WithSchema(adminServiceMethods.ByName("SearchPlayers")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceSearchPlayersByEmailHandler := connect.NewUnaryHandler(
+		AdminServiceSearchPlayersByEmailProcedure,
+		svc.SearchPlayersByEmail,
+		connect.WithSchema(adminServiceMethods.ByName("SearchPlayersByEmail")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceRenamePlayerHandler := connect.NewUnaryHandler(
+		AdminServiceRenamePlayerProcedure,
+		svc.RenamePlayer,
+		connect.WithSchema(adminServiceMethods.ByName("RenamePlayer")),
+		connect.WithHandlerOptions(opts...),
+	)
+	adminServiceListRenamesHandler := connect.NewUnaryHandler(
+		AdminServiceListRenamesProcedure,
+		svc.ListRenames,
+		connect.WithSchema(adminServiceMethods.ByName("ListRenames")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/player.v1.AdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case AdminServiceReconcileTitlesProcedure:
-			adminServiceReconcileTitlesHandler.ServeHTTP(w, r)
-		case AdminServiceNameAccountsProcedure:
-			adminServiceNameAccountsHandler.ServeHTTP(w, r)
+		case AdminServiceGetPlayersProcedure:
+			adminServiceGetPlayersHandler.ServeHTTP(w, r)
+		case AdminServiceGetPlayerProcedure:
+			adminServiceGetPlayerHandler.ServeHTTP(w, r)
+		case AdminServiceGetRosterProcedure:
+			adminServiceGetRosterHandler.ServeHTTP(w, r)
+		case AdminServiceSearchPlayersProcedure:
+			adminServiceSearchPlayersHandler.ServeHTTP(w, r)
+		case AdminServiceSearchPlayersByEmailProcedure:
+			adminServiceSearchPlayersByEmailHandler.ServeHTTP(w, r)
+		case AdminServiceRenamePlayerProcedure:
+			adminServiceRenamePlayerHandler.ServeHTTP(w, r)
+		case AdminServiceListRenamesProcedure:
+			adminServiceListRenamesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -129,10 +291,30 @@ func NewAdminServiceHandler(svc AdminServiceHandler, opts ...connect.HandlerOpti
 // UnimplementedAdminServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAdminServiceHandler struct{}
 
-func (UnimplementedAdminServiceHandler) ReconcileTitles(context.Context, *connect.Request[v1.ReconcileTitlesRequest]) (*connect.Response[v1.ReconcileTitlesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("player.v1.AdminService.ReconcileTitles is not implemented"))
+func (UnimplementedAdminServiceHandler) GetPlayers(context.Context, *connect.Request[v1.GetPlayersRequest]) (*connect.Response[v1.GetPlayersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("player.v1.AdminService.GetPlayers is not implemented"))
 }
 
-func (UnimplementedAdminServiceHandler) NameAccounts(context.Context, *connect.Request[v1.NameAccountsRequest]) (*connect.Response[v1.NameAccountsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("player.v1.AdminService.NameAccounts is not implemented"))
+func (UnimplementedAdminServiceHandler) GetPlayer(context.Context, *connect.Request[v1.AdminGetPlayerRequest]) (*connect.Response[v1.AdminGetPlayerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("player.v1.AdminService.GetPlayer is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) GetRoster(context.Context, *connect.Request[v1.GetRosterRequest]) (*connect.Response[v1.GetRosterResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("player.v1.AdminService.GetRoster is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SearchPlayers(context.Context, *connect.Request[v1.SearchPlayersRequest]) (*connect.Response[v1.SearchPlayersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("player.v1.AdminService.SearchPlayers is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) SearchPlayersByEmail(context.Context, *connect.Request[v1.SearchPlayersByEmailRequest]) (*connect.Response[v1.SearchPlayersByEmailResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("player.v1.AdminService.SearchPlayersByEmail is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) RenamePlayer(context.Context, *connect.Request[v1.RenamePlayerRequest]) (*connect.Response[v1.RenamePlayerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("player.v1.AdminService.RenamePlayer is not implemented"))
+}
+
+func (UnimplementedAdminServiceHandler) ListRenames(context.Context, *connect.Request[v1.ListRenamesRequest]) (*connect.Response[v1.ListRenamesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("player.v1.AdminService.ListRenames is not implemented"))
 }

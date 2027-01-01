@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	planetv1 "github.com/raphoester/clickplanet.lol-backend/generated/proto/planet/v1"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/bonuses"
-	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/bonuses/usecases/use_refill_usecase"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/charges"
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/charges/usecases/use_refill_usecase"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/planetv1controller/use_refill_handler"
 	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpratelimit"
@@ -42,7 +42,7 @@ func use(t *testing.T, useCase *stubUseCase) (*planetv1.UseRefillResponse, error
 func TestARefillAnswersTheFullBankAndWhatIsLeft(t *testing.T) {
 	useCase := &stubUseCase{out: use_refill_usecase.Out{
 		Budget: clicks.Budget{State: cpratelimit.State{Tokens: 60, Capacity: 60, PerSecond: 0.2}},
-		Held:   bonuses.Held{Bomb: true},
+		Held:   charges.Held{Bombs: 1},
 	}}
 
 	msg, err := use(t, useCase)
@@ -50,14 +50,20 @@ func TestARefillAnswersTheFullBankAndWhatIsLeft(t *testing.T) {
 
 	assert.Equal(t, "fr", useCase.in.CountryID)
 	assert.InDelta(t, 60, msg.GetBudget().GetTokens(), 1e-9)
-	assert.False(t, msg.GetCharges().GetRefill())
-	assert.True(t, msg.GetCharges().GetBomb())
+	assert.Zero(t, msg.GetCharges().GetRefills())
+	assert.Equal(t, uint32(1), msg.GetCharges().GetBombs())
 }
 
 func TestNoRefillIsNotFound(t *testing.T) {
 	_, err := use(t, &stubUseCase{err: use_refill_usecase.ErrNoRefill})
 
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+}
+
+func TestADisabledRefillIsAFailedPrecondition(t *testing.T) {
+	_, err := use(t, &stubUseCase{err: charges.ErrOff})
+
+	assert.Equal(t, connect.CodeFailedPrecondition, connect.CodeOf(err))
 }
 
 func TestAFullBankIsAFailedPrecondition(t *testing.T) {

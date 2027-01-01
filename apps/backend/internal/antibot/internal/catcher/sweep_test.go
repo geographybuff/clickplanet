@@ -13,21 +13,27 @@ import (
 func TestSweepForgetsIdleCallers(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 14, 12, 0, 0, 0, time.UTC))
 
-	w := New(Config{TrackWindow: time.Minute}, clock)
+	w := New(Config{TrackWindow: time.Minute}, bounds(asIs), clock)
+	empty, err := New(Config{TrackWindow: time.Minute}, bounds(asIs), clock).Save()
+	require.NoError(t, err)
 
 	w.Caught("caller", time.Second)
-	require.Len(t, w.callers, 1)
+	watched, err := w.Save()
+	require.NoError(t, err)
+	require.NotEqual(t, empty, watched)
 
 	clock.Advance(2 * time.Hour)
 	w.sweep()
 
-	assert.Empty(t, w.callers)
+	swept, err := w.Save()
+	require.NoError(t, err)
+	assert.Equal(t, empty, swept)
 }
 
 func TestOnlyTheLastBoxesAreKept(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 14, 12, 0, 0, 0, time.UTC))
 
-	w := New(Config{MinCatches: 5}, clock)
+	w := New(Config{}, bounds(asIs), clock)
 
 	for range 100 {
 		clock.Advance(time.Minute)
@@ -40,14 +46,23 @@ func TestOnlyTheLastBoxesAreKept(t *testing.T) {
 func TestSweepKeepsACallerThatOnlyClaimedOtherBoxes(t *testing.T) {
 	clock := cptime.NewFixedClock(time.Date(2026, 9, 22, 12, 0, 0, 0, time.UTC))
 
-	w := New(Config{TrackWindow: time.Minute, Foreign: ForeignConfig{Window: time.Hour, MinClaims: 3}}, clock)
+	w := New(Config{TrackWindow: time.Minute}, bounds(func(r *Rules) { r.Foreign.MinClaims = 3 }), clock)
 
 	w.Foreign("caller")
 	clock.Advance(30 * time.Minute)
+	kept, err := w.Save()
+	require.NoError(t, err)
 	w.sweep()
-	require.Len(t, w.callers, 1, "inside the foreign window")
+
+	swept, err := w.Save()
+	require.NoError(t, err)
+	require.Equal(t, kept, swept, "inside the foreign window")
 
 	clock.Advance(time.Hour)
 	w.sweep()
-	assert.Empty(t, w.callers)
+	swept, err = w.Save()
+	require.NoError(t, err)
+	empty, err := New(Config{TrackWindow: time.Minute}, bounds(asIs), clock).Save()
+	require.NoError(t, err)
+	assert.Equal(t, empty, swept)
 }

@@ -1,12 +1,85 @@
+/* From under the medal's rim to 10px past a 56px medal's edge. */
 @keyframes title-pulse {
-    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 40%, transparent); }
-    50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--gold) 0%, transparent); }
+    0%, 100% { opacity: 1; transform: scale(0.94); }
+    50% { opacity: 0; transform: scale(1.36); }
 }
 
 .title-emblem {
+    position: relative;
     display: block;
     flex-shrink: 0;
-    overflow: visible;
+    width: var(--emblem);
+    height: var(--emblem);
+}
+
+.title-emblem-picture,
+.title-emblem-word {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    user-select: none;
+}
+
+.title-emblem-picture {
+    object-fit: contain;
+}
+
+/* Trim the full illustration's transparent margin inside the existing chat and roster slots. */
+.title-emblem[data-pin]:is([data-metal="bronze"], [data-metal="silver"], [data-metal="gold"]) .title-emblem-picture {
+    scale: 1.22;
+}
+
+.title-emblem[data-metal="max"]:not([data-pin]) .title-emblem-picture {
+    scale: 1.09;
+}
+
+.title-emblem[data-metal="platinum"]:not([data-pin]) .title-emblem-picture {
+    scale: 1.04;
+}
+
+/* Static glow, also behind the compact shield. No filter on the scrolling chat log. */
+.title-emblem[data-metal="platinum"]::before {
+    content: "";
+    position: absolute;
+    inset: -14%;
+    background: radial-gradient(closest-side, var(--title-aura), color-mix(in srgb, var(--title-aura) 36%, transparent) 44%, transparent);
+    pointer-events: none;
+}
+
+.title-emblem[data-metal="platinum"][data-pin]::before {
+    inset: -20%;
+}
+
+.title-stars {
+    display: flex;
+    gap: 2px;
+}
+
+.title-stars svg {
+    width: 16px;
+    height: 16px;
+}
+
+.title-star-off {
+    color: color-mix(in srgb, var(--text-muted) 32%, transparent);
+}
+
+.title-emblem-word {
+    fill: var(--text);
+    stroke: var(--ink);
+    stroke-width: 7;
+    stroke-linejoin: round;
+    paint-order: stroke;
+    font-family: var(--font-display);
+}
+
+.title-emblem-padlock {
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: 0;
+    width: 34%;
+    height: 34%;
 }
 
 .title-badge {
@@ -15,13 +88,21 @@
     align-self: center;
 }
 
+.title-pulse {
+    isolation: isolate;
+}
+
+/* Use a soft white pulse behind the next rank to keep the metal readable. */
 .title-pulse::before {
     content: "";
     position: absolute;
     inset: 0 0 auto 0;
+    z-index: -1;
     aspect-ratio: 1;
     border-radius: 50%;
-    animation: title-pulse 1.8s ease-in-out infinite;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--text) 36%, transparent), transparent);
+    opacity: 0;
+    animation: title-pulse 1.8s ease-in-out infinite var(--endless, running);
     pointer-events: none;
 }
 
@@ -55,6 +136,7 @@
 }
 
 .title-banner-text {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -72,15 +154,16 @@
 .title-banner-name {
     padding-top: 3px;
     font-family: var(--font-display);
-    font-size: var(--display-xl);
-    line-height: 1;
-    color: var(--gold);
-    text-shadow: var(--text-outline);
+    font-weight: normal;
+    font-size: clamp(var(--display-m), 16cqi, var(--display-xl));
+    line-height: var(--display-leading);
+    text-shadow: var(--text-drop);
     overflow-wrap: anywhere;
+    translate: var(--display-lift);
 }
 
 .title-banner-compact .title-banner-name {
-    font-size: var(--display-l);
+    font-size: clamp(var(--display-m), 16cqi, var(--display-l));
 }
 
 .track-path {
@@ -101,7 +184,7 @@
     padding-top: 2px;
     font-size: var(--display-m);
     line-height: 1;
-    text-align: left;
+    text-align: start;
     color: var(--gold);
 }
 
@@ -112,13 +195,19 @@
     color: var(--gold);
 }
 
+/* Three whole medals a third of the card each, snapped: a name is never cut by the card's edge. A longer track
+   scrolls by whole columns; the bar running into a fade over the columns' own padding says there is more. */
 .track-path-scroll {
+    container-type: inline-size;
     margin-top: var(--space-3);
     overflow-x: auto;
-    scroll-snap-type: x proximity;
+    scroll-snap-type: x mandatory;
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, var(--ink) 28px, var(--ink) calc(100% - 28px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, var(--ink) 28px, var(--ink) calc(100% - 28px), transparent 100%);
+}
+
+.track-path-scroll-more {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, var(--ink) var(--space-2), var(--ink) calc(100% - var(--space-2)), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, var(--ink) var(--space-2), var(--ink) calc(100% - var(--space-2)), transparent 100%);
 }
 
 .track-path-scroll::-webkit-scrollbar {
@@ -126,15 +215,19 @@
 }
 
 .track-path-steps {
+    --track-column: calc(100cqi / var(--track-shown));
     position: relative;
     box-sizing: content-box;
-    padding: 10px 24px 6px;
+    inline-size: calc(var(--track-steps) * var(--track-column));
+    padding: 10px 0 6px;
 }
 
 .track-path-bar {
     position: absolute;
-    top: 32px;
-    height: 12px;
+    top: 35px;
+    inset-inline-start: calc(var(--track-column) / 2);
+    inline-size: calc((var(--track-steps) - 1) * var(--track-column));
+    height: 6px;
     overflow: hidden;
     border: var(--outline) solid var(--ink);
     border-radius: var(--radius-s);
@@ -144,13 +237,12 @@
 .track-path-bar-filled {
     height: 100%;
     background: var(--gold);
-    box-shadow: inset 0 -3px 0 var(--gold-shade);
+    box-shadow: inset 0 -1px 0 var(--gold-shade);
 }
 
 .track-path-list {
     position: relative;
     display: flex;
-    gap: 16px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -162,8 +254,10 @@
     flex-shrink: 0;
     align-items: center;
     gap: 6px;
-    width: 104px;
-    scroll-snap-align: center;
+    box-sizing: border-box;
+    inline-size: var(--track-column);
+    padding-inline: var(--space-2);
+    scroll-snap-align: start;
 }
 
 .track-path-medal {
@@ -172,21 +266,22 @@
 }
 
 .track-path-step-name {
+    max-inline-size: 100%;
     padding-top: 2px;
     font-family: var(--font-display);
+    font-weight: normal;
     font-size: var(--display-s);
-    line-height: 1;
-    white-space: nowrap;
-    color: var(--text-faint);
-    text-shadow: var(--text-drop);
-}
-
-.track-path-step-earned .track-path-step-name {
+    line-height: 1.1;
+    text-align: center;
+    text-wrap: balance;
     color: var(--text);
+    text-shadow: var(--text-drop);
+    translate: var(--display-lift);
 }
 
-.track-path-step-next .track-path-step-name {
-    color: var(--gold);
+.track-path-steps-small .track-path-step-name {
+    font-size: var(--text-s);
+    overflow-wrap: anywhere;
 }
 
 .track-path-step-threshold {
@@ -194,15 +289,18 @@
     font-weight: 600;
     font-size: var(--text-xs);
     text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
     color: var(--text-muted);
 }
 
 .title-frame-bronze { --title-frame: var(--bronze); }
 .title-frame-silver { --title-frame: var(--silver); }
-.title-frame-gold { --title-frame: var(--gold); }
+.title-frame-gold { --title-frame: var(--title-gold); }
 .title-frame-platinum { --title-frame: var(--platinum); }
-.title-frame-prism { --title-frame: color-mix(in srgb, var(--prism-2) 70%, var(--text)); }
+.title-frame-max { --title-frame: var(--title-gold); }
 .title-frame-holo { --title-frame: color-mix(in srgb, var(--holo-1) 50%, var(--holo-2)); }
+.title-frame-pumpkin { --title-frame: var(--pumpkin); }
 
 .modal-content[class*="title-frame-"] {
     box-shadow: var(--drop-l), inset 0 0 0 var(--outline-thin) var(--title-frame);

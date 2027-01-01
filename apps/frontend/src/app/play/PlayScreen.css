@@ -1,0 +1,101 @@
+/* Where a line that is not a moment (connection lost, the pin's aim) starts: under the status bar with its rank chip,
+   the quiz's banner, the battle's line and the moment lines, whichever ends lowest (docs/screen.md, "The lines under
+   the status bar are one stack"). Not in the moments box, so it does not push an open sheet down. */
+:root {
+    --under-lines: calc(max(var(--status-bottom, 8px), var(--quiz-bottom, 0px), var(--battle-over-bottom, 0px), var(--moments-bottom, 0px)) + var(--space-2));
+    --connection-lost-top: var(--under-lines);
+}
+
+/* The moment lines under the status bar, each fixed where it shows: the box only lets useMomentsEdge find them. */
+.moments {
+    display: contents;
+}
+
+.viewer-status {
+    position: absolute;
+    inset: 0;
+    z-index: 64;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.viewer-status-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 360px;
+    padding: var(--space-5) var(--space-6);
+    text-align: center;
+}
+
+.viewer-status-card h3 {
+    margin: 0;
+    padding-top: 3px;
+    color: var(--gold);
+}
+
+.viewer-status-card p {
+    margin: 0;
+    word-break: break-word;
+}
+
+.viewer-status-spinner {
+    width: 32px;
+    height: 32px;
+    border: var(--outline) solid var(--panel-sunk);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: viewer-status-spin 0.9s linear infinite;
+}
+
+.viewer-status-progress {
+    width: 200px;
+    height: 14px;
+    margin-top: var(--space-1);
+    overflow: hidden;
+    border: var(--outline-thin) solid var(--ink);
+    border-radius: var(--radius-pill);
+    background: var(--panel-sunk);
+}
+
+.viewer-status-progress-fill {
+    height: 100%;
+    background: var(--gold);
+    box-shadow: inset 0 calc(-1 * var(--lip-s)) 0 var(--gold-shade);
+    transition: width 0.2s ease-out;
+}
+
+@keyframes viewer-status-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .viewer-status-spinner {
+        animation-duration: 3s;
+    }
+
+    .viewer-status-progress-fill {
+        transition: none;
+    }
+}
+
+.viewer-canvas {
+    width: 100vw;
+    height: 100vh;
+}
+
+.viewer-canvas--armed,
+.viewer-canvas--infecting,
+.viewer-canvas--mining,
+.viewer-canvas--rallying,
+.viewer-canvas--pinning {
+    cursor: crosshair;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}

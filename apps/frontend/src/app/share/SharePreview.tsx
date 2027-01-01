@@ -1,30 +1,29 @@
 import Modal from "../components/Modal.tsx";
-import {ShareStats, shareText, statsLine} from "../../domain/shareCard.ts";
+import {ShareAddress, ShareStats} from "../../domain/shareCard.ts";
+import {t} from "../../i18n/page.ts";
 import ShareActions from "./ShareActions.tsx";
 import {Shot} from "./useSharePicture.ts";
+import {pictureAlt, shareText} from "./shareLines.ts";
 import "./SharePreview.css"
 
 export type SharePreviewProps = {
     shot: Shot
     stats: ShareStats
+    address: ShareAddress
     onClose: () => void
 }
 
-export default function SharePreview({shot, stats, onClose}: SharePreviewProps) {
-    return <Modal title="Your planet"
+export default function SharePreview({shot, stats, address, onClose}: SharePreviewProps) {
+    return <Modal title={t("share.pictureTitle")}
                   className="modal-picture"
                   footer={shot.kind === "ready"
-                      ? <ShareActions file={shot.file} text={shareText(stats)}/>
+                      ? <ShareActions file={shot.file} text={shareText(stats, address)}/>
                       : undefined}
                   onClose={onClose}>
         {shot.kind === "ready"
             ? <img className="share-picture"
                    src={shot.url}
-                   alt={`${stats.country.name} on the globe as you have it framed — ${statsLine(stats).toLowerCase()}`}/>
-            : <p className="share-picture-failed">
-                The picture could not be drawn. Reload the page and try again — if it
-                keeps happening, the browser may have dropped the globe’s graphics
-                context.
-            </p>}
+                   alt={pictureAlt(stats)}/>
+            : <p className="share-picture-failed">{t("share.pictureFailed")}</p>}
     </Modal>
 }

@@ -1,5 +1,8 @@
 import {SoundName} from "../../domain/soundSettings.ts";
 import {Synth, SynthOptions, SYNTHS} from "./synths.ts";
+import {createSoundPlayer as createPlayer, SoundPlayer as Player} from "@clickplanet/globe/soundPlayer.ts";
+
+export {SILENCE_MS} from "@clickplanet/globe/soundPlayer.ts";
 
 export type PlaySound = (name: SoundName, options?: Partial<SynthOptions>) => void
 
@@ -11,14 +14,28 @@ export const MIN_GAP_MS: Record<SoundName, number> = {
     spread: 60,
     enclose: 200,
     bomb: 150,
+    mine: 150,
     chat: 1500,
     quiz: 0,
     quizRight: 0,
     quizWrong: 0,
     title: 1000,
+    fortify: 600,
+    trap: 120,
+    wave: 150,
+    clang: 120,
+    shatter: 60,
+    press: 40,
+    hover: 45,
+    panel: 120,
+    clashJoin: 150,
+    clashBet: 120,
+    clashReady: 150,
+    clashAllReady: 600,
+    clashTick: 300,
+    clashSlam: 300,
+    clashGo: 600,
 }
-
-const LATE_MS = 300
 
 export type SoundPlayerOptions = {
     isAudible: (name: SoundName) => boolean
@@ -28,78 +45,8 @@ export type SoundPlayerOptions = {
     isHidden?: () => boolean
 }
 
-export type SoundPlayer = {
-    play: PlaySound
-    preview: (name: SoundName) => void
-    unlock: () => void
-    dispose: () => void
-}
+export type SoundPlayer = Player<SoundName>
 
-export function createSoundPlayer(options: SoundPlayerOptions): SoundPlayer {
-    const {
-        isAudible,
-        createContext = defaultContext,
-        synths = SYNTHS,
-        now = () => performance.now(),
-        isHidden = () => document.hidden,
-    } = options
-
-    let ctx: AudioContext | undefined
-    const lastPlayed = new Map<SoundName, number>()
-
-    const start = (name: SoundName, options: SynthOptions) => {
-        if (!ctx) return
-        const context = ctx
-
-        if (context.state === "running") {
-            synths[name](context, context.currentTime, options)
-            return
-        }
-
-        const asked = now()
-        context.resume()
-            .then(() => {
-                if (context.state === "running" && now() - asked <= LATE_MS) {
-                    synths[name](context, context.currentTime, options)
-                }
-            })
-            .catch(() => {
-            })
-    }
-
-    return {
-        play: (name, {volume = 1, onWater = false} = {}) => {
-            if (!ctx || !isAudible(name) || isHidden()) return
-
-            const t = now()
-            const last = lastPlayed.get(name)
-            if (last !== undefined && t - last < MIN_GAP_MS[name]) return
-            lastPlayed.set(name, t)
-
-            start(name, {volume, onWater})
-        },
-        preview: (name) => {
-            if (!ctx) ctx = createContext()
-            start(name, {volume: 1, onWater: false})
-        },
-        unlock: () => {
-            if (!ctx) ctx = createContext()
-            if (ctx && ctx.state !== "running") ctx.resume().catch(() => {
-            })
-        },
-        dispose: () => {
-            ctx?.close().catch(() => {
-            })
-            ctx = undefined
-        },
-    }
-}
-
-function defaultContext(): AudioContext | undefined {
-    if (typeof AudioContext === "undefined") return undefined
-    try {
-        return new AudioContext()
-    } catch {
-        return undefined
-    }
+export function createSoundPlayer({synths = SYNTHS, ...options}: SoundPlayerOptions): SoundPlayer {
+    return createPlayer({...options, synths, minGapMs: MIN_GAP_MS})
 }

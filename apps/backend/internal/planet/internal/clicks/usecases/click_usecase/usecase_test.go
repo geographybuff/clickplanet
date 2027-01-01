@@ -4,11 +4,14 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
+	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/catalog"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/inmemory_tile_storage"
 	"github.com/raphoester/clickplanet.lol-backend/internal/planet/internal/clicks/usecases/click_usecase"
-	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpcountries"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cpatomic"
+	"github.com/raphoester/clickplanet.lol-backend/internal/shared/cptime"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -20,21 +23,61 @@ type testSuite struct {
 	suite.Suite
 
 	storage *inmemory_tile_storage.Storage
+	flags   catalog.Catalog
 	useCase *click_usecase.UseCase
 }
 
 func (s *testSuite) SetupTest() {
 	const maxIndex = 250_000
 	s.storage = inmemory_tile_storage.New(
-		maxIndex,
+		clicks.OneGround{Ground: clicks.GroundOf(clicks.BordersOf(maxIndex))}, clicks.NewPlayed(), clicks.NoCapitals(),
 		inmemory_tile_storage.Config{},
-		inmemory_tile_storage.NewMemoryPersistence(map[uint32]string{}),
+		inmemory_tile_storage.NewMemoryPersistence(map[uint32]string{}), cpatomic.FakeTransactioner{}, &inmemory_tile_storage.RecordedPlacements{},
+		cptime.SystemClock{},
 		slog.New(slog.DiscardHandler),
 	)
 
-	tileChecker := clicks.NewBoard(maxIndex)
-	countryChecker := cpcountries.New()
-	s.useCase = click_usecase.New(tileChecker, clicks.NewClaiming(s.storage), countryChecker)
+	tileChecker := clicks.PlayedOf(maxIndex)
+	s.flags = catalog.NewCatalog(catalog.NewMemoryStore(), catalog.Unlocked)
+	s.useCase = click_usecase.New(tileChecker, clicks.NewClaiming(s.storage, func() int { return 10 }, clicks.NewSnareLog()), s.flags)
+}
+
+func (s *testSuite) TestAFlagOpenedWhileTheServerRunsIsPlayedAndAClosedOneIsRefused() {
+	const rennes = "r-k3p9x2ma0b"
+	opened := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
+	s.ErrorIs(s.execute(5, rennes), clicks.ErrUnknownCountry)
+
+	s.Require().NoError(s.flags.Open(s.T().Context(), rennes, opened))
+	s.Require().NoError(s.execute(5, rennes))
+	owner, _ := s.storage.Owner(5)
+	s.Equal(rennes, owner)
+
+	s.Require().NoError(s.flags.Close(s.T().Context(), rennes, opened.Add(time.Hour)))
+	s.ErrorIs(s.execute(6, rennes), clicks.ErrUnknownCountry)
+	owner, _ = s.storage.Owner(5)
+	s.Equal(rennes, owner, "its land stays")
+
+	s.Require().NoError(s.execute(5, "fr"))
+	owner, _ = s.storage.Owner(5)
+	s.Equal("fr", owner, "another flag takes it as any land")
+}
+
+func (s *testSuite) TestAFlagClosedDuringABattlesLockIsPlayedUntilTheLockLifts() {
+	const rennes = "r-k3p9x2ma0b"
+	opened := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
+	locked := true
+	s.flags = catalog.NewCatalog(catalog.NewMemoryStore(), func() bool { return locked })
+	s.useCase = click_usecase.New(clicks.PlayedOf(250_000),
+		clicks.NewClaiming(s.storage, func() int { return 10 }, clicks.NewSnareLog()), s.flags)
+	s.Require().NoError(s.flags.Open(s.T().Context(), rennes, opened))
+	s.Require().NoError(s.flags.Close(s.T().Context(), rennes, opened.Add(time.Hour)))
+
+	s.Require().NoError(s.execute(5, rennes))
+
+	locked = false
+	s.ErrorIs(s.execute(6, rennes), clicks.ErrUnknownCountry)
+	owner, _ := s.storage.Owner(5)
+	s.Equal(rennes, owner)
 }
 
 func (s *testSuite) execute(tileID uint32, countryID string) error {
@@ -94,7 +137,8 @@ func (s *testSuite) owner(tile uint32) string {
 
 func (s *testSuite) shield(tile uint32, country string, shields int) {
 	for range shields {
-		s.Require().NoError(s.storage.Shield(context.Background(), tile, country, 10))
+		_, err := s.storage.Shield(context.Background(), tile, country, 10, clicks.PlacementID{})
+		s.Require().NoError(err)
 	}
 }
 
@@ -131,7 +175,7 @@ func (s *testSuite) TestAShieldedClickPublishesTheShieldsLeftAndNoNewOwner() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	feed, err := s.storage.Subscribe(ctx)
+	feed, _, err := s.storage.Subscribe(ctx)
 	s.Require().NoError(err)
 
 	s.click(153, "de")
@@ -140,4 +184,11 @@ func (s *testSuite) TestAShieldedClickPublishesTheShieldsLeftAndNoNewOwner() {
 	s.Require().NotNil(change.Update)
 	s.Equal(clicks.TileUpdate{Tile: 153, Value: "pl", Previous: "pl"}, *change.Update)
 	s.Empty(feed)
+}
+
+func (s *testSuite) TestTheAnswerNamesTheFlagTheTileWoreBefore() {
+	s.click(400, "pl")
+
+	s.Equal("pl", s.click(400, "de").Owner)
+	s.Empty(s.click(401, "de").Owner, "a tile nobody held")
 }

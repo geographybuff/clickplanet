@@ -1,0 +1,19 @@
+.under-attack-line {
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.under-attack-text {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    white-space: normal;
+}
+
+.under-attack-go {
+    pointer-events: auto;
+}
+
+.under-attack-ping {
+    pointer-events: auto;
+}

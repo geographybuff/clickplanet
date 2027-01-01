@@ -5,11 +5,31 @@
   Cache-Control: public, max-age=604800
 
 # "!" first: Cloudflare joins a header two rules set, and the /static/* week would win.
-/static/coordinates-*.bin
+/static/boards/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
 /static/countries/atlas-*.png
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/static/waters-*.json
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/static/og-image-*.jpg
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/static/reactions/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/static/anthems/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/static/mail/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
@@ -21,12 +41,33 @@
   ! Cache-Control
   Cache-Control: public, max-age=3600
 
+# The service worker (docs/web-push.md): the browser checks it at each visit, and a copy kept would hold an old build.
+/sw.js
+  Cache-Control: no-cache
+
+# The pages that load /assets/ files are never kept: a copy kept and shown again (iOS restores a tab from its cache)
+# runs an older build, whose files the last deploy removed (docs/stale-build.md).
+/
+  Cache-Control: no-store
+
 /index.html
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-store
 
 /play
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-store
+
+/archive
+  Cache-Control: no-store
+
+/video
+  Cache-Control: no-store
 
 /auth/callback
-  Cache-Control: public, max-age=0, must-revalidate
+  Cache-Control: no-store
   Referrer-Policy: no-referrer
+
+# A marketing mail's Unsubscribe link: its address holds an account's key (docs/routes.md).
+/emails
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex

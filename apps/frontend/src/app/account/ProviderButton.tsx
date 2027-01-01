@@ -1,4 +1,4 @@
-import {CSSProperties} from "react"
+import {CSSProperties, ReactNode} from "react"
 import {OAuthProvider} from "../../backends/account.ts"
 
 const BRANDS: Record<OAuthProvider, CSSProperties> = {
@@ -16,6 +16,11 @@ const BRANDS: Record<OAuthProvider, CSSProperties> = {
     } as CSSProperties,
 }
 
+const LOGOS: Record<OAuthProvider, ReactNode> = {
+    google: <GoogleLogo/>,
+    discord: <DiscordLogo/>,
+}
+
 export type ProviderButtonProps = {
     provider: OAuthProvider
     label: string
@@ -29,7 +34,7 @@ export default function ProviderButton({provider, label, disabled, onClick}: Pro
                    style={BRANDS[provider]}
                    disabled={disabled}
                    onClick={onClick}>
-        {provider === "google" ? <GoogleLogo/> : <DiscordLogo/>}
+        {LOGOS[provider]}
         <span className="provider-button-label">{label}</span>
     </button>
 }

@@ -1,0 +1,272 @@
+syntax = "proto3";
+
+package flags.v1;
+
+import "google/protobuf/timestamp.proto";
+import "flags/v1/credits.proto";
+import "flags/v1/flags.proto";
+import "flags/v1/time.proto";
+
+// No authentication of its own: served on the console listener, and on the admin listener behind its gate. Never the public router.
+service AdminService {
+  // Every flag a player may play for or once played for: the ones the game ships with, in their order, then the ones
+  // opened since, by name, each with its picture, its end and, once closed, when. A closed flag stays: no player may
+  // play for it.
+  rpc ListFlags(ListFlagsRequest) returns (ListFlagsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // A link to upload the picture of a flag to open, good for 10 minutes: PUT the file there with its Content-Type.
+  // PNG, JPEG or WebP, at most 5 MB. The file stays private: OpenFlag draws it again. FailedPrecondition while the
+  // flags' pictures are off.
+  rpc CreateFlagUpload(CreateFlagUploadRequest) returns (CreateFlagUploadResponse);
+
+  // Opens a flag for every player, with no land, until its end: its name, the picture uploaded with
+  // CreateFlagUpload, and when its time runs out. The picture is drawn again (PNG, fitted inside 768 x 512, no hidden
+  // data) and made public; a picture that is no PNG, JPEG or WebP, moves, or is narrower than square or wider than 2
+  // wide by 1 high is InvalidArgument, as is a name another flag has, built-in or sold, whatever its case. Every
+  // player sees the flag at once, and a closed flag is never deleted: open one only when the owner says so.
+  rpc OpenFlag(OpenFlagRequest) returns (OpenFlagResponse);
+
+  // Adds days to a flag opened since the game shipped. An open flag ends that much later. A closed flag, whose time
+  // ended or that was removed, opens again, with the same code, name, picture and holder and the land it still holds,
+  // and ends that many days from now. FailedPrecondition for a removed flag whose name a new flag took since.
+  rpc AddTime(AddTimeRequest) returns (AddTimeResponse);
+
+  // Removes a flag opened since the game shipped, for good, now, with a note its holder reads: its players must pick
+  // another flag, its land stays, nobody may click or pay for it, and its name is free for a new flag. Open, or closed
+  // at its end. While the rules in force lock the flags (a battle), planet keeps it playable until the lock lifts. Only
+  // AddTime brings it back. InvalidArgument for no note or one over 500 characters; FailedPrecondition for a flag
+  // removed already.
+  rpc CloseFlag(CloseFlagRequest) returns (CloseFlagResponse);
+
+  // Renames a flag opened since the game shipped, open or closed: every page shows the new name at once, and its code,
+  // picture, land and players stay. A name another flag has, built-in or sold, whatever its case, is
+  // InvalidArgument, as is an empty one or one over 40 characters.
+  rpc RenameFlag(RenameFlagRequest) returns (RenameFlagResponse);
+
+  // Every submission waiting, the oldest first, then the 500 decided last, the latest first: what each player
+  // submitted, its picture as the server drew it, the verdict, what the judge ruled, and its player's appeal. While the
+  // shop sells, a submission waits for review only once its time is paid, or once its player asked a person to look
+  // again.
+  rpc ListSubmissions(ListSubmissionsRequest) returns (ListSubmissionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Approves a submission, at its capital or where the operator moved it: its picture is made public. One paid for
+  // while it waited opens at once with the time paid; another waits to be paid for, or opens with OpenSubmittedFlag. NotFound for an unknown submission, or one its player replaced;
+  // FailedPrecondition for one decided already, a name another flag has (whatever its case), or while the flags'
+  // pictures are off; InvalidArgument for a capital off the globe.
+  rpc ApproveSubmission(ApproveSubmissionRequest) returns (ApproveSubmissionResponse);
+
+  // Rejects a submission, with the reason its player reads. Its picture never becomes public, and is kept in private
+  // until DeleteRejectedPicture. What was paid for it is refunded. NotFound for an unknown submission, or one its player replaced; FailedPrecondition for one decided already; InvalidArgument for no
+  // reason, or OTHER with no note.
+  rpc RejectSubmission(RejectSubmissionRequest) returns (RejectSubmissionResponse);
+
+  // Reopens a submission the judge rejected, for the operator to decide: it waits again, as if its player had asked a
+  // person to look again. Its appeal is kept, so it shows even unpaid, is never judged again, and its player cannot
+  // ask again; ApproveSubmission or RejectSubmission then decides it. Nobody is told: its player sees it waiting. What
+  // was paid was refunded at the rejection, so an approval waits to be paid for again. NotFound for an unknown
+  // submission; FailedPrecondition for one not rejected, one the judge did not reject (the operator's own rejection, or
+  // one the judge was unsure of), one a person looked at already, or one whose picture was deleted
+  // (DeleteRejectedPicture).
+  rpc ReopenSubmission(ReopenSubmissionRequest) returns (ReopenSubmissionResponse);
+
+  // Deletes the picture of one rejected submission for good: only for a picture that is unlawful to keep. Nothing
+  // else deletes a rejected picture. The submission stays, with its verdict, and its player can no longer ask a person
+  // to look again. NotFound for an unknown submission; FailedPrecondition for one not rejected, or one whose picture
+  // was deleted already.
+  rpc DeleteRejectedPicture(DeleteRejectedPictureRequest) returns (DeleteRejectedPictureResponse);
+
+  // Opens the flag of an approved submission for every player, until its end, at the submission's pin: a flag sold
+  // by hand until payments exist. FailedPrecondition for a submission not approved, opened already, or a name another
+  // flag took since; InvalidArgument for an end gone by. A closed flag is never deleted: open one only when the owner says so.
+  rpc OpenSubmittedFlag(OpenSubmittedFlagRequest) returns (OpenSubmittedFlagResponse);
+
+  // Gives a player a credit of flag time, a week, a month or a year, which it holds and uses later on a flag it may
+  // pay for, from the game's page: its own approved flag opens, the flag it holds ends later, or a flag whose time
+  // ended becomes its own. A guest cannot use one. InvalidArgument for no account or no period.
+  rpc GrantCredit(AdminGrantCreditRequest) returns (AdminGrantCreditResponse);
+
+  // A player's credits, held and used, the latest granted first.
+  rpc ListCredits(ListCreditsRequest) returns (ListCreditsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message AdminGrantCreditRequest {
+  string account_id = 1;
+  TimePeriod period = 2;
+}
+
+message AdminGrantCreditResponse {
+  string credit_id = 1;
+}
+
+message ListCreditsRequest {
+  string account_id = 1;
+}
+
+message ListCreditsResponse {
+  repeated Credit credits = 1;
+}
+
+message CreateFlagUploadRequest {
+  // image/png, image/jpeg or image/webp.
+  string content_type = 1;
+  uint64 size_bytes = 2;
+}
+
+message CreateFlagUploadResponse {
+  // What OpenFlag takes.
+  string upload_id = 1;
+  string upload_url = 2;
+}
+
+message OpenFlagRequest {
+  // 1 to 40 characters, in English: the place's name.
+  string name = 1;
+  string upload_id = 2;
+  // In the future.
+  google.protobuf.Timestamp ends_at = 3;
+  // Required: where the flag starts in Capital Siege, the place's capital or its middle.
+  Pin pin = 4;
+}
+
+message OpenFlagResponse {
+  Flag flag = 1;
+}
+
+message AddTimeRequest {
+  // r- and ten letters or digits.
+  string code = 1;
+  // 1 to 3660.
+  uint32 days = 2;
+}
+
+message AddTimeResponse {
+  Flag flag = 1;
+}
+
+message CloseFlagRequest {
+  string code = 1;
+  // Required, 1 to 500 characters: why the flag is removed, in the operator's own words. Its holder reads it, as the
+  // EU's rules for online platforms ask; nobody else does. AddTime opens the flag again and drops the note.
+  string note = 2;
+}
+
+message CloseFlagResponse {
+  Flag flag = 1;
+}
+
+message RenameFlagRequest {
+  string code = 1;
+  // 1 to 40 characters, in English.
+  string name = 2;
+}
+
+message RenameFlagResponse {
+  Flag flag = 1;
+}
+
+message ListSubmissionsRequest {}
+
+message ListSubmissionsResponse {
+  repeated KeptSubmission submissions = 1;
+}
+
+// A submission as the operator reviews it.
+message KeptSubmission {
+  string id = 1;
+  // The founder's account.
+  string account_id = 2;
+  string name = 3;
+  Pin pin = 4;
+  reserved 5;
+  reserved "change";
+  // The flag opened from it; empty until then.
+  string flag = 6;
+  SubmissionState state = 7;
+  google.protobuf.Timestamp submitted_at = 8;
+  // When it took its state: its submission, while it waits.
+  google.protobuf.Timestamp decided_at = 9;
+  // Only for a rejected one.
+  Rejection rejection = 10;
+  // The picture as the server drew it: public from its approval, before it a private link good for an hour. Unset
+  // once a rejected picture was deleted.
+  Picture picture = 11;
+  // The share of the picture, in percent, in colours other than its 8 most common, each channel in 16 steps: the
+  // game's flags hold 0 to 10, a photo 20 or more.
+  uint32 other_colors_percent = 12;
+  // What the judge, a Claude model, ruled on it as it waited; unset for one it never judged.
+  Judgement judgement = 13;
+  // Its player asked a person to look again at the judge's rejection: it waits again, shown even unpaid, and is never
+  // judged again. Unset for none.
+  Appeal appeal = 14;
+  // The anthem its flag takes when it opens, as its player chose it; unset for none.
+  Anthem anthem = 15;
+}
+
+message Judgement {
+  JudgementVerdict verdict = 1;
+  // What decided it, in the judge's words, for the operator.
+  string why = 2;
+  google.protobuf.Timestamp judged_at = 3;
+  string decision_id = 4;
+}
+
+enum JudgementVerdict {
+  JUDGEMENT_VERDICT_UNSPECIFIED = 0;
+  JUDGEMENT_VERDICT_APPROVE = 1;
+  JUDGEMENT_VERDICT_REJECT = 2;
+  // Left to the operator.
+  JUDGEMENT_VERDICT_UNSURE = 3;
+}
+
+message ApproveSubmissionRequest {
+  string submission_id = 1;
+  // The capital where the operator moved it; unset keeps the player's.
+  Pin pin = 2;
+}
+
+message ApproveSubmissionResponse {
+  KeptSubmission submission = 1;
+}
+
+message RejectSubmissionRequest {
+  string submission_id = 1;
+  Rejection rejection = 2;
+}
+
+message RejectSubmissionResponse {
+  KeptSubmission submission = 1;
+}
+
+message ReopenSubmissionRequest {
+  string submission_id = 1;
+}
+
+message ReopenSubmissionResponse {
+  // Waiting, with the judge's judgement and its appeal.
+  KeptSubmission submission = 1;
+}
+
+message DeleteRejectedPictureRequest {
+  string submission_id = 1;
+}
+
+message DeleteRejectedPictureResponse {
+  // Rejected, with no picture.
+  KeptSubmission submission = 1;
+}
+
+message OpenSubmittedFlagRequest {
+  string submission_id = 1;
+  // In the future.
+  google.protobuf.Timestamp ends_at = 2;
+}
+
+message OpenSubmittedFlagResponse {
+  Flag flag = 1;
+}

@@ -1,4 +1,8 @@
-const UNITS: [name: string, seconds: number][] = [
+export type MuteUnit = "week" | "day" | "hour" | "minute" | "second"
+
+export type MuteLength = {unit: MuteUnit, count: number}
+
+const UNITS: [unit: MuteUnit, seconds: number][] = [
     ["week", 7 * 24 * 3600],
     ["day", 24 * 3600],
     ["hour", 3600],
@@ -6,12 +10,12 @@ const UNITS: [name: string, seconds: number][] = [
     ["second", 1],
 ]
 
-export function describeMute(seconds: number): string {
-    return `has been muted for ${muteLength(seconds)}`
+// In the largest unit that counts it whole.
+export function muteLengthOf(seconds: number): MuteLength {
+    const [unit, size] = UNITS.find(([, size]) => seconds >= size && seconds % size === 0) ?? ["second", 1]
+    return {unit, count: Math.round(seconds / size)}
 }
 
-export function muteLength(seconds: number): string {
-    const [unit, size] = UNITS.find(([, size]) => seconds >= size && seconds % size === 0) ?? ["second", 1]
-    const count = Math.round(seconds / size)
-    return count === 1 ? `one ${unit}` : `${count} ${unit}s`
-}
+// The duration in mute announcements and the expiry in chat and game refusals (cptime.Permanent).
+export const PERMANENT_SECONDS = 2_147_483_647
+export const PERMANENT_UNTIL = Date.parse("9999-12-31T23:59:59Z")

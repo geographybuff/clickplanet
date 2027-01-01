@@ -9,6 +9,7 @@ package playerv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -21,26 +22,30 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type ReconcileTitlesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+type RenamePlayerRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// Why, in a few words, kept with the rename (ListRenames). Optional; 500 characters at most.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ReconcileTitlesRequest) Reset() {
-	*x = ReconcileTitlesRequest{}
+func (x *RenamePlayerRequest) Reset() {
+	*x = RenamePlayerRequest{}
 	mi := &file_player_v1_admin_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ReconcileTitlesRequest) String() string {
+func (x *RenamePlayerRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ReconcileTitlesRequest) ProtoMessage() {}
+func (*RenamePlayerRequest) ProtoMessage() {}
 
-func (x *ReconcileTitlesRequest) ProtoReflect() protoreflect.Message {
+func (x *RenamePlayerRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_player_v1_admin_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -52,33 +57,58 @@ func (x *ReconcileTitlesRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ReconcileTitlesRequest.ProtoReflect.Descriptor instead.
-func (*ReconcileTitlesRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use RenamePlayerRequest.ProtoReflect.Descriptor instead.
+func (*RenamePlayerRequest) Descriptor() ([]byte, []int) {
 	return file_player_v1_admin_proto_rawDescGZIP(), []int{0}
 }
 
-type ReconcileTitlesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Granted       uint32                 `protobuf:"varint,1,opt,name=granted,proto3" json:"granted,omitempty"`
-	Revoked       uint32                 `protobuf:"varint,2,opt,name=revoked,proto3" json:"revoked,omitempty"`
+func (x *RenamePlayerRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *RenamePlayerRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RenamePlayerRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type ListRenamesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Only the renames of this account. Empty is every account's; not a UUID is InvalidArgument.
+	AccountId string `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Only the renames made at this time or after. Unset is every rename kept.
+	Since *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
+	// 50 unless asked, 500 at most.
+	Limit         uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ReconcileTitlesResponse) Reset() {
-	*x = ReconcileTitlesResponse{}
+func (x *ListRenamesRequest) Reset() {
+	*x = ListRenamesRequest{}
 	mi := &file_player_v1_admin_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ReconcileTitlesResponse) String() string {
+func (x *ListRenamesRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ReconcileTitlesResponse) ProtoMessage() {}
+func (*ListRenamesRequest) ProtoMessage() {}
 
-func (x *ReconcileTitlesResponse) ProtoReflect() protoreflect.Message {
+func (x *ListRenamesRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_player_v1_admin_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -90,45 +120,54 @@ func (x *ReconcileTitlesResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ReconcileTitlesResponse.ProtoReflect.Descriptor instead.
-func (*ReconcileTitlesResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListRenamesRequest.ProtoReflect.Descriptor instead.
+func (*ListRenamesRequest) Descriptor() ([]byte, []int) {
 	return file_player_v1_admin_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *ReconcileTitlesResponse) GetGranted() uint32 {
+func (x *ListRenamesRequest) GetAccountId() string {
 	if x != nil {
-		return x.Granted
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ListRenamesRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *ListRenamesRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
 	}
 	return 0
 }
 
-func (x *ReconcileTitlesResponse) GetRevoked() uint32 {
-	if x != nil {
-		return x.Revoked
-	}
-	return 0
-}
-
-type NameAccountsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+type ListRenamesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first. Fewer than the limit: every rename kept since then.
+	Renames       []*Rename `protobuf:"bytes,1,rep,name=renames,proto3" json:"renames,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *NameAccountsRequest) Reset() {
-	*x = NameAccountsRequest{}
+func (x *ListRenamesResponse) Reset() {
+	*x = ListRenamesResponse{}
 	mi := &file_player_v1_admin_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *NameAccountsRequest) String() string {
+func (x *ListRenamesResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*NameAccountsRequest) ProtoMessage() {}
+func (*ListRenamesResponse) ProtoMessage() {}
 
-func (x *NameAccountsRequest) ProtoReflect() protoreflect.Message {
+func (x *ListRenamesResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_player_v1_admin_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -140,32 +179,51 @@ func (x *NameAccountsRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use NameAccountsRequest.ProtoReflect.Descriptor instead.
-func (*NameAccountsRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use ListRenamesResponse.ProtoReflect.Descriptor instead.
+func (*ListRenamesResponse) Descriptor() ([]byte, []int) {
 	return file_player_v1_admin_proto_rawDescGZIP(), []int{2}
 }
 
-type NameAccountsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Named         uint32                 `protobuf:"varint,1,opt,name=named,proto3" json:"named,omitempty"`
+func (x *ListRenamesResponse) GetRenames() []*Rename {
+	if x != nil {
+		return x.Renames
+	}
+	return nil
+}
+
+// A username an operator gave an account.
+type Rename struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	RenameId  string                 `protobuf:"bytes,1,opt,name=rename_id,json=renameId,proto3" json:"rename_id,omitempty"`
+	AccountId string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	RenamedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=renamed_at,json=renamedAt,proto3" json:"renamed_at,omitempty"`
+	// The username it held before.
+	OldName string `protobuf:"bytes,4,opt,name=old_name,json=oldName,proto3" json:"old_name,omitempty"`
+	NewName string `protobuf:"bytes,5,opt,name=new_name,json=newName,proto3" json:"new_name,omitempty"`
+	// The reason given. Empty for none.
+	Reason string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The operator's account. Empty for a call on the console listener, which has no gate.
+	OperatorAccountId string `protobuf:"bytes,7,opt,name=operator_account_id,json=operatorAccountId,proto3" json:"operator_account_id,omitempty"`
+	// The app the operator connected that made the call, as it registered: "Claude". Empty for the operator's own page.
+	Client        string `protobuf:"bytes,8,opt,name=client,proto3" json:"client,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *NameAccountsResponse) Reset() {
-	*x = NameAccountsResponse{}
+func (x *Rename) Reset() {
+	*x = Rename{}
 	mi := &file_player_v1_admin_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *NameAccountsResponse) String() string {
+func (x *Rename) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*NameAccountsResponse) ProtoMessage() {}
+func (*Rename) ProtoMessage() {}
 
-func (x *NameAccountsResponse) ProtoReflect() protoreflect.Message {
+func (x *Rename) ProtoReflect() protoreflect.Message {
 	mi := &file_player_v1_admin_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -177,33 +235,736 @@ func (x *NameAccountsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use NameAccountsResponse.ProtoReflect.Descriptor instead.
-func (*NameAccountsResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use Rename.ProtoReflect.Descriptor instead.
+func (*Rename) Descriptor() ([]byte, []int) {
 	return file_player_v1_admin_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *NameAccountsResponse) GetNamed() uint32 {
+func (x *Rename) GetRenameId() string {
 	if x != nil {
-		return x.Named
+		return x.RenameId
+	}
+	return ""
+}
+
+func (x *Rename) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *Rename) GetRenamedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RenamedAt
+	}
+	return nil
+}
+
+func (x *Rename) GetOldName() string {
+	if x != nil {
+		return x.OldName
+	}
+	return ""
+}
+
+func (x *Rename) GetNewName() string {
+	if x != nil {
+		return x.NewName
+	}
+	return ""
+}
+
+func (x *Rename) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Rename) GetOperatorAccountId() string {
+	if x != nil {
+		return x.OperatorAccountId
+	}
+	return ""
+}
+
+func (x *Rename) GetClient() string {
+	if x != nil {
+		return x.Client
+	}
+	return ""
+}
+
+type RenamePlayerResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RenamePlayerResponse) Reset() {
+	*x = RenamePlayerResponse{}
+	mi := &file_player_v1_admin_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RenamePlayerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RenamePlayerResponse) ProtoMessage() {}
+
+func (x *RenamePlayerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RenamePlayerResponse.ProtoReflect.Descriptor instead.
+func (*RenamePlayerResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *RenamePlayerResponse) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type SearchPlayersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Limit         uint32                 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchPlayersRequest) Reset() {
+	*x = SearchPlayersRequest{}
+	mi := &file_player_v1_admin_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchPlayersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchPlayersRequest) ProtoMessage() {}
+
+func (x *SearchPlayersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchPlayersRequest.ProtoReflect.Descriptor instead.
+func (*SearchPlayersRequest) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SearchPlayersRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SearchPlayersRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
 	}
 	return 0
+}
+
+type SearchPlayersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Players       []*PlayerMatch         `protobuf:"bytes,1,rep,name=players,proto3" json:"players,omitempty"`
+	Total         uint32                 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchPlayersResponse) Reset() {
+	*x = SearchPlayersResponse{}
+	mi := &file_player_v1_admin_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchPlayersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchPlayersResponse) ProtoMessage() {}
+
+func (x *SearchPlayersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchPlayersResponse.ProtoReflect.Descriptor instead.
+func (*SearchPlayersResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SearchPlayersResponse) GetPlayers() []*PlayerMatch {
+	if x != nil {
+		return x.Players
+	}
+	return nil
+}
+
+func (x *SearchPlayersResponse) GetTotal() uint32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+type PlayerMatch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Guest         bool                   `protobuf:"varint,3,opt,name=guest,proto3" json:"guest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlayerMatch) Reset() {
+	*x = PlayerMatch{}
+	mi := &file_player_v1_admin_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlayerMatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlayerMatch) ProtoMessage() {}
+
+func (x *PlayerMatch) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlayerMatch.ProtoReflect.Descriptor instead.
+func (*PlayerMatch) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *PlayerMatch) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *PlayerMatch) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PlayerMatch) GetGuest() bool {
+	if x != nil {
+		return x.Guest
+	}
+	return false
+}
+
+type SearchPlayersByEmailRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Matched anywhere in the address, in any case: "+", "@gmail.com", "doe".
+	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	// 50 unless asked, 500 at most.
+	Limit uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	// How many matches to skip: the page after a full one starts at its offset plus its limit.
+	Offset        uint32 `protobuf:"varint,3,opt,name=offset,proto3" json:"offset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchPlayersByEmailRequest) Reset() {
+	*x = SearchPlayersByEmailRequest{}
+	mi := &file_player_v1_admin_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchPlayersByEmailRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchPlayersByEmailRequest) ProtoMessage() {}
+
+func (x *SearchPlayersByEmailRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchPlayersByEmailRequest.ProtoReflect.Descriptor instead.
+func (*SearchPlayersByEmailRequest) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SearchPlayersByEmailRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *SearchPlayersByEmailRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *SearchPlayersByEmailRequest) GetOffset() uint32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
+type SearchPlayersByEmailResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Matches       []*EmailMatch          `protobuf:"bytes,1,rep,name=matches,proto3" json:"matches,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchPlayersByEmailResponse) Reset() {
+	*x = SearchPlayersByEmailResponse{}
+	mi := &file_player_v1_admin_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchPlayersByEmailResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchPlayersByEmailResponse) ProtoMessage() {}
+
+func (x *SearchPlayersByEmailResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchPlayersByEmailResponse.ProtoReflect.Descriptor instead.
+func (*SearchPlayersByEmailResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SearchPlayersByEmailResponse) GetMatches() []*EmailMatch {
+	if x != nil {
+		return x.Matches
+	}
+	return nil
+}
+
+type EmailMatch struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// As kept: an emailed code's in lower case, Google's and Discord's as they gave it.
+	Email string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
+	// The identity that verified it: "google", "discord" or "email" (an emailed code).
+	Provider string `protobuf:"bytes,3,opt,name=provider,proto3" json:"provider,omitempty"`
+	// When the account linked that identity.
+	LinkedAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=linked_at,json=linkedAt,proto3" json:"linked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmailMatch) Reset() {
+	*x = EmailMatch{}
+	mi := &file_player_v1_admin_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmailMatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmailMatch) ProtoMessage() {}
+
+func (x *EmailMatch) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmailMatch.ProtoReflect.Descriptor instead.
+func (*EmailMatch) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *EmailMatch) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *EmailMatch) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *EmailMatch) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *EmailMatch) GetLinkedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LinkedAt
+	}
+	return nil
+}
+
+type AdminGetPlayerRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminGetPlayerRequest) Reset() {
+	*x = AdminGetPlayerRequest{}
+	mi := &file_player_v1_admin_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminGetPlayerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminGetPlayerRequest) ProtoMessage() {}
+
+func (x *AdminGetPlayerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminGetPlayerRequest.ProtoReflect.Descriptor instead.
+func (*AdminGetPlayerRequest) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *AdminGetPlayerRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type AdminGetPlayerResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Name            string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Guest           bool                   `protobuf:"varint,2,opt,name=guest,proto3" json:"guest,omitempty"`
+	Linked          bool                   `protobuf:"varint,3,opt,name=linked,proto3" json:"linked,omitempty"`
+	Admin           bool                   `protobuf:"varint,4,opt,name=admin,proto3" json:"admin,omitempty"`
+	Color           NameColor              `protobuf:"varint,5,opt,name=color,proto3,enum=player.v1.NameColor" json:"color,omitempty"`
+	CreatedAtUnixMs int64                  `protobuf:"varint,6,opt,name=created_at_unix_ms,json=createdAtUnixMs,proto3" json:"created_at_unix_ms,omitempty"`
+	// Every username the account held before the one it holds now, newest first, each change once: the ones its player
+	// left (kept since 2026-11-17, until the account is forgotten; the public card shows the last 5) and the ones an
+	// operator replaced (ListRenames, kept 90 days). Empty for a guest that never held one.
+	FormerNames   []*FormerName `protobuf:"bytes,13,rep,name=former_names,json=formerNames,proto3" json:"former_names,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdminGetPlayerResponse) Reset() {
+	*x = AdminGetPlayerResponse{}
+	mi := &file_player_v1_admin_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdminGetPlayerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdminGetPlayerResponse) ProtoMessage() {}
+
+func (x *AdminGetPlayerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdminGetPlayerResponse.ProtoReflect.Descriptor instead.
+func (*AdminGetPlayerResponse) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AdminGetPlayerResponse) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AdminGetPlayerResponse) GetGuest() bool {
+	if x != nil {
+		return x.Guest
+	}
+	return false
+}
+
+func (x *AdminGetPlayerResponse) GetLinked() bool {
+	if x != nil {
+		return x.Linked
+	}
+	return false
+}
+
+func (x *AdminGetPlayerResponse) GetAdmin() bool {
+	if x != nil {
+		return x.Admin
+	}
+	return false
+}
+
+func (x *AdminGetPlayerResponse) GetColor() NameColor {
+	if x != nil {
+		return x.Color
+	}
+	return NameColor_NAME_COLOR_UNSPECIFIED
+}
+
+func (x *AdminGetPlayerResponse) GetCreatedAtUnixMs() int64 {
+	if x != nil {
+		return x.CreatedAtUnixMs
+	}
+	return 0
+}
+
+func (x *AdminGetPlayerResponse) GetFormerNames() []*FormerName {
+	if x != nil {
+		return x.FormerNames
+	}
+	return nil
+}
+
+// A username an account held, until when, and who made it change.
+type FormerName struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Name        string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	UntilUnixMs int64                  `protobuf:"varint,2,opt,name=until_unix_ms,json=untilUnixMs,proto3" json:"until_unix_ms,omitempty"`
+	// An operator's rename replaced it, and ListRenames says why; otherwise its player chose another.
+	RenamedByOperator bool `protobuf:"varint,3,opt,name=renamed_by_operator,json=renamedByOperator,proto3" json:"renamed_by_operator,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *FormerName) Reset() {
+	*x = FormerName{}
+	mi := &file_player_v1_admin_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FormerName) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FormerName) ProtoMessage() {}
+
+func (x *FormerName) ProtoReflect() protoreflect.Message {
+	mi := &file_player_v1_admin_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FormerName.ProtoReflect.Descriptor instead.
+func (*FormerName) Descriptor() ([]byte, []int) {
+	return file_player_v1_admin_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *FormerName) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *FormerName) GetUntilUnixMs() int64 {
+	if x != nil {
+		return x.UntilUnixMs
+	}
+	return 0
+}
+
+func (x *FormerName) GetRenamedByOperator() bool {
+	if x != nil {
+		return x.RenamedByOperator
+	}
+	return false
 }
 
 var File_player_v1_admin_proto protoreflect.FileDescriptor
 
 const file_player_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"\x15player/v1/admin.proto\x12\tplayer.v1\"\x18\n" +
-	"\x16ReconcileTitlesRequest\"M\n" +
-	"\x17ReconcileTitlesResponse\x12\x18\n" +
-	"\agranted\x18\x01 \x01(\rR\agranted\x12\x18\n" +
-	"\arevoked\x18\x02 \x01(\rR\arevoked\"\x15\n" +
-	"\x13NameAccountsRequest\",\n" +
-	"\x14NameAccountsResponse\x12\x14\n" +
-	"\x05named\x18\x01 \x01(\rR\x05named2\xb9\x01\n" +
-	"\fAdminService\x12X\n" +
-	"\x0fReconcileTitles\x12!.player.v1.ReconcileTitlesRequest\x1a\".player.v1.ReconcileTitlesResponse\x12O\n" +
-	"\fNameAccounts\x12\x1e.player.v1.NameAccountsRequest\x1a\x1f.player.v1.NameAccountsResponseB\xb2\x01\n" +
+	"\x15player/v1/admin.proto\x12\tplayer.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15player/v1/color.proto\x1a\x18player/v1/internal.proto\x1a\x16player/v1/player.proto\"`\n" +
+	"\x13RenamePlayerRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"{\n" +
+	"\x12ListRenamesRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x120\n" +
+	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"B\n" +
+	"\x13ListRenamesResponse\x12+\n" +
+	"\arenames\x18\x01 \x03(\v2\x11.player.v1.RenameR\arenames\"\x95\x02\n" +
+	"\x06Rename\x12\x1b\n" +
+	"\trename_id\x18\x01 \x01(\tR\brenameId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x129\n" +
+	"\n" +
+	"renamed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\trenamedAt\x12\x19\n" +
+	"\bold_name\x18\x04 \x01(\tR\aoldName\x12\x19\n" +
+	"\bnew_name\x18\x05 \x01(\tR\anewName\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12.\n" +
+	"\x13operator_account_id\x18\a \x01(\tR\x11operatorAccountId\x12\x16\n" +
+	"\x06client\x18\b \x01(\tR\x06client\"*\n" +
+	"\x14RenamePlayerResponse\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"@\n" +
+	"\x14SearchPlayersRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\rR\x05limit\"_\n" +
+	"\x15SearchPlayersResponse\x120\n" +
+	"\aplayers\x18\x01 \x03(\v2\x16.player.v1.PlayerMatchR\aplayers\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\rR\x05total\"V\n" +
+	"\vPlayerMatch\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05guest\x18\x03 \x01(\bR\x05guest\"_\n" +
+	"\x1bSearchPlayersByEmailRequest\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\rR\x05limit\x12\x16\n" +
+	"\x06offset\x18\x03 \x01(\rR\x06offset\"O\n" +
+	"\x1cSearchPlayersByEmailResponse\x12/\n" +
+	"\amatches\x18\x01 \x03(\v2\x15.player.v1.EmailMatchR\amatches\"\x96\x01\n" +
+	"\n" +
+	"EmailMatch\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12\x14\n" +
+	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1a\n" +
+	"\bprovider\x18\x03 \x01(\tR\bprovider\x127\n" +
+	"\tlinked_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\blinkedAt\"6\n" +
+	"\x15AdminGetPlayerRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\"\xeb\x02\n" +
+	"\x16AdminGetPlayerResponse\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05guest\x18\x02 \x01(\bR\x05guest\x12\x16\n" +
+	"\x06linked\x18\x03 \x01(\bR\x06linked\x12\x14\n" +
+	"\x05admin\x18\x04 \x01(\bR\x05admin\x12*\n" +
+	"\x05color\x18\x05 \x01(\x0e2\x14.player.v1.NameColorR\x05color\x12+\n" +
+	"\x12created_at_unix_ms\x18\x06 \x01(\x03R\x0fcreatedAtUnixMs\x128\n" +
+	"\fformer_names\x18\r \x03(\v2\x15.player.v1.FormerNameR\vformerNamesJ\x04\b\a\x10\bJ\x04\b\b\x10\tJ\x04\b\t\x10\n" +
+	"J\x04\b\n" +
+	"\x10\vJ\x04\b\v\x10\fJ\x04\b\f\x10\rR\x05statsR\rmessages_sentR\x06titlesR\n" +
+	"worn_titleR\tplays_forR\rplays_against\"t\n" +
+	"\n" +
+	"FormerName\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
+	"\runtil_unix_ms\x18\x02 \x01(\x03R\vuntilUnixMs\x12.\n" +
+	"\x13renamed_by_operator\x18\x03 \x01(\bR\x11renamedByOperator2\xed\x04\n" +
+	"\fAdminService\x12N\n" +
+	"\n" +
+	"GetPlayers\x12\x1c.player.v1.GetPlayersRequest\x1a\x1d.player.v1.GetPlayersResponse\"\x03\x90\x02\x01\x12U\n" +
+	"\tGetPlayer\x12 .player.v1.AdminGetPlayerRequest\x1a!.player.v1.AdminGetPlayerResponse\"\x03\x90\x02\x01\x12K\n" +
+	"\tGetRoster\x12\x1b.player.v1.GetRosterRequest\x1a\x1c.player.v1.GetRosterResponse\"\x03\x90\x02\x01\x12W\n" +
+	"\rSearchPlayers\x12\x1f.player.v1.SearchPlayersRequest\x1a .player.v1.SearchPlayersResponse\"\x03\x90\x02\x01\x12l\n" +
+	"\x14SearchPlayersByEmail\x12&.player.v1.SearchPlayersByEmailRequest\x1a'.player.v1.SearchPlayersByEmailResponse\"\x03\x90\x02\x01\x12O\n" +
+	"\fRenamePlayer\x12\x1e.player.v1.RenamePlayerRequest\x1a\x1f.player.v1.RenamePlayerResponse\x12Q\n" +
+	"\vListRenames\x12\x1d.player.v1.ListRenamesRequest\x1a\x1e.player.v1.ListRenamesResponse\"\x03\x90\x02\x01B\xb2\x01\n" +
 	"\rcom.player.v1B\n" +
 	"AdminProtoP\x01ZPgithub.com/raphoester/clickplanet.lol-backend/generated/proto/player/v1;playerv1\xa2\x02\x03PXX\xaa\x02\tPlayer.V1\xca\x02\tPlayer\\V1\xe2\x02\x15Player\\V1\\GPBMetadata\xea\x02\n" +
 	"Player::V1b\x06proto3"
@@ -220,23 +981,57 @@ func file_player_v1_admin_proto_rawDescGZIP() []byte {
 	return file_player_v1_admin_proto_rawDescData
 }
 
-var file_player_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_player_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_player_v1_admin_proto_goTypes = []any{
-	(*ReconcileTitlesRequest)(nil),  // 0: player.v1.ReconcileTitlesRequest
-	(*ReconcileTitlesResponse)(nil), // 1: player.v1.ReconcileTitlesResponse
-	(*NameAccountsRequest)(nil),     // 2: player.v1.NameAccountsRequest
-	(*NameAccountsResponse)(nil),    // 3: player.v1.NameAccountsResponse
+	(*RenamePlayerRequest)(nil),          // 0: player.v1.RenamePlayerRequest
+	(*ListRenamesRequest)(nil),           // 1: player.v1.ListRenamesRequest
+	(*ListRenamesResponse)(nil),          // 2: player.v1.ListRenamesResponse
+	(*Rename)(nil),                       // 3: player.v1.Rename
+	(*RenamePlayerResponse)(nil),         // 4: player.v1.RenamePlayerResponse
+	(*SearchPlayersRequest)(nil),         // 5: player.v1.SearchPlayersRequest
+	(*SearchPlayersResponse)(nil),        // 6: player.v1.SearchPlayersResponse
+	(*PlayerMatch)(nil),                  // 7: player.v1.PlayerMatch
+	(*SearchPlayersByEmailRequest)(nil),  // 8: player.v1.SearchPlayersByEmailRequest
+	(*SearchPlayersByEmailResponse)(nil), // 9: player.v1.SearchPlayersByEmailResponse
+	(*EmailMatch)(nil),                   // 10: player.v1.EmailMatch
+	(*AdminGetPlayerRequest)(nil),        // 11: player.v1.AdminGetPlayerRequest
+	(*AdminGetPlayerResponse)(nil),       // 12: player.v1.AdminGetPlayerResponse
+	(*FormerName)(nil),                   // 13: player.v1.FormerName
+	(*timestamppb.Timestamp)(nil),        // 14: google.protobuf.Timestamp
+	(NameColor)(0),                       // 15: player.v1.NameColor
+	(*GetPlayersRequest)(nil),            // 16: player.v1.GetPlayersRequest
+	(*GetRosterRequest)(nil),             // 17: player.v1.GetRosterRequest
+	(*GetPlayersResponse)(nil),           // 18: player.v1.GetPlayersResponse
+	(*GetRosterResponse)(nil),            // 19: player.v1.GetRosterResponse
 }
 var file_player_v1_admin_proto_depIdxs = []int32{
-	0, // 0: player.v1.AdminService.ReconcileTitles:input_type -> player.v1.ReconcileTitlesRequest
-	2, // 1: player.v1.AdminService.NameAccounts:input_type -> player.v1.NameAccountsRequest
-	1, // 2: player.v1.AdminService.ReconcileTitles:output_type -> player.v1.ReconcileTitlesResponse
-	3, // 3: player.v1.AdminService.NameAccounts:output_type -> player.v1.NameAccountsResponse
-	2, // [2:4] is the sub-list for method output_type
-	0, // [0:2] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	14, // 0: player.v1.ListRenamesRequest.since:type_name -> google.protobuf.Timestamp
+	3,  // 1: player.v1.ListRenamesResponse.renames:type_name -> player.v1.Rename
+	14, // 2: player.v1.Rename.renamed_at:type_name -> google.protobuf.Timestamp
+	7,  // 3: player.v1.SearchPlayersResponse.players:type_name -> player.v1.PlayerMatch
+	10, // 4: player.v1.SearchPlayersByEmailResponse.matches:type_name -> player.v1.EmailMatch
+	14, // 5: player.v1.EmailMatch.linked_at:type_name -> google.protobuf.Timestamp
+	15, // 6: player.v1.AdminGetPlayerResponse.color:type_name -> player.v1.NameColor
+	13, // 7: player.v1.AdminGetPlayerResponse.former_names:type_name -> player.v1.FormerName
+	16, // 8: player.v1.AdminService.GetPlayers:input_type -> player.v1.GetPlayersRequest
+	11, // 9: player.v1.AdminService.GetPlayer:input_type -> player.v1.AdminGetPlayerRequest
+	17, // 10: player.v1.AdminService.GetRoster:input_type -> player.v1.GetRosterRequest
+	5,  // 11: player.v1.AdminService.SearchPlayers:input_type -> player.v1.SearchPlayersRequest
+	8,  // 12: player.v1.AdminService.SearchPlayersByEmail:input_type -> player.v1.SearchPlayersByEmailRequest
+	0,  // 13: player.v1.AdminService.RenamePlayer:input_type -> player.v1.RenamePlayerRequest
+	1,  // 14: player.v1.AdminService.ListRenames:input_type -> player.v1.ListRenamesRequest
+	18, // 15: player.v1.AdminService.GetPlayers:output_type -> player.v1.GetPlayersResponse
+	12, // 16: player.v1.AdminService.GetPlayer:output_type -> player.v1.AdminGetPlayerResponse
+	19, // 17: player.v1.AdminService.GetRoster:output_type -> player.v1.GetRosterResponse
+	6,  // 18: player.v1.AdminService.SearchPlayers:output_type -> player.v1.SearchPlayersResponse
+	9,  // 19: player.v1.AdminService.SearchPlayersByEmail:output_type -> player.v1.SearchPlayersByEmailResponse
+	4,  // 20: player.v1.AdminService.RenamePlayer:output_type -> player.v1.RenamePlayerResponse
+	2,  // 21: player.v1.AdminService.ListRenames:output_type -> player.v1.ListRenamesResponse
+	15, // [15:22] is the sub-list for method output_type
+	8,  // [8:15] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_player_v1_admin_proto_init() }
@@ -244,13 +1039,16 @@ func file_player_v1_admin_proto_init() {
 	if File_player_v1_admin_proto != nil {
 		return
 	}
+	file_player_v1_color_proto_init()
+	file_player_v1_internal_proto_init()
+	file_player_v1_player_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_player_v1_admin_proto_rawDesc), len(file_player_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

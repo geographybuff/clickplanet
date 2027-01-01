@@ -24,9 +24,16 @@ const (
 )
 
 type MuteRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	Duration      *durationpb.Duration   `protobuf:"bytes,2,opt,name=duration,proto3" json:"duration,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Unset is one hour; otherwise whole seconds.
+	Duration *durationpb.Duration `protobuf:"bytes,2,opt,name=duration,proto3" json:"duration,omitempty"`
+	Kind     MuteKind             `protobuf:"varint,3,opt,name=kind,proto3,enum=chat.v1.MuteKind" json:"kind,omitempty"`
+	// Why, in a few words, kept in the moderation history (ListModeration). Optional; 500 characters at most.
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The account alone, never its network: for an account on a network that people who did nothing share, such as a
+	// household. Any other account on that network, a fresh guest included, still posts. Unset holds the network too.
+	AccountOnly   bool `protobuf:"varint,5,opt,name=account_only,json=accountOnly,proto3" json:"account_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -73,6 +80,27 @@ func (x *MuteRequest) GetDuration() *durationpb.Duration {
 		return x.Duration
 	}
 	return nil
+}
+
+func (x *MuteRequest) GetKind() MuteKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MuteKind_MUTE_KIND_CHAT
+}
+
+func (x *MuteRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *MuteRequest) GetAccountOnly() bool {
+	if x != nil {
+		return x.AccountOnly
+	}
+	return false
 }
 
 type MuteResponse struct {
@@ -127,21 +155,1779 @@ func (x *MuteResponse) GetMutedUntil() *timestamppb.Timestamp {
 	return nil
 }
 
+type UnmuteRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Kind      MuteKind               `protobuf:"varint,2,opt,name=kind,proto3,enum=chat.v1.MuteKind" json:"kind,omitempty"`
+	// Why, in a few words, kept in the moderation history (ListModeration). Optional; 500 characters at most.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnmuteRequest) Reset() {
+	*x = UnmuteRequest{}
+	mi := &file_chat_v1_admin_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnmuteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnmuteRequest) ProtoMessage() {}
+
+func (x *UnmuteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnmuteRequest.ProtoReflect.Descriptor instead.
+func (*UnmuteRequest) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *UnmuteRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *UnmuteRequest) GetKind() MuteKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MuteKind_MUTE_KIND_CHAT
+}
+
+func (x *UnmuteRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type UnmuteResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The end of the mute that would have ended last.
+	MutedUntil    *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=muted_until,json=mutedUntil,proto3" json:"muted_until,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnmuteResponse) Reset() {
+	*x = UnmuteResponse{}
+	mi := &file_chat_v1_admin_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnmuteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnmuteResponse) ProtoMessage() {}
+
+func (x *UnmuteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnmuteResponse.ProtoReflect.Descriptor instead.
+func (*UnmuteResponse) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *UnmuteResponse) GetMutedUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.MutedUntil
+	}
+	return nil
+}
+
+type GetMuteRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccountId     string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	Kind          MuteKind               `protobuf:"varint,2,opt,name=kind,proto3,enum=chat.v1.MuteKind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMuteRequest) Reset() {
+	*x = GetMuteRequest{}
+	mi := &file_chat_v1_admin_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMuteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMuteRequest) ProtoMessage() {}
+
+func (x *GetMuteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMuteRequest.ProtoReflect.Descriptor instead.
+func (*GetMuteRequest) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetMuteRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *GetMuteRequest) GetKind() MuteKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MuteKind_MUTE_KIND_CHAT
+}
+
+type GetMuteResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DecisionId string                 `protobuf:"bytes,3,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	// Unset when no mute holds the account.
+	MutedUntil *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=muted_until,json=mutedUntil,proto3" json:"muted_until,omitempty"`
+	// The account the mute was given to: the one asked about, or another on its network, whose mute Unmute on this one leaves.
+	MutedAccountId string `protobuf:"bytes,2,opt,name=muted_account_id,json=mutedAccountId,proto3" json:"muted_account_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetMuteResponse) Reset() {
+	*x = GetMuteResponse{}
+	mi := &file_chat_v1_admin_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMuteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMuteResponse) ProtoMessage() {}
+
+func (x *GetMuteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMuteResponse.ProtoReflect.Descriptor instead.
+func (*GetMuteResponse) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *GetMuteResponse) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+func (x *GetMuteResponse) GetMutedUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.MutedUntil
+	}
+	return nil
+}
+
+func (x *GetMuteResponse) GetMutedAccountId() string {
+	if x != nil {
+		return x.MutedAccountId
+	}
+	return ""
+}
+
+type RemoveMessageRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	MessageId string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// Why, in a few words, kept in the moderation history (ListModeration). Optional; 500 characters at most.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveMessageRequest) Reset() {
+	*x = RemoveMessageRequest{}
+	mi := &file_chat_v1_admin_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveMessageRequest) ProtoMessage() {}
+
+func (x *RemoveMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveMessageRequest.ProtoReflect.Descriptor instead.
+func (*RemoveMessageRequest) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RemoveMessageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *RemoveMessageRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type RemoveMessageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RemovedAt     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=removed_at,json=removedAt,proto3" json:"removed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveMessageResponse) Reset() {
+	*x = RemoveMessageResponse{}
+	mi := &file_chat_v1_admin_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveMessageResponse) ProtoMessage() {}
+
+func (x *RemoveMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveMessageResponse.ProtoReflect.Descriptor instead.
+func (*RemoveMessageResponse) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RemoveMessageResponse) GetRemovedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RemovedAt
+	}
+	return nil
+}
+
+type GetMessageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MessageId     string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMessageRequest) Reset() {
+	*x = GetMessageRequest{}
+	mi := &file_chat_v1_admin_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMessageRequest) ProtoMessage() {}
+
+func (x *GetMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMessageRequest.ProtoReflect.Descriptor instead.
+func (*GetMessageRequest) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetMessageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+type GetMessageResponse struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DecisionId string                 `protobuf:"bytes,10,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	MessageId  string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	AccountId  string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Types that are valid to be assigned to Body:
+	//
+	//	*GetMessageResponse_Text
+	//	*GetMessageResponse_Gif
+	Body      isGetMessageResponse_Body `protobuf_oneof:"body"`
+	SentAt    *timestamppb.Timestamp    `protobuf:"bytes,4,opt,name=sent_at,json=sentAt,proto3" json:"sent_at,omitempty"`
+	CountryId string                    `protobuf:"bytes,5,opt,name=country_id,json=countryId,proto3" json:"country_id,omitempty"`
+	// Unset while the message is shown.
+	RemovedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=removed_at,json=removedAt,proto3" json:"removed_at,omitempty"`
+	// The flag whose room it was said in. Empty for the chat everyone reads.
+	FlagRoom string `protobuf:"bytes,7,opt,name=flag_room,json=flagRoom,proto3" json:"flag_room,omitempty"`
+	// The clash whose room it was said in. Empty for a message said elsewhere.
+	ClashRoom     string `protobuf:"bytes,9,opt,name=clash_room,json=clashRoom,proto3" json:"clash_room,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMessageResponse) Reset() {
+	*x = GetMessageResponse{}
+	mi := &file_chat_v1_admin_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMessageResponse) ProtoMessage() {}
+
+func (x *GetMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMessageResponse.ProtoReflect.Descriptor instead.
+func (*GetMessageResponse) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetMessageResponse) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+func (x *GetMessageResponse) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *GetMessageResponse) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *GetMessageResponse) GetBody() isGetMessageResponse_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *GetMessageResponse) GetText() string {
+	if x != nil {
+		if x, ok := x.Body.(*GetMessageResponse_Text); ok {
+			return x.Text
+		}
+	}
+	return ""
+}
+
+func (x *GetMessageResponse) GetGif() *Gif {
+	if x != nil {
+		if x, ok := x.Body.(*GetMessageResponse_Gif); ok {
+			return x.Gif
+		}
+	}
+	return nil
+}
+
+func (x *GetMessageResponse) GetSentAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SentAt
+	}
+	return nil
+}
+
+func (x *GetMessageResponse) GetCountryId() string {
+	if x != nil {
+		return x.CountryId
+	}
+	return ""
+}
+
+func (x *GetMessageResponse) GetRemovedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RemovedAt
+	}
+	return nil
+}
+
+func (x *GetMessageResponse) GetFlagRoom() string {
+	if x != nil {
+		return x.FlagRoom
+	}
+	return ""
+}
+
+func (x *GetMessageResponse) GetClashRoom() string {
+	if x != nil {
+		return x.ClashRoom
+	}
+	return ""
+}
+
+type isGetMessageResponse_Body interface {
+	isGetMessageResponse_Body()
+}
+
+type GetMessageResponse_Text struct {
+	Text string `protobuf:"bytes,3,opt,name=text,proto3,oneof"`
+}
+
+type GetMessageResponse_Gif struct {
+	Gif *Gif `protobuf:"bytes,8,opt,name=gif,proto3,oneof"`
+}
+
+func (*GetMessageResponse_Text) isGetMessageResponse_Body() {}
+
+func (*GetMessageResponse_Gif) isGetMessageResponse_Body() {}
+
+type ListMessagesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The page of the messages sent just before this one. Neither cursor is the newest page; both is InvalidArgument.
+	BeforeMessageId string `protobuf:"bytes,1,opt,name=before_message_id,json=beforeMessageId,proto3" json:"before_message_id,omitempty"`
+	// The page of the messages sent just after this one.
+	AfterMessageId string `protobuf:"bytes,2,opt,name=after_message_id,json=afterMessageId,proto3" json:"after_message_id,omitempty"`
+	// 50 unless asked, 200 at most.
+	Limit uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Only this account's messages, the cursors included: a page is its messages sent just before or after the cursor. Empty is everyone's; not a UUID is InvalidArgument.
+	AccountId     string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMessagesRequest) Reset() {
+	*x = ListMessagesRequest{}
+	mi := &file_chat_v1_admin_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMessagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMessagesRequest) ProtoMessage() {}
+
+func (x *ListMessagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMessagesRequest.ProtoReflect.Descriptor instead.
+func (*ListMessagesRequest) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListMessagesRequest) GetBeforeMessageId() string {
+	if x != nil {
+		return x.BeforeMessageId
+	}
+	return ""
+}
+
+func (x *ListMessagesRequest) GetAfterMessageId() string {
+	if x != nil {
+		return x.AfterMessageId
+	}
+	return ""
+}
+
+func (x *ListMessagesRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListMessagesRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+type ListMessagesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Oldest first. Fewer than the limit: nothing more is kept before it, or nothing more was sent after it.
+	Messages      []*KeptMessage `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMessagesResponse) Reset() {
+	*x = ListMessagesResponse{}
+	mi := &file_chat_v1_admin_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMessagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMessagesResponse) ProtoMessage() {}
+
+func (x *ListMessagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMessagesResponse.ProtoReflect.Descriptor instead.
+func (*ListMessagesResponse) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListMessagesResponse) GetMessages() []*KeptMessage {
+	if x != nil {
+		return x.Messages
+	}
+	return nil
+}
+
+// A message as it was sent, removed or not, for an operator.
+type KeptMessage struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DecisionId string                 `protobuf:"bytes,12,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	MessageId  string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	AccountId  string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Its author's name now: [deleted] for an account nobody can name any more.
+	AuthorName string `protobuf:"bytes,3,opt,name=author_name,json=authorName,proto3" json:"author_name,omitempty"`
+	// Types that are valid to be assigned to Body:
+	//
+	//	*KeptMessage_Text
+	//	*KeptMessage_Gif
+	Body      isKeptMessage_Body     `protobuf_oneof:"body"`
+	SentAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=sent_at,json=sentAt,proto3" json:"sent_at,omitempty"`
+	CountryId string                 `protobuf:"bytes,6,opt,name=country_id,json=countryId,proto3" json:"country_id,omitempty"`
+	// Unset while the message is shown.
+	RemovedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=removed_at,json=removedAt,proto3" json:"removed_at,omitempty"`
+	// The message it answers. Unset for none.
+	ReplyTo *KeptQuote `protobuf:"bytes,8,opt,name=reply_to,json=replyTo,proto3" json:"reply_to,omitempty"`
+	// The flag whose room it was said in. Empty for the chat everyone reads.
+	FlagRoom string `protobuf:"bytes,9,opt,name=flag_room,json=flagRoom,proto3" json:"flag_room,omitempty"`
+	// The clash whose room it was said in. Empty for a message said elsewhere.
+	ClashRoom     string `protobuf:"bytes,11,opt,name=clash_room,json=clashRoom,proto3" json:"clash_room,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KeptMessage) Reset() {
+	*x = KeptMessage{}
+	mi := &file_chat_v1_admin_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeptMessage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeptMessage) ProtoMessage() {}
+
+func (x *KeptMessage) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeptMessage.ProtoReflect.Descriptor instead.
+func (*KeptMessage) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *KeptMessage) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+func (x *KeptMessage) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *KeptMessage) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *KeptMessage) GetAuthorName() string {
+	if x != nil {
+		return x.AuthorName
+	}
+	return ""
+}
+
+func (x *KeptMessage) GetBody() isKeptMessage_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *KeptMessage) GetText() string {
+	if x != nil {
+		if x, ok := x.Body.(*KeptMessage_Text); ok {
+			return x.Text
+		}
+	}
+	return ""
+}
+
+func (x *KeptMessage) GetGif() *Gif {
+	if x != nil {
+		if x, ok := x.Body.(*KeptMessage_Gif); ok {
+			return x.Gif
+		}
+	}
+	return nil
+}
+
+func (x *KeptMessage) GetSentAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SentAt
+	}
+	return nil
+}
+
+func (x *KeptMessage) GetCountryId() string {
+	if x != nil {
+		return x.CountryId
+	}
+	return ""
+}
+
+func (x *KeptMessage) GetRemovedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RemovedAt
+	}
+	return nil
+}
+
+func (x *KeptMessage) GetReplyTo() *KeptQuote {
+	if x != nil {
+		return x.ReplyTo
+	}
+	return nil
+}
+
+func (x *KeptMessage) GetFlagRoom() string {
+	if x != nil {
+		return x.FlagRoom
+	}
+	return ""
+}
+
+func (x *KeptMessage) GetClashRoom() string {
+	if x != nil {
+		return x.ClashRoom
+	}
+	return ""
+}
+
+type isKeptMessage_Body interface {
+	isKeptMessage_Body()
+}
+
+type KeptMessage_Text struct {
+	Text string `protobuf:"bytes,4,opt,name=text,proto3,oneof"`
+}
+
+type KeptMessage_Gif struct {
+	Gif *Gif `protobuf:"bytes,10,opt,name=gif,proto3,oneof"`
+}
+
+func (*KeptMessage_Text) isKeptMessage_Body() {}
+
+func (*KeptMessage_Gif) isKeptMessage_Body() {}
+
+// The message a reply answers, as it was sent, removed or not.
+type KeptQuote struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DecisionId string                 `protobuf:"bytes,6,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	MessageId  string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// As KeptMessage.author_name.
+	AuthorName string `protobuf:"bytes,2,opt,name=author_name,json=authorName,proto3" json:"author_name,omitempty"`
+	// Types that are valid to be assigned to Body:
+	//
+	//	*KeptQuote_Text
+	//	*KeptQuote_Gif
+	Body isKeptQuote_Body `protobuf_oneof:"body"`
+	// Unset while the message is shown.
+	RemovedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=removed_at,json=removedAt,proto3" json:"removed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KeptQuote) Reset() {
+	*x = KeptQuote{}
+	mi := &file_chat_v1_admin_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KeptQuote) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KeptQuote) ProtoMessage() {}
+
+func (x *KeptQuote) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KeptQuote.ProtoReflect.Descriptor instead.
+func (*KeptQuote) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *KeptQuote) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+func (x *KeptQuote) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *KeptQuote) GetAuthorName() string {
+	if x != nil {
+		return x.AuthorName
+	}
+	return ""
+}
+
+func (x *KeptQuote) GetBody() isKeptQuote_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *KeptQuote) GetText() string {
+	if x != nil {
+		if x, ok := x.Body.(*KeptQuote_Text); ok {
+			return x.Text
+		}
+	}
+	return ""
+}
+
+func (x *KeptQuote) GetGif() *Gif {
+	if x != nil {
+		if x, ok := x.Body.(*KeptQuote_Gif); ok {
+			return x.Gif
+		}
+	}
+	return nil
+}
+
+func (x *KeptQuote) GetRemovedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RemovedAt
+	}
+	return nil
+}
+
+type isKeptQuote_Body interface {
+	isKeptQuote_Body()
+}
+
+type KeptQuote_Text struct {
+	Text string `protobuf:"bytes,3,opt,name=text,proto3,oneof"`
+}
+
+type KeptQuote_Gif struct {
+	Gif *Gif `protobuf:"bytes,5,opt,name=gif,proto3,oneof"`
+}
+
+func (*KeptQuote_Text) isKeptQuote_Body() {}
+
+func (*KeptQuote_Gif) isKeptQuote_Body() {}
+
+type ListModerationRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Only the actions taken on this account. Empty is every account's; not a UUID is InvalidArgument.
+	AccountId string `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Only the actions taken at this time or after. Unset is the whole history kept.
+	Since *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
+	// 50 unless asked, 500 at most.
+	Limit         uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListModerationRequest) Reset() {
+	*x = ListModerationRequest{}
+	mi := &file_chat_v1_admin_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListModerationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListModerationRequest) ProtoMessage() {}
+
+func (x *ListModerationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListModerationRequest.ProtoReflect.Descriptor instead.
+func (*ListModerationRequest) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListModerationRequest) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ListModerationRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *ListModerationRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListModerationResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Newest first. Fewer than the limit: every action kept since then.
+	Actions       []*ModerationAction `protobuf:"bytes,1,rep,name=actions,proto3" json:"actions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListModerationResponse) Reset() {
+	*x = ListModerationResponse{}
+	mi := &file_chat_v1_admin_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListModerationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListModerationResponse) ProtoMessage() {}
+
+func (x *ListModerationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListModerationResponse.ProtoReflect.Descriptor instead.
+func (*ListModerationResponse) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListModerationResponse) GetActions() []*ModerationAction {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
+}
+
+// One action an operator took on an account in the chat.
+type ModerationAction struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	DecisionId string                 `protobuf:"bytes,10,opt,name=decision_id,json=decisionId,proto3" json:"decision_id,omitempty"`
+	ActionId   string                 `protobuf:"bytes,1,opt,name=action_id,json=actionId,proto3" json:"action_id,omitempty"`
+	// The account it was taken on, never the network a mute also holds.
+	AccountId string                 `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	ActedAt   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=acted_at,json=actedAt,proto3" json:"acted_at,omitempty"`
+	// Types that are valid to be assigned to Action:
+	//
+	//	*ModerationAction_Mute
+	//	*ModerationAction_Unmute
+	//	*ModerationAction_Removal
+	Action isModerationAction_Action `protobuf_oneof:"action"`
+	// The reason given. Empty for none.
+	Reason string `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The operator's account. Empty for a call on the console listener, which has no gate.
+	OperatorAccountId string `protobuf:"bytes,8,opt,name=operator_account_id,json=operatorAccountId,proto3" json:"operator_account_id,omitempty"`
+	// The app the operator connected that made the call, as it registered: "Claude". Empty for the operator's own page.
+	Client        string `protobuf:"bytes,9,opt,name=client,proto3" json:"client,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModerationAction) Reset() {
+	*x = ModerationAction{}
+	mi := &file_chat_v1_admin_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModerationAction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModerationAction) ProtoMessage() {}
+
+func (x *ModerationAction) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModerationAction.ProtoReflect.Descriptor instead.
+func (*ModerationAction) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ModerationAction) GetDecisionId() string {
+	if x != nil {
+		return x.DecisionId
+	}
+	return ""
+}
+
+func (x *ModerationAction) GetActionId() string {
+	if x != nil {
+		return x.ActionId
+	}
+	return ""
+}
+
+func (x *ModerationAction) GetAccountId() string {
+	if x != nil {
+		return x.AccountId
+	}
+	return ""
+}
+
+func (x *ModerationAction) GetActedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ActedAt
+	}
+	return nil
+}
+
+func (x *ModerationAction) GetAction() isModerationAction_Action {
+	if x != nil {
+		return x.Action
+	}
+	return nil
+}
+
+func (x *ModerationAction) GetMute() *MuteAction {
+	if x != nil {
+		if x, ok := x.Action.(*ModerationAction_Mute); ok {
+			return x.Mute
+		}
+	}
+	return nil
+}
+
+func (x *ModerationAction) GetUnmute() *UnmuteAction {
+	if x != nil {
+		if x, ok := x.Action.(*ModerationAction_Unmute); ok {
+			return x.Unmute
+		}
+	}
+	return nil
+}
+
+func (x *ModerationAction) GetRemoval() *RemovalAction {
+	if x != nil {
+		if x, ok := x.Action.(*ModerationAction_Removal); ok {
+			return x.Removal
+		}
+	}
+	return nil
+}
+
+func (x *ModerationAction) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ModerationAction) GetOperatorAccountId() string {
+	if x != nil {
+		return x.OperatorAccountId
+	}
+	return ""
+}
+
+func (x *ModerationAction) GetClient() string {
+	if x != nil {
+		return x.Client
+	}
+	return ""
+}
+
+type isModerationAction_Action interface {
+	isModerationAction_Action()
+}
+
+type ModerationAction_Mute struct {
+	Mute *MuteAction `protobuf:"bytes,4,opt,name=mute,proto3,oneof"`
+}
+
+type ModerationAction_Unmute struct {
+	Unmute *UnmuteAction `protobuf:"bytes,5,opt,name=unmute,proto3,oneof"`
+}
+
+type ModerationAction_Removal struct {
+	Removal *RemovalAction `protobuf:"bytes,6,opt,name=removal,proto3,oneof"`
+}
+
+func (*ModerationAction_Mute) isModerationAction_Action() {}
+
+func (*ModerationAction_Unmute) isModerationAction_Action() {}
+
+func (*ModerationAction_Removal) isModerationAction_Action() {}
+
+type MuteAction struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          MuteKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=chat.v1.MuteKind" json:"kind,omitempty"`
+	Duration      *durationpb.Duration   `protobuf:"bytes,2,opt,name=duration,proto3" json:"duration,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MuteAction) Reset() {
+	*x = MuteAction{}
+	mi := &file_chat_v1_admin_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MuteAction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MuteAction) ProtoMessage() {}
+
+func (x *MuteAction) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MuteAction.ProtoReflect.Descriptor instead.
+func (*MuteAction) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *MuteAction) GetKind() MuteKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MuteKind_MUTE_KIND_CHAT
+}
+
+func (x *MuteAction) GetDuration() *durationpb.Duration {
+	if x != nil {
+		return x.Duration
+	}
+	return nil
+}
+
+// Ended now every mute of the kind given to the account.
+type UnmuteAction struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          MuteKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=chat.v1.MuteKind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnmuteAction) Reset() {
+	*x = UnmuteAction{}
+	mi := &file_chat_v1_admin_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnmuteAction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnmuteAction) ProtoMessage() {}
+
+func (x *UnmuteAction) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnmuteAction.ProtoReflect.Descriptor instead.
+func (*UnmuteAction) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *UnmuteAction) GetKind() MuteKind {
+	if x != nil {
+		return x.Kind
+	}
+	return MuteKind_MUTE_KIND_CHAT
+}
+
+type RemovalAction struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	MessageId string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// The message as it was sent, copied with the removal (never its address).
+	//
+	// Types that are valid to be assigned to Body:
+	//
+	//	*RemovalAction_Text
+	//	*RemovalAction_Gif
+	Body          isRemovalAction_Body `protobuf_oneof:"body"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemovalAction) Reset() {
+	*x = RemovalAction{}
+	mi := &file_chat_v1_admin_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemovalAction) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemovalAction) ProtoMessage() {}
+
+func (x *RemovalAction) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemovalAction.ProtoReflect.Descriptor instead.
+func (*RemovalAction) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *RemovalAction) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *RemovalAction) GetBody() isRemovalAction_Body {
+	if x != nil {
+		return x.Body
+	}
+	return nil
+}
+
+func (x *RemovalAction) GetText() string {
+	if x != nil {
+		if x, ok := x.Body.(*RemovalAction_Text); ok {
+			return x.Text
+		}
+	}
+	return ""
+}
+
+func (x *RemovalAction) GetGif() *Gif {
+	if x != nil {
+		if x, ok := x.Body.(*RemovalAction_Gif); ok {
+			return x.Gif
+		}
+	}
+	return nil
+}
+
+type isRemovalAction_Body interface {
+	isRemovalAction_Body()
+}
+
+type RemovalAction_Text struct {
+	Text string `protobuf:"bytes,2,opt,name=text,proto3,oneof"`
+}
+
+type RemovalAction_Gif struct {
+	Gif *Gif `protobuf:"bytes,3,opt,name=gif,proto3,oneof"`
+}
+
+func (*RemovalAction_Text) isRemovalAction_Body() {}
+
+func (*RemovalAction_Gif) isRemovalAction_Body() {}
+
+type SetRaidModeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How long it runs from now, in whole seconds, 24 hours at most. 0, or unset, ends it now.
+	Duration *durationpb.Duration `protobuf:"bytes,1,opt,name=duration,proto3" json:"duration,omitempty"`
+	// Why, in a few words. Optional; 500 characters at most.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetRaidModeRequest) Reset() {
+	*x = SetRaidModeRequest{}
+	mi := &file_chat_v1_admin_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetRaidModeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetRaidModeRequest) ProtoMessage() {}
+
+func (x *SetRaidModeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetRaidModeRequest.ProtoReflect.Descriptor instead.
+func (*SetRaidModeRequest) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *SetRaidModeRequest) GetDuration() *durationpb.Duration {
+	if x != nil {
+		return x.Duration
+	}
+	return nil
+}
+
+func (x *SetRaidModeRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type SetRaidModeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The raid mode that runs now. Unset once it was ended.
+	RaidMode      *RaidMode `protobuf:"bytes,1,opt,name=raid_mode,json=raidMode,proto3" json:"raid_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetRaidModeResponse) Reset() {
+	*x = SetRaidModeResponse{}
+	mi := &file_chat_v1_admin_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetRaidModeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetRaidModeResponse) ProtoMessage() {}
+
+func (x *SetRaidModeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetRaidModeResponse.ProtoReflect.Descriptor instead.
+func (*SetRaidModeResponse) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SetRaidModeResponse) GetRaidMode() *RaidMode {
+	if x != nil {
+		return x.RaidMode
+	}
+	return nil
+}
+
+type GetRaidModeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRaidModeRequest) Reset() {
+	*x = GetRaidModeRequest{}
+	mi := &file_chat_v1_admin_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRaidModeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRaidModeRequest) ProtoMessage() {}
+
+func (x *GetRaidModeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRaidModeRequest.ProtoReflect.Descriptor instead.
+func (*GetRaidModeRequest) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{22}
+}
+
+type GetRaidModeResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset when raid mode does not run.
+	RaidMode      *RaidMode `protobuf:"bytes,1,opt,name=raid_mode,json=raidMode,proto3" json:"raid_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRaidModeResponse) Reset() {
+	*x = GetRaidModeResponse{}
+	mi := &file_chat_v1_admin_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRaidModeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRaidModeResponse) ProtoMessage() {}
+
+func (x *GetRaidModeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRaidModeResponse.ProtoReflect.Descriptor instead.
+func (*GetRaidModeResponse) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *GetRaidModeResponse) GetRaidMode() *RaidMode {
+	if x != nil {
+		return x.RaidMode
+	}
+	return nil
+}
+
+// While it runs, the chat takes no guest's post.
+type RaidMode struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	EndsAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	// Empty for none.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RaidMode) Reset() {
+	*x = RaidMode{}
+	mi := &file_chat_v1_admin_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RaidMode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RaidMode) ProtoMessage() {}
+
+func (x *RaidMode) ProtoReflect() protoreflect.Message {
+	mi := &file_chat_v1_admin_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RaidMode.ProtoReflect.Descriptor instead.
+func (*RaidMode) Descriptor() ([]byte, []int) {
+	return file_chat_v1_admin_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *RaidMode) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *RaidMode) GetEndsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndsAt
+	}
+	return nil
+}
+
+func (x *RaidMode) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 var File_chat_v1_admin_proto protoreflect.FileDescriptor
 
 const file_chat_v1_admin_proto_rawDesc = "" +
 	"\n" +
-	"\x13chat/v1/admin.proto\x12\achat.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"c\n" +
+	"\x13chat/v1/admin.proto\x12\achat.v1\x1a\x12chat/v1/chat.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc5\x01\n" +
 	"\vMuteRequest\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x125\n" +
-	"\bduration\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\bduration\"a\n" +
+	"\bduration\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\bduration\x12%\n" +
+	"\x04kind\x18\x03 \x01(\x0e2\x11.chat.v1.MuteKindR\x04kind\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12!\n" +
+	"\faccount_only\x18\x05 \x01(\bR\vaccountOnly\"a\n" +
 	"\fMuteResponse\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12;\n" +
 	"\vmuted_until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"mutedUntil2C\n" +
+	"mutedUntil\"m\n" +
+	"\rUnmuteRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12%\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x11.chat.v1.MuteKindR\x04kind\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"M\n" +
+	"\x0eUnmuteResponse\x12;\n" +
+	"\vmuted_until\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"mutedUntil\"V\n" +
+	"\x0eGetMuteRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x12%\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x11.chat.v1.MuteKindR\x04kind\"\x99\x01\n" +
+	"\x0fGetMuteResponse\x12\x1f\n" +
+	"\vdecision_id\x18\x03 \x01(\tR\n" +
+	"decisionId\x12;\n" +
+	"\vmuted_until\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"mutedUntil\x12(\n" +
+	"\x10muted_account_id\x18\x02 \x01(\tR\x0emutedAccountId\"M\n" +
+	"\x14RemoveMessageRequest\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"R\n" +
+	"\x15RemoveMessageResponse\x129\n" +
+	"\n" +
+	"removed_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tremovedAt\"2\n" +
+	"\x11GetMessageRequest\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\"\xfe\x02\n" +
+	"\x12GetMessageResponse\x12\x1f\n" +
+	"\vdecision_id\x18\n" +
+	" \x01(\tR\n" +
+	"decisionId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x12\x14\n" +
+	"\x04text\x18\x03 \x01(\tH\x00R\x04text\x12 \n" +
+	"\x03gif\x18\b \x01(\v2\f.chat.v1.GifH\x00R\x03gif\x123\n" +
+	"\asent_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\x12\x1d\n" +
+	"\n" +
+	"country_id\x18\x05 \x01(\tR\tcountryId\x129\n" +
+	"\n" +
+	"removed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tremovedAt\x12\x1b\n" +
+	"\tflag_room\x18\a \x01(\tR\bflagRoom\x12\x1d\n" +
+	"\n" +
+	"clash_room\x18\t \x01(\tR\tclashRoomB\x06\n" +
+	"\x04body\"\xa0\x01\n" +
+	"\x13ListMessagesRequest\x12*\n" +
+	"\x11before_message_id\x18\x01 \x01(\tR\x0fbeforeMessageId\x12(\n" +
+	"\x10after_message_id\x18\x02 \x01(\tR\x0eafterMessageId\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x04 \x01(\tR\taccountId\"H\n" +
+	"\x14ListMessagesResponse\x120\n" +
+	"\bmessages\x18\x01 \x03(\v2\x14.chat.v1.KeptMessageR\bmessages\"\xc7\x03\n" +
+	"\vKeptMessage\x12\x1f\n" +
+	"\vdecision_id\x18\f \x01(\tR\n" +
+	"decisionId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x12\x1f\n" +
+	"\vauthor_name\x18\x03 \x01(\tR\n" +
+	"authorName\x12\x14\n" +
+	"\x04text\x18\x04 \x01(\tH\x00R\x04text\x12 \n" +
+	"\x03gif\x18\n" +
+	" \x01(\v2\f.chat.v1.GifH\x00R\x03gif\x123\n" +
+	"\asent_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\x12\x1d\n" +
+	"\n" +
+	"country_id\x18\x06 \x01(\tR\tcountryId\x129\n" +
+	"\n" +
+	"removed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tremovedAt\x12-\n" +
+	"\breply_to\x18\b \x01(\v2\x12.chat.v1.KeptQuoteR\areplyTo\x12\x1b\n" +
+	"\tflag_room\x18\t \x01(\tR\bflagRoom\x12\x1d\n" +
+	"\n" +
+	"clash_room\x18\v \x01(\tR\tclashRoomB\x06\n" +
+	"\x04body\"\xe7\x01\n" +
+	"\tKeptQuote\x12\x1f\n" +
+	"\vdecision_id\x18\x06 \x01(\tR\n" +
+	"decisionId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1f\n" +
+	"\vauthor_name\x18\x02 \x01(\tR\n" +
+	"authorName\x12\x14\n" +
+	"\x04text\x18\x03 \x01(\tH\x00R\x04text\x12 \n" +
+	"\x03gif\x18\x05 \x01(\v2\f.chat.v1.GifH\x00R\x03gif\x129\n" +
+	"\n" +
+	"removed_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tremovedAtB\x06\n" +
+	"\x04body\"~\n" +
+	"\x15ListModerationRequest\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x01 \x01(\tR\taccountId\x120\n" +
+	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\"M\n" +
+	"\x16ListModerationResponse\x123\n" +
+	"\aactions\x18\x01 \x03(\v2\x19.chat.v1.ModerationActionR\aactions\"\xa0\x03\n" +
+	"\x10ModerationAction\x12\x1f\n" +
+	"\vdecision_id\x18\n" +
+	" \x01(\tR\n" +
+	"decisionId\x12\x1b\n" +
+	"\taction_id\x18\x01 \x01(\tR\bactionId\x12\x1d\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tR\taccountId\x125\n" +
+	"\bacted_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aactedAt\x12)\n" +
+	"\x04mute\x18\x04 \x01(\v2\x13.chat.v1.MuteActionH\x00R\x04mute\x12/\n" +
+	"\x06unmute\x18\x05 \x01(\v2\x15.chat.v1.UnmuteActionH\x00R\x06unmute\x122\n" +
+	"\aremoval\x18\x06 \x01(\v2\x16.chat.v1.RemovalActionH\x00R\aremoval\x12\x16\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\x12.\n" +
+	"\x13operator_account_id\x18\b \x01(\tR\x11operatorAccountId\x12\x16\n" +
+	"\x06client\x18\t \x01(\tR\x06clientB\b\n" +
+	"\x06action\"j\n" +
+	"\n" +
+	"MuteAction\x12%\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x11.chat.v1.MuteKindR\x04kind\x125\n" +
+	"\bduration\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\bduration\"5\n" +
+	"\fUnmuteAction\x12%\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x11.chat.v1.MuteKindR\x04kind\"n\n" +
+	"\rRemovalAction\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x14\n" +
+	"\x04text\x18\x02 \x01(\tH\x00R\x04text\x12 \n" +
+	"\x03gif\x18\x03 \x01(\v2\f.chat.v1.GifH\x00R\x03gifB\x06\n" +
+	"\x04body\"c\n" +
+	"\x12SetRaidModeRequest\x125\n" +
+	"\bduration\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\bduration\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"E\n" +
+	"\x13SetRaidModeResponse\x12.\n" +
+	"\traid_mode\x18\x01 \x01(\v2\x11.chat.v1.RaidModeR\braidMode\"\x14\n" +
+	"\x12GetRaidModeRequest\"E\n" +
+	"\x13GetRaidModeResponse\x12.\n" +
+	"\traid_mode\x18\x01 \x01(\v2\x11.chat.v1.RaidModeR\braidMode\"\x92\x01\n" +
+	"\bRaidMode\x129\n" +
+	"\n" +
+	"started_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x123\n" +
+	"\aends_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason2\xa0\x05\n" +
 	"\fAdminService\x123\n" +
-	"\x04Mute\x12\x14.chat.v1.MuteRequest\x1a\x15.chat.v1.MuteResponseB\xa4\x01\n" +
+	"\x04Mute\x12\x14.chat.v1.MuteRequest\x1a\x15.chat.v1.MuteResponse\x129\n" +
+	"\x06Unmute\x12\x16.chat.v1.UnmuteRequest\x1a\x17.chat.v1.UnmuteResponse\x12A\n" +
+	"\aGetMute\x12\x17.chat.v1.GetMuteRequest\x1a\x18.chat.v1.GetMuteResponse\"\x03\x90\x02\x01\x12N\n" +
+	"\rRemoveMessage\x12\x1d.chat.v1.RemoveMessageRequest\x1a\x1e.chat.v1.RemoveMessageResponse\x12J\n" +
+	"\n" +
+	"GetMessage\x12\x1a.chat.v1.GetMessageRequest\x1a\x1b.chat.v1.GetMessageResponse\"\x03\x90\x02\x01\x12P\n" +
+	"\fListMessages\x12\x1c.chat.v1.ListMessagesRequest\x1a\x1d.chat.v1.ListMessagesResponse\"\x03\x90\x02\x01\x12V\n" +
+	"\x0eListModeration\x12\x1e.chat.v1.ListModerationRequest\x1a\x1f.chat.v1.ListModerationResponse\"\x03\x90\x02\x01\x12H\n" +
+	"\vSetRaidMode\x12\x1b.chat.v1.SetRaidModeRequest\x1a\x1c.chat.v1.SetRaidModeResponse\x12M\n" +
+	"\vGetRaidMode\x12\x1b.chat.v1.GetRaidModeRequest\x1a\x1c.chat.v1.GetRaidModeResponse\"\x03\x90\x02\x01B\xa4\x01\n" +
 	"\vcom.chat.v1B\n" +
 	"AdminProtoP\x01ZLgithub.com/raphoester/clickplanet.lol-backend/generated/proto/chat/v1;chatv1\xa2\x02\x03CXX\xaa\x02\aChat.V1\xca\x02\aChat\\V1\xe2\x02\x13Chat\\V1\\GPBMetadata\xea\x02\bChat::V1b\x06proto3"
 
@@ -157,23 +1943,95 @@ func file_chat_v1_admin_proto_rawDescGZIP() []byte {
 	return file_chat_v1_admin_proto_rawDescData
 }
 
-var file_chat_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_chat_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_chat_v1_admin_proto_goTypes = []any{
-	(*MuteRequest)(nil),           // 0: chat.v1.MuteRequest
-	(*MuteResponse)(nil),          // 1: chat.v1.MuteResponse
-	(*durationpb.Duration)(nil),   // 2: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
+	(*MuteRequest)(nil),            // 0: chat.v1.MuteRequest
+	(*MuteResponse)(nil),           // 1: chat.v1.MuteResponse
+	(*UnmuteRequest)(nil),          // 2: chat.v1.UnmuteRequest
+	(*UnmuteResponse)(nil),         // 3: chat.v1.UnmuteResponse
+	(*GetMuteRequest)(nil),         // 4: chat.v1.GetMuteRequest
+	(*GetMuteResponse)(nil),        // 5: chat.v1.GetMuteResponse
+	(*RemoveMessageRequest)(nil),   // 6: chat.v1.RemoveMessageRequest
+	(*RemoveMessageResponse)(nil),  // 7: chat.v1.RemoveMessageResponse
+	(*GetMessageRequest)(nil),      // 8: chat.v1.GetMessageRequest
+	(*GetMessageResponse)(nil),     // 9: chat.v1.GetMessageResponse
+	(*ListMessagesRequest)(nil),    // 10: chat.v1.ListMessagesRequest
+	(*ListMessagesResponse)(nil),   // 11: chat.v1.ListMessagesResponse
+	(*KeptMessage)(nil),            // 12: chat.v1.KeptMessage
+	(*KeptQuote)(nil),              // 13: chat.v1.KeptQuote
+	(*ListModerationRequest)(nil),  // 14: chat.v1.ListModerationRequest
+	(*ListModerationResponse)(nil), // 15: chat.v1.ListModerationResponse
+	(*ModerationAction)(nil),       // 16: chat.v1.ModerationAction
+	(*MuteAction)(nil),             // 17: chat.v1.MuteAction
+	(*UnmuteAction)(nil),           // 18: chat.v1.UnmuteAction
+	(*RemovalAction)(nil),          // 19: chat.v1.RemovalAction
+	(*SetRaidModeRequest)(nil),     // 20: chat.v1.SetRaidModeRequest
+	(*SetRaidModeResponse)(nil),    // 21: chat.v1.SetRaidModeResponse
+	(*GetRaidModeRequest)(nil),     // 22: chat.v1.GetRaidModeRequest
+	(*GetRaidModeResponse)(nil),    // 23: chat.v1.GetRaidModeResponse
+	(*RaidMode)(nil),               // 24: chat.v1.RaidMode
+	(*durationpb.Duration)(nil),    // 25: google.protobuf.Duration
+	(MuteKind)(0),                  // 26: chat.v1.MuteKind
+	(*timestamppb.Timestamp)(nil),  // 27: google.protobuf.Timestamp
+	(*Gif)(nil),                    // 28: chat.v1.Gif
 }
 var file_chat_v1_admin_proto_depIdxs = []int32{
-	2, // 0: chat.v1.MuteRequest.duration:type_name -> google.protobuf.Duration
-	3, // 1: chat.v1.MuteResponse.muted_until:type_name -> google.protobuf.Timestamp
-	0, // 2: chat.v1.AdminService.Mute:input_type -> chat.v1.MuteRequest
-	1, // 3: chat.v1.AdminService.Mute:output_type -> chat.v1.MuteResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	25, // 0: chat.v1.MuteRequest.duration:type_name -> google.protobuf.Duration
+	26, // 1: chat.v1.MuteRequest.kind:type_name -> chat.v1.MuteKind
+	27, // 2: chat.v1.MuteResponse.muted_until:type_name -> google.protobuf.Timestamp
+	26, // 3: chat.v1.UnmuteRequest.kind:type_name -> chat.v1.MuteKind
+	27, // 4: chat.v1.UnmuteResponse.muted_until:type_name -> google.protobuf.Timestamp
+	26, // 5: chat.v1.GetMuteRequest.kind:type_name -> chat.v1.MuteKind
+	27, // 6: chat.v1.GetMuteResponse.muted_until:type_name -> google.protobuf.Timestamp
+	27, // 7: chat.v1.RemoveMessageResponse.removed_at:type_name -> google.protobuf.Timestamp
+	28, // 8: chat.v1.GetMessageResponse.gif:type_name -> chat.v1.Gif
+	27, // 9: chat.v1.GetMessageResponse.sent_at:type_name -> google.protobuf.Timestamp
+	27, // 10: chat.v1.GetMessageResponse.removed_at:type_name -> google.protobuf.Timestamp
+	12, // 11: chat.v1.ListMessagesResponse.messages:type_name -> chat.v1.KeptMessage
+	28, // 12: chat.v1.KeptMessage.gif:type_name -> chat.v1.Gif
+	27, // 13: chat.v1.KeptMessage.sent_at:type_name -> google.protobuf.Timestamp
+	27, // 14: chat.v1.KeptMessage.removed_at:type_name -> google.protobuf.Timestamp
+	13, // 15: chat.v1.KeptMessage.reply_to:type_name -> chat.v1.KeptQuote
+	28, // 16: chat.v1.KeptQuote.gif:type_name -> chat.v1.Gif
+	27, // 17: chat.v1.KeptQuote.removed_at:type_name -> google.protobuf.Timestamp
+	27, // 18: chat.v1.ListModerationRequest.since:type_name -> google.protobuf.Timestamp
+	16, // 19: chat.v1.ListModerationResponse.actions:type_name -> chat.v1.ModerationAction
+	27, // 20: chat.v1.ModerationAction.acted_at:type_name -> google.protobuf.Timestamp
+	17, // 21: chat.v1.ModerationAction.mute:type_name -> chat.v1.MuteAction
+	18, // 22: chat.v1.ModerationAction.unmute:type_name -> chat.v1.UnmuteAction
+	19, // 23: chat.v1.ModerationAction.removal:type_name -> chat.v1.RemovalAction
+	26, // 24: chat.v1.MuteAction.kind:type_name -> chat.v1.MuteKind
+	25, // 25: chat.v1.MuteAction.duration:type_name -> google.protobuf.Duration
+	26, // 26: chat.v1.UnmuteAction.kind:type_name -> chat.v1.MuteKind
+	28, // 27: chat.v1.RemovalAction.gif:type_name -> chat.v1.Gif
+	25, // 28: chat.v1.SetRaidModeRequest.duration:type_name -> google.protobuf.Duration
+	24, // 29: chat.v1.SetRaidModeResponse.raid_mode:type_name -> chat.v1.RaidMode
+	24, // 30: chat.v1.GetRaidModeResponse.raid_mode:type_name -> chat.v1.RaidMode
+	27, // 31: chat.v1.RaidMode.started_at:type_name -> google.protobuf.Timestamp
+	27, // 32: chat.v1.RaidMode.ends_at:type_name -> google.protobuf.Timestamp
+	0,  // 33: chat.v1.AdminService.Mute:input_type -> chat.v1.MuteRequest
+	2,  // 34: chat.v1.AdminService.Unmute:input_type -> chat.v1.UnmuteRequest
+	4,  // 35: chat.v1.AdminService.GetMute:input_type -> chat.v1.GetMuteRequest
+	6,  // 36: chat.v1.AdminService.RemoveMessage:input_type -> chat.v1.RemoveMessageRequest
+	8,  // 37: chat.v1.AdminService.GetMessage:input_type -> chat.v1.GetMessageRequest
+	10, // 38: chat.v1.AdminService.ListMessages:input_type -> chat.v1.ListMessagesRequest
+	14, // 39: chat.v1.AdminService.ListModeration:input_type -> chat.v1.ListModerationRequest
+	20, // 40: chat.v1.AdminService.SetRaidMode:input_type -> chat.v1.SetRaidModeRequest
+	22, // 41: chat.v1.AdminService.GetRaidMode:input_type -> chat.v1.GetRaidModeRequest
+	1,  // 42: chat.v1.AdminService.Mute:output_type -> chat.v1.MuteResponse
+	3,  // 43: chat.v1.AdminService.Unmute:output_type -> chat.v1.UnmuteResponse
+	5,  // 44: chat.v1.AdminService.GetMute:output_type -> chat.v1.GetMuteResponse
+	7,  // 45: chat.v1.AdminService.RemoveMessage:output_type -> chat.v1.RemoveMessageResponse
+	9,  // 46: chat.v1.AdminService.GetMessage:output_type -> chat.v1.GetMessageResponse
+	11, // 47: chat.v1.AdminService.ListMessages:output_type -> chat.v1.ListMessagesResponse
+	15, // 48: chat.v1.AdminService.ListModeration:output_type -> chat.v1.ListModerationResponse
+	21, // 49: chat.v1.AdminService.SetRaidMode:output_type -> chat.v1.SetRaidModeResponse
+	23, // 50: chat.v1.AdminService.GetRaidMode:output_type -> chat.v1.GetRaidModeResponse
+	42, // [42:51] is the sub-list for method output_type
+	33, // [33:42] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_chat_v1_admin_proto_init() }
@@ -181,13 +2039,35 @@ func file_chat_v1_admin_proto_init() {
 	if File_chat_v1_admin_proto != nil {
 		return
 	}
+	file_chat_v1_chat_proto_init()
+	file_chat_v1_admin_proto_msgTypes[9].OneofWrappers = []any{
+		(*GetMessageResponse_Text)(nil),
+		(*GetMessageResponse_Gif)(nil),
+	}
+	file_chat_v1_admin_proto_msgTypes[12].OneofWrappers = []any{
+		(*KeptMessage_Text)(nil),
+		(*KeptMessage_Gif)(nil),
+	}
+	file_chat_v1_admin_proto_msgTypes[13].OneofWrappers = []any{
+		(*KeptQuote_Text)(nil),
+		(*KeptQuote_Gif)(nil),
+	}
+	file_chat_v1_admin_proto_msgTypes[16].OneofWrappers = []any{
+		(*ModerationAction_Mute)(nil),
+		(*ModerationAction_Unmute)(nil),
+		(*ModerationAction_Removal)(nil),
+	}
+	file_chat_v1_admin_proto_msgTypes[19].OneofWrappers = []any{
+		(*RemovalAction_Text)(nil),
+		(*RemovalAction_Gif)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chat_v1_admin_proto_rawDesc), len(file_chat_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

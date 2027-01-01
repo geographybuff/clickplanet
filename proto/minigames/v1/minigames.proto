@@ -1,0 +1,596 @@
+syntax = "proto3";
+
+package minigames.v1;
+
+service MinigameService {
+  // Seats the signed-in caller in the testers' room, for the flag it plays. FailedPrecondition while the practice is
+  // off, or while the caller plays a match. With two countries seated, a match starts a few seconds later.
+  rpc JoinPractice(JoinPracticeRequest) returns (JoinPracticeResponse);
+
+  rpc LeavePractice(LeavePracticeRequest) returns (LeavePracticeResponse);
+
+  // The caller's commands for its plane, one a tick, in order; a command sent twice counts once. NotFound when the caller
+  // plays no such match, InvalidArgument for a command no page sends.
+  rpc SendInputs(SendInputsRequest) returns (SendInputsResponse);
+
+  // The caller's commands in a loop match, as SendInputs is the plane's.
+  rpc SendLoopInputs(SendLoopInputsRequest) returns (SendLoopInputsResponse);
+
+  // A heading and an optional bonus per tick in Flag Chase, batched as in Loop.
+  rpc SendFlagInputs(SendFlagInputsRequest) returns (SendFlagInputsResponse);
+
+  // The caller's room and match: a heartbeat at once, then the room, then each tick of a match it plays.
+  rpc ListenForEvents(ListenForEventsRequest) returns (stream MinigameEvent);
+
+  rpc WatchMatch(WatchMatchRequest) returns (stream MinigameEvent);
+
+  rpc ReportMatchStats(ReportMatchStatsRequest) returns (ReportMatchStatsResponse);
+}
+
+message WatchMatchRequest {
+  string match_id = 1;
+}
+
+// A practice room for each game. GAME_UNSPECIFIED is the plane's room.
+enum Game {
+  GAME_UNSPECIFIED = 0;
+  GAME_PLANE = 1;
+  GAME_LOOP = 2;
+  GAME_FLAG = 3;
+}
+
+message JoinPracticeRequest {
+  string country_id = 1;
+  Game game = 2;
+}
+
+message JoinPracticeResponse {}
+
+message LeavePracticeRequest {
+  Game game = 1;
+}
+
+message LeavePracticeResponse {}
+
+message SendInputsRequest {
+  string match_id = 1;
+  repeated PlaneCommand commands = 2;
+}
+
+message SendInputsResponse {}
+
+message SendLoopInputsRequest {
+  string match_id = 1;
+  repeated LoopCommand commands = 2;
+}
+
+message SendLoopInputsResponse {}
+
+message SendFlagInputsRequest {
+  string match_id = 1;
+  repeated LoopCommand commands = 2;
+}
+
+message SendFlagInputsResponse {}
+
+// One tick of steering in Loop or Flag Chase.
+message LoopCommand {
+  uint32 seq = 1;
+  // The heading the head turns to, in radians.
+  double want = 2;
+  // Flag Chase only. Spend one stored charge before movement on this tick.
+  FlagPickupKind activate = 3;
+}
+
+// One tick of a thumb.
+message PlaneCommand {
+  uint32 seq = 1;
+  // Headings in radians, in the order the thumb drew them.
+  repeated float steers = 2;
+  bool loop = 3;
+  uint32 bombs = 4;
+  // The match time the page drew the rivals at: the server aims this plane's guns at them as they were then.
+  double view = 5;
+}
+
+message ListenForEventsRequest {}
+
+message MinigameEvent {
+  oneof event {
+    Heartbeat heartbeat = 1;
+    Practice practice = 2;
+    PlaneMatch plane_match = 3;
+    PlaneTick plane_tick = 4;
+    MatchOver match_over = 5;
+    MatchCalledOff match_called_off = 6;
+    LoopMatch loop_match = 7;
+    LoopTick loop_tick = 8;
+    FlagMatch flag_match = 9;
+    FlagTick flag_tick = 10;
+  }
+}
+
+message Heartbeat {}
+
+// The testers' room as the caller sees it.
+message Practice {
+  bool open = 1;
+  bool seated = 2;
+  repeated PracticeSeat seats = 3;
+  optional int64 starts_at_unix_ms = 4;
+  Game game = 5;
+}
+
+message PracticeSeat {
+  string account_id = 1;
+  string country_id = 2;
+}
+
+// A plane match the caller plays: told as it starts, and again to a stream that opens during it.
+message PlaneMatch {
+  string match_id = 1;
+  string board = 2;
+  uint32 province_id = 3;
+  PlaneGround ground = 4;
+  repeated PlaneTeam teams = 5;
+  repeated PlanePilot pilots = 6;
+  // The caller's plane, an index into pilots.
+  uint32 plane = 7;
+  PlaneRules rules = 8;
+  // Each tile's team, in tile order: 0 for nobody, else an index into teams plus one.
+  repeated uint32 owners = 9;
+  repeated PlaneFort forts = 10;
+  repeated PlanePad pads = 11;
+  // The match's time now: below 0 before it starts.
+  double time = 12;
+  // The last command the server heard from the caller: a page numbers its next command after it.
+  uint32 heard = 13;
+  bool watching = 14;
+}
+
+// The match's own hex grid over the province, on its tangent plane: x east and y north, in match tiles.
+message PlaneGround {
+  double centre_x = 1;
+  double centre_y = 2;
+  double centre_z = 3;
+  // Radians of the globe a match tile spans.
+  double unit = 4;
+  uint32 cols = 5;
+  uint32 rows = 6;
+  double x0 = 7;
+  double y0 = 8;
+  // The province's tiles, each a cell index (row by row from x0, y0), in tile order.
+  repeated uint32 cells = 9;
+}
+
+message PlaneTeam {
+  string country_id = 1;
+}
+
+message PlanePilot {
+  string account_id = 1;
+  // An index into teams.
+  uint32 team = 2;
+}
+
+message PlaneRules {
+  double speed = 1;
+  double turn_rate = 2;
+  double bomb_radius = 3;
+  uint32 bombs = 4;
+  double reload = 5;
+  double round_seconds = 6;
+
+  reserved 7;
+  reserved "loop_angle";
+
+  double loop_recharge = 8;
+  double knockout = 9;
+  double shield = 10;
+}
+
+message PlaneFort {
+  uint32 tile = 1;
+  bool capital = 2;
+  // The team it was built for, as owners count them.
+  uint32 home = 3;
+}
+
+message PlanePad {
+  float x = 1;
+  float y = 2;
+}
+
+// One tick of the match: every plane, and what happened in it.
+message PlaneTick {
+  double time = 1;
+  // The caller's last command the server applied.
+  uint32 ack = 2;
+  repeated PlaneState planes = 3;
+  repeated PlaneEvent events = 4;
+  uint32 watchers = 5;
+}
+
+message PlaneState {
+  float x = 1;
+  float y = 2;
+  float heading = 3;
+  float want = 4;
+  float turn = 5;
+  float clock = 6;
+  bool alive = 7;
+  float hp = 8;
+  uint32 bombs = 9;
+  float reload = 10;
+  float loop_at = 11;
+  float loop_from = 12;
+  float loop_to = 13;
+  float loop_ready_at = 14;
+  float boost_until = 15;
+  float shield_until = 16;
+  float respawn_at = 17;
+  float down_at = 18;
+  float comeback_x = 19;
+  float comeback_y = 20;
+  uint32 kills = 21;
+  uint32 deaths = 22;
+  bool repairing = 23;
+  uint32 cmd = 24;
+  float gun_at = 25;
+  repeated float pad_ready = 26;
+}
+
+message PlaneEvent {
+  oneof event {
+    PlaneShot shot = 1;
+    PlaneHit hit = 2;
+    PlaneKill kill = 3;
+    PlaneDrop drop = 4;
+    PlaneLanding landing = 5;
+    PlaneShell shell = 6;
+  }
+}
+
+message PlaneShot {
+  uint32 plane = 1;
+  uint32 cmd = 2;
+  float x = 3;
+  float y = 4;
+  float vx = 5;
+  float vy = 6;
+  uint32 target = 7;
+  float at = 8;
+}
+
+message PlaneHit {
+  uint32 plane = 1;
+  // Unset for a fort's shell.
+  optional uint32 by = 2;
+  float hp = 3;
+  float at = 4;
+  // The command the bullet was fired under, so the shooter's page names the shot it drew.
+  optional uint32 bullet = 5;
+}
+
+message PlaneKill {
+  uint32 plane = 1;
+  optional uint32 by = 2;
+  float at = 3;
+  float comeback_x = 4;
+  float comeback_y = 5;
+  float respawn_at = 6;
+}
+
+message PlaneDrop {
+  uint32 plane = 1;
+  uint32 cmd = 2;
+  float x0 = 3;
+  float y0 = 4;
+  float x = 5;
+  float y = 6;
+  float at = 7;
+  float lands = 8;
+}
+
+// A bomb that landed, and the tiles its team took.
+message PlaneLanding {
+  uint32 plane = 1;
+  uint32 cmd = 2;
+  float x = 3;
+  float y = 4;
+  uint32 team = 5;
+  float at = 6;
+  repeated uint32 tiles = 7;
+}
+
+message PlaneShell {
+  float x0 = 1;
+  float y0 = 2;
+  float x = 3;
+  float y = 4;
+  float at = 5;
+  float bursts = 6;
+  uint32 team = 7;
+  uint32 target = 8;
+}
+
+// A loop match the caller plays or watches: told as it starts, and again to a stream that opens during it.
+message LoopMatch {
+  string match_id = 1;
+  string board = 2;
+  uint32 province_id = 3;
+  PlaneGround ground = 4;
+  repeated PlaneTeam teams = 5;
+  repeated PlanePilot pilots = 6;
+  // The caller's pilot, an index into pilots.
+  uint32 pilot = 7;
+  LoopRules rules = 8;
+  // Each tile's team, in tile order: 0 for nobody, else an index into teams plus one.
+  repeated uint32 owners = 9;
+  // Each team's home, in teams' order.
+  repeated LoopHome homes = 10;
+  // Each pilot's open trail, in pilots' order.
+  repeated LoopTrail trails = 11;
+  double time = 12;
+  uint32 heard = 13;
+  bool watching = 14;
+}
+
+message LoopRules {
+  double speed = 1;
+  // Radians a second for each tile a second of speed.
+  double turn_per_speed = 2;
+  double round_seconds = 3;
+  double respawn_seconds = 4;
+  // The last trail tiles a head enters again without cutting itself.
+  uint32 self_grace = 5;
+}
+
+// The disk a team starts on and comes back to; a cut never costs it.
+message LoopHome {
+  double x = 1;
+  double y = 2;
+  double radius = 3;
+  uint32 tile = 4;
+}
+
+message LoopTrail {
+  repeated uint32 tiles = 1;
+}
+
+// One tick of a loop match: every pilot, and what happened in it.
+message LoopTick {
+  double time = 1;
+  uint32 ack = 2;
+  repeated LoopPilotState pilots = 3;
+  repeated LoopEvent events = 4;
+  uint32 watchers = 5;
+}
+
+message LoopPilotState {
+  double x = 1;
+  double y = 2;
+  double heading = 3;
+  double want = 4;
+  bool alive = 5;
+  double respawn_at = 6;
+  uint32 tile = 7;
+  uint32 kills = 8;
+  uint32 deaths = 9;
+  uint32 cmd = 10;
+  // The tiles its trail took in this tick, in order.
+  repeated uint32 trail = 11;
+  // The way the head turns along a wall: -1, 0 or +1.
+  int32 side = 12;
+}
+
+message LoopEvent {
+  oneof event {
+    LoopCapture capture = 1;
+    LoopCut cut = 2;
+    LoopRespawn respawn = 3;
+  }
+}
+
+// A loop closed: every tile it took, in one message.
+message LoopCapture {
+  uint32 pilot = 1;
+  uint32 team = 2;
+  double x = 3;
+  double y = 4;
+  double at = 5;
+  repeated uint32 tiles = 6;
+  uint32 stolen = 7;
+}
+
+// A pilot cut, by a rival or by itself, and the land the cut cost.
+message LoopCut {
+  uint32 pilot = 1;
+  uint32 by = 2;
+  double x = 3;
+  double y = 4;
+  double at = 5;
+  double respawn_at = 6;
+  repeated uint32 lost = 7;
+}
+
+message LoopRespawn {
+  uint32 pilot = 1;
+  double x = 2;
+  double y = 3;
+  double heading = 4;
+  double at = 5;
+  // The home tiles it took back.
+  repeated uint32 tiles = 6;
+}
+
+// The match's end: the teams from first to last.
+message MatchOver {
+  string match_id = 1;
+  repeated Standing standings = 2;
+}
+
+message MatchCalledOff {
+  string match_id = 1;
+}
+
+message Standing {
+  string country_id = 1;
+  uint32 tiles = 2;
+  uint32 kills = 3;
+  uint32 deaths = 4;
+  // Only for a live Flag Chase result. The ribbon on the last tick of
+  // this country's best possession, independent of when the viewer joined.
+  repeated FlagPoint flag_trail = 5;
+}
+
+// The complete state on join or reconnect, including the cloth from tail to hook.
+message FlagMatch {
+  string match_id = 1;
+  string board = 2;
+  uint32 province_id = 3;
+  PlaneGround ground = 4;
+  repeated PlaneTeam teams = 5;
+  repeated PlanePilot pilots = 6;
+  uint32 pilot = 7;
+  FlagRules rules = 8;
+  FlagState state = 9;
+  repeated FlagPoint trail = 10;
+  double time = 11;
+  uint32 heard = 12;
+  bool watching = 13;
+}
+
+message FlagRules {
+  double speed = 1;
+  double turn_rate = 2;
+  double round_seconds = 3;
+  double boost = 4;
+  double grace = 5;
+  double spin = 6;
+  double reach = 7;
+}
+
+message FlagPoint {
+  double x = 1;
+  double y = 2;
+}
+
+enum FlagPickupKind {
+  FLAG_PICKUP_KIND_UNSPECIFIED = 0;
+  FLAG_PICKUP_KIND_GUST = 1;
+  FLAG_PICKUP_KIND_SHIELD = 2;
+  FLAG_PICKUP_KIND_FIRE = 3;
+}
+
+message FlagPilot {
+  double x = 1;
+  double y = 2;
+  double heading = 3;
+  double want = 4;
+  bool boosted = 5;
+  double spin_until = 6;
+  uint32 interceptions = 7;
+  uint32 steals = 8;
+  // Retain which way the plane was turning along a shore, as in Loop.
+  sint32 side = 9;
+  // Expiry of this pilot's shield in match seconds.
+  double shield_until = 10;
+  // Expiry of this pilot's firing bonus in match seconds.
+  double fire_until = 11;
+  // Expiry of this pilot's speed burst in match seconds.
+  double gust_until = 12;
+  // The latest pickup stays on the pilot. Its 30 Hz tick identifies each new animation.
+  uint32 pickup_tick = 13;
+  FlagPickupKind pickup_kind = 14;
+  // Unused charges persist across knockouts and possession changes.
+  uint32 gust_charges = 15;
+  uint32 shield_charges = 16;
+  uint32 fire_charges = 17;
+}
+
+// Possession and the longest uninterrupted run, in 30 Hz ticks.
+message FlagScore {
+  uint32 ticks = 1;
+  uint32 best = 2;
+  uint32 interceptions = 3;
+}
+
+message FlagState {
+  repeated FlagPilot pilots = 1;
+  // Index into pilots, or -1 before pickup.
+  sint32 carrier = 2;
+  FlagPoint hook = 3;
+  double safe_until = 4;
+  uint32 streak = 5;
+  repeated FlagScore scores = 6;
+  double half_width = 7;
+  // Append the hook each tick of possession, then keep the newest trail_count points.
+  uint32 trail_count = 8;
+  // Present while a lightning pickup is available.
+  FlagPoint gust = 9;
+  // Mirrors the carrier's gust_until for older clients, or zero without a carrier.
+  double gust_until = 10;
+  // Shield pickups still available on the ground.
+  repeated FlagPoint shields = 11;
+  // Present only while the orange firing bonus is available.
+  FlagPoint volley = 12;
+  repeated FlagShot shots = 13;
+  // The fields above describe the first flag. Other flags keep a stable order.
+  repeated FlagObjective additional = 14;
+}
+
+message FlagObjective {
+  sint32 carrier = 1;
+  FlagPoint hook = 2;
+  double safe_until = 3;
+  uint32 streak = 4;
+  double half_width = 5;
+  uint32 trail_count = 6;
+  FlagPoint gust = 7;
+  // Only on join or resync. On a tick append the hook and keep trail_count.
+  repeated FlagPoint trail = 8;
+}
+
+message FlagTick {
+  double time = 1;
+  uint32 ack = 2;
+  FlagState state = 3;
+  uint32 watchers = 4;
+}
+
+message FlagShot {
+  double x = 1;
+  double y = 2;
+  double heading = 3;
+  // Index into pilots.
+  uint32 owner = 4;
+  // Expiry in match seconds.
+  double until = 5;
+}
+
+message ReportMatchStatsRequest {
+  string match_id = 1;
+  uint32 rtt_p50_ms = 2;
+  uint32 rtt_p95_ms = 3;
+  uint32 tick_gap_p50_ms = 4;
+  uint32 tick_gap_p95_ms = 5;
+  uint32 tick_gap_max_ms = 6;
+  uint32 tick_gaps_over_100_ms = 7;
+  uint32 tick_gaps_over_250_ms = 8;
+  uint32 corrections = 9;
+  double correction_p95_tiles = 10;
+  double correction_max_tiles = 11;
+  double extrapolated_share = 12;
+  double frozen_share = 13;
+  uint32 fps_p50 = 14;
+  uint32 fps_p5 = 15;
+  uint32 frames_over_50_ms = 16;
+  double played_seconds = 17;
+  double hidden_seconds = 18;
+  bool touch = 19;
+  uint32 knocks = 20;
+  double correction_p50_tiles = 21;
+}
+
+message ReportMatchStatsResponse {}

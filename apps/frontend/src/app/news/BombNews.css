@@ -1,0 +1,87 @@
+/* Every news line. The lines under the status bar are one stack, each under the edges published above it: the bar with
+   its rank chip, the quiz's banner, the battle's line (8px more for its drop). News shows one line at a time, so this
+   one comes last. */
+.bomb-news {
+    position: fixed;
+    top: calc(max(var(--status-bottom, 8px), var(--quiz-bottom, 0px), calc(var(--battle-over-bottom, 0px) + 8px)) + 8px);
+    left: var(--top-centre);
+    z-index: 150;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(var(--top-room) - 32px);
+    pointer-events: none;
+}
+
+.bomb-news-line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4) calc(var(--space-2) + var(--lip-s));
+    color: var(--text);
+    font-weight: var(--weight-text);
+    font-size: var(--text-m);
+    /* One line, unless two long names do not fit the screen: "Îles Vierges britanniques a bombardé Libéria". */
+    text-wrap: balance;
+    animation: bomb-news 4s ease-out forwards;
+}
+
+.bomb-news-art {
+    display: flex;
+    flex-shrink: 0;
+    color: var(--pearl);
+}
+
+/* The art and the flag stand one height: the flag's box is as tall as the display face's capitals at --display-l. */
+.bomb-news-line > .country-flag {
+    margin: 0;
+    font-size: var(--display-l);
+}
+
+.bomb-news-art .bonus-icon,
+.bomb-news-art .wave-icon {
+    width: calc(var(--display-l) * 0.716);
+    height: calc(var(--display-l) * 0.716);
+}
+
+.bomb-news-line strong {
+    font-family: var(--font-display);
+    font-weight: normal;
+    font-size: var(--display-m);
+    line-height: 1;
+    color: var(--gold);
+    -webkit-text-stroke: var(--stroke-s) var(--ink);
+    paint-order: stroke fill;
+    text-shadow: var(--display-drop-s);
+}
+
+@keyframes bomb-news {
+    0% {
+        opacity: 0;
+        transform: translateY(-12px) scale(0.9);
+    }
+    6% {
+        opacity: 1;
+        transform: translateY(0) scale(1.06);
+    }
+    12% {
+        transform: scale(1);
+    }
+    85% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+@media (max-width: 768px), (max-height: 600px) {
+    .bomb-news-line {
+        font-size: var(--text-s);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bomb-news-line {
+        animation: none;
+    }
+}

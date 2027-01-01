@@ -1,0 +1,136 @@
+syntax = "proto3";
+
+package missions.v1;
+
+service MissionService {
+  rpc GetMissions(GetMissionsRequest) returns (GetMissionsResponse);
+
+  rpc ListenForEvents(ListenForEventsRequest) returns (stream MissionEvent);
+}
+
+message GetMissionsRequest {}
+
+message ListenForEventsRequest {}
+
+message MissionEvent {
+  oneof event {
+    // The caller's missions as GetMissions answers them: once as the stream opens, then after each fact of its own,
+    // once a second at most.
+    GetMissionsResponse missions = 1;
+    Heartbeat heartbeat = 2;
+  }
+}
+
+message Heartbeat {}
+
+// The caller's own missions, one after another: the ones it finished in the last 24 hours, then the ones open, in the
+// order they were drawn, each for the flag it played then. A mission finished brings the next at once, until the
+// account finished max_done_per_day of the rule set in force in the last 24 hours.
+message GetMissionsResponse {
+  reserved 1, 2, 3, 5;
+  reserved "country_id", "enlisted", "ends_at_unix_ms", "flag_mission";
+  repeated Mission missions = 4;
+  // The rule set in force plays no missions, as a battle may: a fact counts nothing and none is drawn.
+  bool paused = 6;
+  // Set once the account finished as many missions as the rule set allows in 24 hours: when the oldest of them is 24
+  // hours old, and the next mission comes.
+  optional int64 next_at_unix_ms = 7;
+}
+
+// What every mission has. What it asks is its kind's own message: a client skips a kind it does not know.
+message Mission {
+  string id = 1;
+  MissionReward reward = 2;
+  bool done = 3;
+  // A done mission is paid at once, or a guest's when it signs in within two days.
+  bool paid = 4;
+  // An open mission lapses 24 hours after it was drawn, and another takes its place. Unset once done.
+  optional int64 lapses_at_unix_ms = 5;
+
+  oneof kind {
+    TakeFor take_for = 10;
+    TakeFrom take_from = 11;
+    TakeIn take_in = 12;
+    TakeFromIn take_from_in = 13;
+    CatchBoxes catch_boxes = 14;
+    AnswerQuizzes answer_quizzes = 15;
+    BombIn bomb_in = 16;
+    ShieldTiles shield_tiles = 17;
+    FortifyTiles fortify_tiles = 18;
+  }
+}
+
+// Take goal tiles for country_id.
+message TakeFor {
+  string country_id = 1;
+  uint32 goal = 2;
+  uint32 taken = 3;
+}
+
+// Take goal tiles that country_id held.
+message TakeFrom {
+  string country_id = 1;
+  uint32 goal = 2;
+  uint32 taken = 3;
+}
+
+// Take goal tiles on country_id's land.
+message TakeIn {
+  string country_id = 1;
+  uint32 goal = 2;
+  uint32 taken = 3;
+}
+
+// Take goal tiles that country_id held on ground_id's land.
+message TakeFromIn {
+  string country_id = 1;
+  string ground_id = 2;
+  uint32 goal = 3;
+  uint32 taken = 4;
+}
+
+// Catch goal boxes.
+message CatchBoxes {
+  uint32 goal = 1;
+  uint32 caught = 2;
+}
+
+// Answer goal quizzes right.
+message AnswerQuizzes {
+  uint32 goal = 1;
+  uint32 answered = 2;
+}
+
+// Drop goal bombs on country_id's land.
+message BombIn {
+  string country_id = 1;
+  uint32 goal = 2;
+  uint32 dropped = 3;
+}
+
+// Bring goal tiles to shields shields each.
+message ShieldTiles {
+  uint32 shields = 1;
+  uint32 goal = 2;
+  uint32 shielded = 3;
+}
+
+// Fortify goal tiles: each landmass made whole counts its tiles.
+message FortifyTiles {
+  uint32 goal = 1;
+  uint32 fortified = 2;
+}
+
+// A client skips a mission whose reward it does not know.
+message MissionReward {
+  reserved 1;
+  reserved "charges";
+
+  oneof kind {
+    Xp xp = 2;
+  }
+}
+
+// The mission's goal times its kind's rate, floored: the rates are progression.v1.ProgressionService/GetLevel's
+// mission_rates, so missions sends no amount.
+message Xp {}
